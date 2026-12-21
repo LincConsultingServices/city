@@ -20,11 +20,11 @@
 // What is deliberately absent: a result view, a proficiency, a pass/fail line, a
 // spinner while the consequence is being written, and any mark distinguishing a
 // generated consequence from an authored one.
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { presentationOrder } from "@/lib/decisionTree";
-import { Dictation } from "@/ui/Dictation";
 import { speakerFor, type CastId } from "./cast";
 import { ChoiceButton, Sheet } from "./Sheet";
+import { AnswerBox } from "./AnswerBox";
 import {
   advance,
   answerScene,
@@ -124,57 +124,31 @@ export function Decision() {
  * for the player now, and two different-looking text boxes in one room would
  * imply a difference that is not there.
  *
- * Enter submits and Shift+Enter is a newline, and both `preventDefault` and
- * `stopPropagation` fire: the room's own key handler is listening on the window
- * for `Enter`, and without the second call answering a question also walks you
- * into whoever is standing nearby.
+ * The box is `AnswerBox`, which owns the keys (Enter is a new line, Ctrl+Enter
+ * sends) and keeps an unsent draft.
  */
+/**
+ * "Priya: " goes in front of a line only when the line does not already name
+ * her. Most follow-ups are narrated and quote their speaker themselves ("Ray's
+ * truck is at your kerb…", "Priya: “Do we…”"), and a second label reads as a
+ * stutter.
+ */
+function labelSpeaker(name: string | null | undefined, prompt: string): boolean {
+  if (!name) return false;
+  return !new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(prompt);
+}
+
 function OpenAnswer({ unitId }: { unitId: string }) {
-  const [draft, setDraft] = useState("");
-  const ready = draft.trim().length > 0;
-
-  const commit = () => {
-    if (!ready) return;
-    void answerScene(draft);
-    setDraft("");
-  };
-
+  const runId = useJourneyStore((s) => s.runId);
   return (
-    <div>
-      <label htmlFor={`scene-${unitId}`} className="sr-only">
-        Your answer
-      </label>
-      <textarea
-        id={`scene-${unitId}`}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            e.stopPropagation();
-            commit();
-          }
-        }}
-        rows={4}
-        autoFocus
-        placeholder="Describe what you would do, or use the microphone."
-        className="w-full resize-y rounded-xl border border-line/70 bg-surface-2/50 px-4 py-3 text-sm leading-relaxed text-text outline-none transition-colors placeholder:text-muted/70 focus:border-gold/50"
-      />
-      <div className="mt-3">
-        <Dictation value={draft} onChange={setDraft} label="your answer to this scene" />
-      </div>
-
-      <div className="mt-4 flex items-center justify-between gap-4">
-        <p className="text-xs text-muted">Enter to answer · Shift+Enter for a new line</p>
-        <button
-          onClick={commit}
-          disabled={!ready}
-          className="rounded-lg bg-gold px-4 py-1.5 text-xs font-semibold text-ink transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
-        >
-          Answer
-        </button>
-      </div>
-    </div>
+    <AnswerBox
+      id={`scene-${unitId}`}
+      draftKey={`${runId ?? "new"}:${unitId}`}
+      placeholder="Describe what you would do, or use the microphone."
+      dictationLabel="your answer to this scene"
+      sendLabel="Answer"
+      onSend={(text) => void answerScene(text)}
+    />
   );
 }
 
@@ -228,7 +202,7 @@ function SceneBeat() {
       label="A decision"
       head={
         <p className="text-sm leading-relaxed text-text">
-          {beat.speakerName && (
+          {labelSpeaker(beat.speakerName, beat.prompt) && (
             <span className="font-semibold text-gold">{beat.speakerName}: </span>
           )}
           {beat.prompt}
@@ -260,50 +234,17 @@ function SceneBeat() {
  * different would imply three different acts.
  */
 function OpenReply({ unitId }: { unitId: string }) {
-  const [draft, setDraft] = useState("");
-  const ready = draft.trim().length > 0;
-
-  const commit = () => {
-    if (!ready) return;
-    void answerSceneBeatText(draft);
-    setDraft("");
-  };
-
+  const runId = useJourneyStore((s) => s.runId);
   return (
-    <div>
-      <label htmlFor={`beat-${unitId}`} className="sr-only">
-        Your answer
-      </label>
-      <textarea
-        id={`beat-${unitId}`}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            e.stopPropagation();
-            commit();
-          }
-        }}
-        rows={3}
-        autoFocus
-        placeholder="Type your reply, or use the microphone."
-        className="w-full resize-y rounded-xl border border-line/70 bg-surface-2/50 px-4 py-3 text-sm leading-relaxed text-text outline-none transition-colors placeholder:text-muted/70 focus:border-gold/50"
-      />
-      <div className="mt-3">
-        <Dictation value={draft} onChange={setDraft} label="your reply" />
-      </div>
-      <div className="mt-4 flex items-center justify-between gap-4">
-        <p className="text-xs text-muted">Enter to answer · Shift+Enter for a new line</p>
-        <button
-          onClick={commit}
-          disabled={!ready}
-          className="rounded-lg bg-gold px-4 py-1.5 text-xs font-semibold text-ink transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
-        >
-          Answer
-        </button>
-      </div>
-    </div>
+    <AnswerBox
+      id={`beat-${unitId}`}
+      draftKey={`${runId ?? "new"}:${unitId}`}
+      rows={3}
+      placeholder="Type your reply, or use the microphone."
+      dictationLabel="your reply"
+      sendLabel="Answer"
+      onSend={(text) => void answerSceneBeatText(text)}
+    />
   );
 }
 
@@ -332,7 +273,7 @@ function TreeBeat() {
         speaker={walkInNow(currentStage(), currentUnit())?.speaker ?? null}
         head={
           <p className="text-sm leading-relaxed text-text">
-            {transferBeat.speakerName && (
+            {labelSpeaker(transferBeat.speakerName, transferBeat.prompt) && (
               <span className="font-semibold text-gold">{transferBeat.speakerName}: </span>
             )}
             {transferBeat.prompt}

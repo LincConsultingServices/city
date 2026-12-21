@@ -14,7 +14,7 @@ import { audio } from "@/framework/audio/audioManager";
 import { api } from "@/framework/api";
 import type { OwnedItem } from "@/framework/api";
 import { useEconomyStore } from "@/framework/economy/economyStore";
-import { loadBank, useBankStore } from "@/framework/bank/bankStore";
+import { loadBank, usableCard, useBankStore } from "@/framework/bank/bankStore";
 import { lookOf, useIdentity } from "@/framework/player/identity";
 import { pocketFor } from "@/buildings/bank/pocket";
 import {
@@ -117,7 +117,9 @@ export function Inventory({
       sides: ["Closed", "Open"],
       use: { label: "Wallet history", run: onOpenWallet },
     });
-    if (account?.cardLast4) {
+    // A card reported lost isn't in your pocket any more.
+    const last4 = usableCard(account);
+    if (account && last4) {
       out.push({
         id: "card",
         category: "wallet",
@@ -126,18 +128,14 @@ export function Inventory({
         description:
           "Takes money straight from your bank account, at the ATM or at the Shop's till. Protected by your PIN, which nobody from the bank will ever ask for.",
         stats: [
-          ["Card", `•••• ${account.cardLast4}`],
+          ["Card", `•••• ${last4}`],
           ["Expires", account.cardExpiry ?? ""],
           ["Account", `••••${account.accountNumber.slice(-4)}`],
           ["ATM limit", "$500 a time"],
         ],
         shape: "card",
         front: (
-          <CardFront
-            holder={account.holder}
-            last4={account.cardLast4}
-            expiry={account.cardExpiry ?? ""}
-          />
+          <CardFront holder={account.holder} last4={last4} expiry={account.cardExpiry ?? ""} />
         ),
         back: <CardBack signature={account.signature} />,
         sides: ["Front", "Back"],

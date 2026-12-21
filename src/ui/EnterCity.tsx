@@ -22,7 +22,7 @@ export const ASK = {
   options: [
     {
       track: "SCA" as Track,
-      text: "First one. The bank manager took a chance on me and I have been awake since four thinking about it.",
+      text: "First one. I've got an interview at the café and I have been awake since four thinking about it.",
       says: "Right. Then we work it out as you go, and you ask people things, and nobody here will be precious about it.",
     },
     {

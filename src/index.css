@@ -7,6 +7,7 @@
   :root {
     /* Design tokens — "R G B" triples consumed by rgb(var(--token) / <alpha>). */
     --c-ink: 15 18 26;
+    --c-scrim: 15 18 26;
     --c-surface: 26 30 42;
     --c-surface-2: 34 40 54;
     --c-line: 52 60 78;
@@ -117,4 +118,27 @@
     animation: none !important;
     opacity: 1 !important;
   }
+}
+
+/* Meridian Bank: the "modern corporate blue" of the room, carried into every
+   panel over it — white paper, slate ink, one bright blue for everything that
+   used to be gold. Only the tokens change, so every panel follows without a
+   class of its own; nothing outside the bank is touched. */
+.theme-bank {
+  --c-ink: 255 255 255; /* text on the blue buttons */
+  --c-scrim: 12 38 78; /* the navy haze behind a dialog */
+  --c-surface: 255 255 255;
+  --c-surface-2: 238 243 250;
+  --c-line: 207 217 231;
+  --c-muted: 86 100 122;
+  --c-text: 20 30 48;
+  --c-gold: 22 102 197; /* BANK_PALETTE.brand */
+  --c-coin: 196 142 32;
+  --c-accent: 22 102 197;
+  --c-success: 22 128 72;
+  --c-danger: 188 36 48;
+}
+/* The tick follows the ink token, which is white here. */
+.theme-bank input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }

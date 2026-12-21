@@ -31,7 +31,7 @@ function place(sprite: Sprite, cx: number, cy: number): Sprite {
   return sprite;
 }
 
-/** Marble in the hall, boards behind the counter, carpet in the manager's office. */
+/** Oak boards in the hall, grey vinyl behind the counter, blue carpet in the office. */
 export function buildFloor(tex: BankTextures): Container {
   const ground = new Container();
   ground.sortableChildren = true;
@@ -44,28 +44,33 @@ export function buildFloor(tex: BankTextures): Container {
       ground.addChild(tile);
     }
   }
-  // A navy runner from the door to the counter, the way banks lead you in.
+  // A blue runner from the door to the counter, the way banks lead you in.
+  // One continuous strip down column 7, with a pale edge so it reads as carpet.
   const runner = new Graphics();
-  for (let y = 5; y <= 12; y++) {
-    const w = mapToWorld(7, y);
-    runner
-      .poly([w.x, w.y - 20, w.x + 40, w.y, w.x, w.y + 20, w.x - 40, w.y])
-      .fill({ color: P.navy, alpha: 0.55 });
-  }
-  runner.zIndex = 0.5;
+  const strip = (half: number) =>
+    [
+      mapToWorld(7 - half, 4.6),
+      mapToWorld(7 + half, 4.6),
+      mapToWorld(7 + half, 12.4),
+      mapToWorld(7 - half, 12.4),
+    ].flatMap((p) => [p.x, p.y]);
+  runner.poly(strip(0.36)).fill({ color: P.trimLight, alpha: 0.9 });
+  runner.poly(strip(0.3)).fill({ color: P.brand, alpha: 0.85 });
+  // Above every floor tile (their zIndex is x + y), still on the ground layer.
+  runner.zIndex = ROOM_W + ROOM_H;
   ground.addChild(runner);
   ground.sortChildren();
   return ground;
 }
 
-/** Warm pools of light in front of each open window and over the desks. */
+/** Soft pools of daylight in front of each open window and over the desks. */
 export function buildLights(): Container {
   const light = new Container();
   const pool = (cx: number, cy: number, rx: number, alpha: number) => {
     const w = mapToWorld(cx, cy);
     const g = new Graphics();
-    g.ellipse(w.x, w.y + TILE_H / 2, rx, rx / 2).fill({ color: P.goldLight, alpha });
-    g.ellipse(w.x, w.y + TILE_H / 2, rx * 0.6, rx * 0.3).fill({ color: P.goldLight, alpha });
+    g.ellipse(w.x, w.y + TILE_H / 2, rx, rx / 2).fill({ color: P.light, alpha });
+    g.ellipse(w.x, w.y + TILE_H / 2, rx * 0.6, rx * 0.3).fill({ color: P.light, alpha });
     light.addChild(g);
   };
   pool(WINDOW_XS[0], COUNTER_Y + 0.6, 70, 0.09);
@@ -133,15 +138,15 @@ export function buildRoom(tex: BankTextures): RoomLayer {
     opts: { size?: number; plate?: number; ink?: number } = {},
   ) => {
     const w = mapToWorld(cell.x, cell.y);
-    const t = label(text, opts.size ?? 15, opts.ink ?? P.goldLight);
+    const t = label(text, opts.size ?? 15, opts.ink ?? P.signInk);
     t.anchor.set(0.5, 0.5);
     const plate = new Graphics();
     const pw = t.width + 14;
     const ph = t.height + 6;
     plate
       .roundRect(-pw / 2, -ph / 2, pw, ph, 4)
-      .fill({ color: opts.plate ?? P.navy, alpha: 0.95 })
-      .stroke({ color: P.gold, width: 1, alpha: 0.8 });
+      .fill({ color: opts.plate ?? P.brand, alpha: 0.95 })
+      .stroke({ color: P.trimLight, width: 1, alpha: 0.8 });
     const c = new Container();
     c.addChild(plate, t);
     c.position.set(w.x, w.y - lift);
@@ -170,7 +175,7 @@ export function buildRoom(tex: BankTextures): RoomLayer {
   frame
     .roundRect(-sw / 2, -sh / 2, sw, sh, 4)
     .fill(P.ink)
-    .stroke({ color: P.gold, width: 1.5 });
+    .stroke({ color: P.trim, width: 1.5 });
   const serving = label("", 16, P.screenGlow, "700");
   serving.anchor.set(0.5, 0.5);
   screen.addChild(frame, serving);

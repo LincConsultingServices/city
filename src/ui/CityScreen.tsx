@@ -34,6 +34,7 @@ import { useEconomyStore } from "@/framework/economy/economyStore";
 import { WalletHistory } from "./WalletHistory";
 import { Inventory } from "./inventory/Inventory";
 import { Passbook } from "@/buildings/bank/Passbook";
+import { ScamText } from "@/buildings/bank/ScamText";
 import { ShopTill } from "./ShopTill";
 import { trackIsDue } from "@/framework/city/track";
 import { PlayerShell } from "@/activities/PlayerShell";
@@ -311,6 +312,8 @@ export function CityScreen() {
           }}
         />
       )}
+      {/* The scam text (bank chapter 9) arrives out here, never indoors. */}
+      {!inInterior && worldReady && makeCharacter === false && askTrack === false && <ScamText />}
       <Toaster />
       <Celebration />
       {!inInterior && <ControlsHint />}

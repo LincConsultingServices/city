@@ -56,8 +56,8 @@ export function Evaluation() {
               Best business: {titleOf(report.revenueBadge.buildingId)}
             </p>
             <p className="text-xs text-muted">
-              {report.revenueBadge.revenue.toLocaleString()} in revenue — more than anywhere else
-              you have worked.
+              ${report.revenueBadge.revenue.toLocaleString("en-US")} in revenue — more than anywhere
+              else you have worked.
             </p>
           </div>
         </div>
@@ -70,7 +70,7 @@ export function Evaluation() {
               {titleOf(b.buildingId)}
             </h3>
             <p className="mt-1 text-xs text-muted">
-              Reached {b.roleReached.replace(/_/g, " ")} · {b.revenue.toLocaleString()} revenue ·{" "}
+              Reached {roleName(b.roleReached)} · ${b.revenue.toLocaleString("en-US")} revenue ·{" "}
               {b.stages.length} graded {b.stages.length === 1 ? "sitting" : "sittings"}
             </p>
           </header>
@@ -112,6 +112,15 @@ export function Evaluation() {
   );
 }
 
+/** "ceo" → "CEO", "branch_manager" → "Branch Manager". */
+function roleName(role: string): string {
+  if (role.toLowerCase() === "ceo") return "CEO";
+  return role
+    .split("_")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
 function Strengths({
   title,
   hint,
@@ -130,7 +139,9 @@ function Strengths({
   return (
     <div className={`rounded-xl border ${ring} bg-surface-2/40 p-4`}>
       <h4 className="text-sm font-semibold text-text">{title}</h4>
-      <p className="mt-0.5 text-xs text-muted">{hint}</p>
+      {/* The hint says what belongs here. With nothing here it would read as a
+          verdict that the empty line underneath then contradicts. */}
+      {items.length > 0 && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
       {items.length === 0 ? (
         <p className="mt-3 text-xs leading-relaxed text-muted">{empty}</p>
       ) : (

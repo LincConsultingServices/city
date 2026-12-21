@@ -146,7 +146,7 @@ const HARD_TREES: Readonly<Record<string, Tree>> = {
         choices: [
           {
             id: "a",
-            text: "Keep both on. Pulling something a two weeks after adding it makes the place look like it doesn't know what it is.",
+            text: "Keep both on. Pulling something two weeks after adding it makes the place look like it doesn't know what it is.",
             consequence:
               "Both stay up. The almond goes on sitting there, and every few weeks a carton goes past date and gets poured away at close, quietly, by whoever is on.",
             world: { chalkboard: "oat_plus" },
@@ -290,7 +290,7 @@ const HARD_TREES: Readonly<Record<string, Tree>> = {
             id: "a",
             text: "Run it again properly. Put the price back for a week and leave the new name alone, so we learn which one actually did the work.",
             consequence:
-              "You put the price back for a week. It holds at seven, which tells you it was the name, and costs you about nine pounds to find out.",
+              "You put the price back for a week. It holds at seven, which tells you it was the name, and costs you about nine dollars to find out.",
             world: { chalkboard: "iced_renamed" },
           },
           {
@@ -320,14 +320,14 @@ const HARD_TREES: Readonly<Record<string, Tree>> = {
     seed: [
       {
         id: "a",
-        text: "You decline the request — it's too risky to commit to without knowing how it'll affect your own sales, and there isn't really time to work out proper terms before tomorrow anyway, so you tell them you'll pass on it for now.",
+        text: "You say yes on the spot, but instead of just handing over the space, you propose your own structure — you sell drinks and desserts, they sell food, and you split a combo deal built around terms you set, not the ones they walked in with.",
         consequence:
           "You shake on it at the counter and Priya chalks the combo under the menu. Saturday is louder than this room has been since you took it on.",
         world: { truck: "parked", chalkboard: "combo" },
       },
       {
         id: "b",
-        text: "You say yes on the spot, but instead of just handing over the space, you propose your own structure — you sell drinks and desserts, they sell food, and you split a combo deal built around terms you set, not the ones they walked in with.",
+        text: "You decline the request — it's too risky to commit to without knowing how it'll affect your own sales, and there isn't really time to work out proper terms before tomorrow anyway, so you tell them you'll pass on it for now.",
         consequence:
           "Ray takes it well, which is worse. Two Saturdays later the truck is on the opposite kerb, outside the shuttered unit, with a queue down the pavement.",
         world: { truck: "gone_rival" },
@@ -469,7 +469,7 @@ const HARD_TREES: Readonly<Record<string, Tree>> = {
             id: "b",
             text: "Keep the number to myself until I have to share it. Worrying the team about a month that might still turn is its own kind of damage.",
             consequence:
-              "You keep it. She stops asking after a two weeks, and starts checking the schedule a week further ahead than she used to.",
+              "You keep it. She stops asking after two weeks, and starts checking the schedule a week further ahead than she used to.",
             world: { staff: "strained" },
           },
           {
@@ -483,7 +483,7 @@ const HARD_TREES: Readonly<Record<string, Tree>> = {
       },
       b: {
         prompt:
-          "October undershoots the cushion by about a two weeks's worth. The loyalty cards are working, but slowly, and slowly is not what a two weeks short needs.",
+          "October undershoots the cushion by about two weeks' worth. The loyalty cards are working, but slowly, and slowly is not what two weeks short needs.",
         choices: [
           {
             id: "a",
@@ -501,7 +501,7 @@ const HARD_TREES: Readonly<Record<string, Tree>> = {
           },
           {
             id: "c",
-            text: "Trim a two weeks of hours by agreement, close an hour earlier on the dead days, and protect the cushion rather than the schedule.",
+            text: "Trim two weeks of hours by agreement, close an hour earlier on the dead days, and protect the cushion rather than the schedule.",
             consequence:
               "You close at four on Mondays and Tuesdays through November. Two people take the hours off willingly and one of them is relieved, which you had not expected.",
             world: { till: "healthy", staff: "strained" },
@@ -929,7 +929,7 @@ const HARD_TREES: Readonly<Record<string, Tree>> = {
             id: "c",
             text: "Find a roaster whose story I can tell just as honestly at a price that works, and be straight with people about the change.",
             consequence:
-              "The new name goes up in December, and the old one comes down, and Priya writes both on the board for a two weeks so it does not look like a swap.",
+              "The new name goes up in December, and the old one comes down, and Priya writes both on the board for two weeks so it does not look like a swap.",
             world: { beans: "good", chalkboard: "beans_story" },
           },
         ],
@@ -1001,7 +1001,7 @@ const HARD_TREES: Readonly<Record<string, Tree>> = {
         id: "a",
         text: "Quickly drop your prices to win the regulars back fast.",
         consequence:
-          "You take twenty pence off everything on the Monday. The Tuesday lot come back, and so does about a fifth less money for the same number of cups.",
+          "You take twenty cents off everything on the Monday. The Tuesday lot come back, and so does about a fifth less money for the same number of cups.",
         world: { rival: "open", till: "strained" },
       },
       {
@@ -1022,13 +1022,13 @@ const HARD_TREES: Readonly<Record<string, Tree>> = {
     follow: {
       a: {
         prompt:
-          "They run an opening promotion the following week — free pastry with any coffee — and your twenty pence stops being visible at all.",
+          "They run an opening promotion the following week — free pastry with any coffee — and your twenty cents stops being visible at all.",
         choices: [
           {
             id: "a",
             text: "Go further. If we're competing on price then we compete on price properly, and half measures just cost me the margin twice.",
             consequence:
-              "You go to a pound off a coffee-and-pastry. It is busy for eleven days and the takings for those eleven days are the worst of the autumn.",
+              "You go to a dollar off a coffee-and-pastry. It is busy for eleven days and the takings for those eleven days are the worst of the autumn.",
             world: { till: "strained" },
           },
           {
@@ -1076,7 +1076,7 @@ const HARD_TREES: Readonly<Record<string, Tree>> = {
       },
       c: {
         prompt:
-          "You know what they are: fast, bright, and no good for sitting in. Then they put tables outside, and the weather turns fine for a two weeks.",
+          "You know what they are: fast, bright, and no good for sitting in. Then they put tables outside, and the weather turns fine for two weeks.",
         choices: [
           {
             id: "a",
@@ -1087,7 +1087,7 @@ const HARD_TREES: Readonly<Record<string, Tree>> = {
           },
           {
             id: "b",
-            text: "Stay with what I worked out. A two weeks of weather isn't a change in what they are, and I'd be rebuilding around a forecast.",
+            text: "Stay with what I worked out. Two weeks of weather isn't a change in what they are, and I'd be rebuilding around a forecast.",
             consequence:
               "It rains from the eighteenth. Their tables come in, yours were never out, and the four-top has three people at it on a Tuesday for the first time since August.",
             world: { regulars: "returning" },
@@ -1096,7 +1096,7 @@ const HARD_TREES: Readonly<Record<string, Tree>> = {
             id: "c",
             text: "Take the part of it that fits — somewhere to sit outside for ten minutes — without turning this into a pavement café.",
             consequence:
-              "Two stools and a shelf by the window, inside the door. It costs about forty pounds and it is the thing people mention when they mention the room.",
+              "Two stools and a shelf by the window, inside the door. It costs about forty dollars and it is the thing people mention when they mention the room.",
             world: { regulars: "returning" },
           },
         ],

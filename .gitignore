@@ -10,9 +10,6 @@ coverage/
 .env
 .env.*.local
 
-# Archived Godot editor cache (regenerable) under reference/godot-f0/
-.godot/
-
 # Editor / OS cruft
 .vscode/*
 !.vscode/extensions.json

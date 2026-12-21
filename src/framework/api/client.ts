@@ -31,6 +31,9 @@ import {
   BankMove,
   BankClosed,
   BankCard,
+  BankScamResult,
+  BankReviewResult,
+  type ScamAction,
   BankPrinted,
   BankChequeResult,
   BankChequeWritten,
@@ -268,9 +271,29 @@ export class ApiClient {
     return this.request("POST", "/api/v1/bank/account", BankOpened, form);
   }
 
-  /** Issue the debit card, protected by the PIN the player chose. */
+  /** Issue the debit card, protected by the PIN the player chose. Also replaces a blocked card. */
   issueBankCard(pin: string) {
     return this.request("POST", "/api/v1/bank/card", BankCard, { pin });
+  }
+
+  /** The card is lost or stolen: block it for good. A new one comes from issueBankCard. */
+  blockBankCard() {
+    return this.request("POST", "/api/v1/bank/card/block", BankOpened);
+  }
+
+  /** Switch the account between savings and current. Free once, and only once. */
+  changeBankAccountType(type: "savings" | "current") {
+    return this.request("POST", "/api/v1/bank/account/type", BankOpened, { type });
+  }
+
+  /** Mr Hale's review: four answers in the player's own words. */
+  bankReview(answers: string[]) {
+    return this.request("POST", "/api/v1/bank/review", BankReviewResult, { answers });
+  }
+
+  /** What the player did with the scam text message. */
+  bankScamMessage(action: ScamAction) {
+    return this.request("POST", "/api/v1/bank/scam", BankScamResult, { action });
   }
 
   /** Check a PIN at the ATM. Three wrong in a row lock the card for a few minutes. */

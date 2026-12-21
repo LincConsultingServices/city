@@ -239,7 +239,7 @@ export function SalarySetting({ onClose }: { onClose: () => void }) {
           ? `"Your salary is paid straight into your account, number ${account.accountNumber}. It's safe there from the moment it's paid, and it starts earning interest the same day."`
           : `"At the moment your salary is paid to you in cash. You can have it paid straight into your account instead: it's safe there from the moment it's paid, and it earns interest. It's your choice."`}
       </DanielSays>
-      {error && <p className="mt-2 text-sm text-red-300">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <button className={secondary} onClick={onClose}>
           Leave it as it is

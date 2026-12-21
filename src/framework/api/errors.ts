@@ -34,6 +34,10 @@ export type ApiErrorCode =
   | "DECLINED"
   | "WRONG_PIN" // the body carries attemptsLeft
   | "CARD_LOCKED" // the body carries lockedUntil
+  | "CARD_BLOCKED" // reported lost; a new card comes from New Accounts
+  | "SAME_TYPE" // the account is already that type
+  | "TYPE_CHANGE_USED" // the one free switch of account type is spent
+  | "SCAM_ACTION" // the scam text has already been dealt with
   | "SERVER_ERROR" // 5xx
   | "BAD_RESPONSE" // 2xx body failed schema validation
   | "HTTP_ERROR"; // any other non-2xx
@@ -129,6 +133,10 @@ const KNOWN_CODES = new Set<string>([
   "DECLINED",
   "WRONG_PIN",
   "CARD_LOCKED",
+  "CARD_BLOCKED",
+  "SAME_TYPE",
+  "TYPE_CHANGE_USED",
+  "SCAM_ACTION",
 ]);
 
 /**

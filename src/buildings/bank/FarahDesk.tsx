@@ -19,6 +19,7 @@ import {
 } from "@/framework/bank/bankStore";
 import type { QuoteMonth, TermDeposit } from "@/framework/api";
 import { BANK_CAST } from "@/ui/characters";
+import { markTried } from "./nextStep";
 
 const primary =
   "rounded-full bg-gold px-5 py-2 text-sm font-semibold text-ink hover:brightness-110 disabled:opacity-60";
@@ -98,11 +99,11 @@ function GrowthChart({ months }: { months: QuoteMonth[] }) {
         className="text-line"
       />
       <path d={path("paid")} fill="none" stroke="#8d96a6" strokeWidth={1.5} strokeDasharray="4 4" />
-      <path d={path("savings")} fill="none" stroke="#6fd0e8" strokeWidth={2} />
-      <path d={path("deposit")} fill="none" stroke="#c9a24a" strokeWidth={2.5} />
+      <path d={path("savings")} fill="none" stroke="#2fa58a" strokeWidth={2} />
+      <path d={path("deposit")} fill="none" stroke="#1666c5" strokeWidth={2.5} />
       {months.map((m, i) =>
         i === months.length - 1 ? (
-          <text key={i} x={x(i)} y={y(m.deposit) - 6} textAnchor="end" fontSize={11} fill="#e5c77a">
+          <text key={i} x={x(i)} y={y(m.deposit) - 6} textAnchor="end" fontSize={11} fill="#1666c5">
             ${m.deposit}
           </text>
         ) : null,
@@ -121,10 +122,10 @@ function Legend() {
   return (
     <div className="mt-1 flex flex-wrap gap-4 text-xs text-muted">
       <span className="flex items-center gap-1.5">
-        <span className="inline-block h-0.5 w-4 bg-[#c9a24a]" /> In the deposit
+        <span className="inline-block h-0.5 w-4 bg-[#1666c5]" /> In the deposit
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="inline-block h-0.5 w-4 bg-[#6fd0e8]" /> Same money in savings
+        <span className="inline-block h-0.5 w-4 bg-[#2fa58a]" /> Same money in savings
       </span>
       <span className="flex items-center gap-1.5">
         <span className="inline-block h-0.5 w-4 border-t border-dashed border-[#8d96a6]" /> What you
@@ -152,8 +153,15 @@ export function SavingsCalculator({
   const n = Math.floor(Number(amount) || 0);
   const q = useQuote(kind, n, term);
   const last = q?.[q.length - 1];
+  // Chapter 7 counts the calculator once it has shown you numbers you chose:
+  // an amount or a length of your own (or, on Level B, your guess checked).
+  const [tweaked, setTweaked] = useState(false);
+  useEffect(() => {
+    if (q && revealed && (tweaked || levelB)) markTried("grow");
+  }, [q, revealed, tweaked, levelB]);
 
   const switchKind = (k: Kind) => {
+    setTweaked(true);
     setKind(k);
     setAmount(k === "fd" ? "1000" : "100");
     setTerm(k === "fd" ? 12 : 6);
@@ -186,6 +194,7 @@ export function SavingsCalculator({
             value={amount}
             onChange={(e) => {
               setAmount(e.target.value.replace(/\D/g, ""));
+              setTweaked(true);
               setRevealed(!levelB);
             }}
           />
@@ -199,6 +208,7 @@ export function SavingsCalculator({
                 className={term === t ? primary : secondary}
                 onClick={() => {
                   setTerm(t);
+                  setTweaked(true);
                   setRevealed(!levelB);
                 }}
               >
@@ -437,7 +447,7 @@ export function MyDeposits({ onClose }: { onClose: () => void }) {
             be worth more. There's no charge either way."
           </FarahSays>
         )}
-        {error && <p className="mt-2 text-sm text-red-300">{error}</p>}
+        {error && <p className="mt-2 text-sm text-danger">{error}</p>}
         <div className="mt-5 flex justify-end gap-2">
           {paid !== null ? (
             <button

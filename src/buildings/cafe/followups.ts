@@ -108,14 +108,14 @@ const HARD_FOLLOWUPS: Readonly<Record<string, FollowupBeat>> = {
         id: "o_c2b",
         text: "Ask her what she liked about the old one, because that's a piece of information I paid for once already and can have again free.",
         consequence:
-          "It is the sweetness, which is exactly what the eleven others said the opposite of. Two answers, opposite directions, and now you know the drink has two audiences.",
+          "It is the sweetness — the very thing that put other people off it. Two answers, opposite directions, and now you know the drink has two audiences.",
         world: { staff: "trusting" },
       },
       {
         id: "o_c2c",
-        text: "Put the old one back on for a two weeks beside the new one and let the two of them settle it between them.",
+        text: "Put the old one back on for two weeks beside the new one and let the two of them settle it between them.",
         consequence:
-          "Both go up. The new one outsells the old three to one over a two weeks, and the woman who asked buys the new one twice in the second week.",
+          "Both go up. The new one outsells the old three to one over two weeks, and the woman who asked buys the new one twice in the second week.",
         world: { chalkboard: "iced" },
       },
     ],
@@ -126,13 +126,16 @@ const HARD_FOLLOWUPS: Readonly<Record<string, FollowupBeat>> = {
     speakerId: "ray",
     variesOn: "truck",
     prompt: (world) => {
-      const where =
-        world.truck === "gone_rival"
-          ? "Ray is across the road these days"
-          : world.truck === "parked"
-            ? "Ray's truck is at your kerb"
-            : "Ray turns up on a Tuesday without the truck";
-      return `${where}, and he wants a second weekend booked before the first one has finished settling. “Same deal, the Sunday as well. Say yes now and I'll hold the pitch.”`;
+      // Only a player whose truck is parked has a first weekend running. One
+      // who said no, or ended the trial, is being asked to start something,
+      // not to add to it, and the line has to say so.
+      if (world.truck === "gone_rival") {
+        return "Ray is across the road these days, and he comes over with an offer: Sundays on your kerb, the deal you turned down, one day a week. “Say yes now and I'll hold the pitch.”";
+      }
+      if (world.truck !== "parked") {
+        return "Ray turns up on a Tuesday without the truck. He wants another go: Sundays this time, on your kerb, the same split as before. “Say yes now and I'll hold the pitch.”";
+      }
+      return "Ray's truck is at your kerb, and he wants a second weekend booked before the first one has finished settling. “Same deal, the Sunday as well. Say yes now and I'll hold the pitch.”";
     },
     options: [
       {
@@ -169,7 +172,7 @@ const HARD_FOLLOWUPS: Readonly<Record<string, FollowupBeat>> = {
           : world.till === "healthy"
             ? "The reserve is where you left it."
             : "There was not much of a reserve to begin with.";
-      return `The group head needs a part, and the part is four hundred and eleven pounds, and it is not in any of the numbers you wrote down. ${state} It is a Tuesday.`;
+      return `The group head needs a part, and the part is four hundred and eleven dollars, and it is not in any of the numbers you wrote down. ${state} It is a Tuesday.`;
     },
     options: [
       {
@@ -348,7 +351,7 @@ const HARD_FOLLOWUPS: Readonly<Record<string, FollowupBeat>> = {
     prompt: (world) => {
       const across =
         world.rival === "promo"
-          ? "They have had a board out on the pavement for a two weeks."
+          ? "They have had a board out on the pavement for two weeks."
           : world.rival === "open"
             ? "They have been open two months now."
             : "The unit opposite is quiet again.";

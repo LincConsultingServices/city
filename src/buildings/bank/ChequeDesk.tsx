@@ -19,6 +19,7 @@ import {
 import type { BankChequeWritten, Cheque } from "@/framework/api";
 import { BANK_CAST } from "@/ui/characters";
 import { finishTicket } from "./roomStore";
+import { PassbookPeek } from "./PassbookPeek";
 import { usePayees } from "./usePayees";
 import {
   FAULTS,
@@ -40,7 +41,7 @@ const primary =
 const secondary =
   "rounded-full border border-line/70 px-4 py-2 text-sm text-muted hover:border-gold/60 hover:text-text";
 const paper =
-  "rounded border border-[#22252c]/25 bg-white/70 px-2 py-1 text-sm text-[#22252c] outline-none focus:border-[#c9a24a]";
+  "rounded border border-[#22252c]/25 bg-white/70 px-2 py-1 text-sm text-[#22252c] outline-none focus:border-[#1666c5]";
 
 function errorText(e: unknown): string {
   return (
@@ -83,7 +84,7 @@ interface ChequeFace {
 export function ChequeArt({ c, children }: { c: ChequeFace; children?: React.ReactNode }) {
   return (
     <div
-      className="relative overflow-hidden rounded-xl border border-[#c9a24a]/60 p-4 text-[#22252c] shadow"
+      className="relative overflow-hidden rounded-xl border border-[#1666c5]/60 p-4 text-[#22252c] shadow"
       style={{ background: "linear-gradient(120deg, #f6f1e4 0%, #eae4d2 100%)" }}
     >
       {c.crossed && (
@@ -256,7 +257,7 @@ export function PayInCheque({
           {cheque && (
             <div className="mt-4 grid gap-4 md:grid-cols-2">
               <ChequeArt c={{ ...faceOf(cheque), payee: account.holder }} />
-              <div className="rounded-xl border border-dashed border-[#c9a24a]/60 bg-[#f3efe6] p-4 text-[#22252c]">
+              <div className="rounded-xl border border-dashed border-[#1666c5]/60 bg-[#f3efe6] p-4 text-[#22252c]">
                 <p className="text-[11px] uppercase tracking-widest text-[#22252c]/70">
                   The back of the cheque
                 </p>
@@ -281,6 +282,7 @@ export function PayInCheque({
               </div>
             </div>
           )}
+          {cheque && <PassbookPeek key={note ?? ""} startOpen={note !== null} />}
           {note && <p className="mt-3 text-xs italic text-gold">✎ {note}</p>}
         </>
       )}
@@ -434,6 +436,10 @@ export function CashACheque({ onClose }: { onClose: () => void }) {
           }}
         />
       </div>
+      <PassbookPeek
+        key={issueFor("signature") ?? ""}
+        startOpen={issueFor("signature") !== undefined}
+      />
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Box label="Date" issue={issueFor("date")}>
           <input
@@ -478,7 +484,7 @@ export function CashACheque({ onClose }: { onClose: () => void }) {
           Draw two lines across the corner (A/C payee only)
         </label>
       </Box>
-      {error && <p className="mt-2 text-sm text-red-300">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <button className={secondary} onClick={onClose}>
           Not now
@@ -540,7 +546,7 @@ export function ChequeBookRequest({ onClose }: { onClose: () => void }) {
             : `"You don't have a cheque book yet. Shall I give you one? Ten cheques, free of charge."`}
         </OmarSays>
       )}
-      {error && <p className="mt-2 text-sm text-red-300">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
       <div className="mt-5 flex justify-end gap-2">
         {!done && account.chequeLeaves <= 0 ? (
           <>

@@ -21,6 +21,7 @@ import {
   useBankStore,
 } from "@/framework/bank/bankStore";
 import { BANK_CAST } from "@/ui/characters";
+import { markTried } from "./nextStep";
 
 const primary =
   "rounded-full bg-gold px-5 py-2 text-sm font-semibold text-ink hover:brightness-110 disabled:opacity-60";
@@ -97,7 +98,7 @@ export function CreditReport({ onClose }: { onClose: () => void }) {
         {credit.factors.map((f) => (
           <li key={f.label} className="flex justify-between gap-3 border-b border-line/40 py-1">
             <span className="text-muted">{f.label}</span>
-            <span className={`tabular-nums ${f.points < 0 ? "text-red-300" : "text-text"}`}>
+            <span className={`tabular-nums ${f.points < 0 ? "text-danger" : "text-text"}`}>
               {f.points > 0 ? `+${f.points}` : f.points}
             </span>
           </li>
@@ -161,6 +162,12 @@ export function BorrowMoney({ onClose }: { onClose: () => void }) {
       window.clearTimeout(t);
     };
   }, [n, term, credit?.eligible]);
+
+  // Chapter 8 counts once you have seen what a loan would cost you in total,
+  // or been told plainly why you can't borrow yet. Nobody has to sign.
+  useEffect(() => {
+    if (q || (credit && !credit.eligible)) markTried("loancost");
+  }, [q, credit]);
 
   if (!credit) return null;
 

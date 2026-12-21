@@ -724,7 +724,7 @@ The level _names_ are a detail and KK may change them; the _structure_ — a sep
 
 ### 10.7 Which track a player is on
 
-Identity carries no age. [`warroom/directory.go`](../../backend-academy/internal/warroom/directory.go) mirrors id, email, name, batch code and role — nothing more.
+Identity carries no age. The player record holds id, email, name and role — nothing more.
 
 So the track is a **one-time choice at the building threshold**, framed diegetically rather than as an age form. The Café asks it as _"Is this your first place, or have you done this before?"_; MAISON as _"Is MAISON the label you're starting, or the one you're taking over?"_; MERIDIAN as _"Are you stepping onto the floor, or into the corner office?"_. Once chosen, it persists for the whole city (all buildings share it) via `city/state` (BE-8) with a `localStorage` fallback until that endpoint lands.
 
@@ -1076,7 +1076,7 @@ Offline authoring remains encouraged and is a different activity: Claude draftin
 
 - ~~The scenario level namespace (§10.6.1)~~ — **closed 2026-08-07.** Option C adopted; `SCA` / `SCB` are in the validator allow-list and the first row is seeded.
 - **The two meta badge names** for `SCA` and `SCB` (`BADGE-META-OPERATOR` was proposed when there was one) — KK. Not blocking.
-- **Track override by batch code** — should a cohort be pinned to Level B by its WarRoom batch, overriding player choice? Deferred; player choice ships first.
+- **Track override by batch code** — should a cohort be pinned to Level B by its batch, overriding player choice? Deferred; player choice ships first.
 - **Shared city palette LUT** — still unauthored, and MAISON's whole identity is colour.
 - ~~Whether `HARD` being fully consumed by scenarios is acceptable long-term~~ — **withdrawn.** `HARD` is not consumed by scenarios at all under §10.6.1; it keeps its drills and has room for more.
 - **Voice acting** — captions are mandatory regardless; whether any line is ever voiced is a post-launch question.

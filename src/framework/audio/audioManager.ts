@@ -9,6 +9,7 @@
 //  • Every buffer is fetched once and cached; a failed fetch degrades to
 //    silence rather than throwing into a caller that only wanted a click.
 import { loadJson, saveJson } from "@/lib/persist";
+import { isSynth, synthesize, type SynthName } from "./synth";
 
 const STORAGE_KEY = "city.audio.v1";
 const BASE = "/assets/audio";
@@ -31,7 +32,9 @@ export type SoundName =
   | "step_hard_1"
   | "step_hard_2"
   | "jingle_win"
-  | "jingle_badge";
+  | "jingle_badge"
+  // Made in code (./synth), not fetched.
+  | SynthName;
 
 const BUS_OF: Record<SoundName, Bus> = {
   ui_click: "ui",
@@ -45,6 +48,19 @@ const BUS_OF: Record<SoundName, Bus> = {
   step_hard_2: "world",
   jingle_win: "music",
   jingle_badge: "music",
+  bank_ding: "world",
+  bank_call: "world",
+  bank_print: "world",
+  bank_coin: "ui",
+  bank_announce: "world",
+  bank_cash: "world",
+  cafe_steam: "world",
+  cafe_grind: "world",
+  cafe_cup: "world",
+  cafe_bell: "world",
+  cafe_till: "world",
+  cafe_promo: "music",
+  phone_buzz: "ui",
 };
 
 /** Each bus's level at full slider. The score sits well under everything else. */
@@ -173,6 +189,13 @@ async function buffer(name: SoundName): Promise<AudioBuffer | null> {
     const c = ensureContext();
     if (!c) return null;
     try {
+      if (isSynth(name)) {
+        const samples = synthesize(name, c.sampleRate);
+        const made = c.createBuffer(1, samples.length, c.sampleRate);
+        made.getChannelData(0).set(samples);
+        buffers.set(name, made);
+        return made;
+      }
       const res = await fetch(`${BASE}/${name}.ogg`);
       if (!res.ok) return null;
       const decoded = await c.decodeAudioData(await res.arrayBuffer());

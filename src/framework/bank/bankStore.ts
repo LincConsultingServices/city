@@ -21,6 +21,7 @@ import type {
   Loan,
   Credit,
   LoanQuote,
+  ScamAction,
 } from "@/framework/api";
 import { useEconomyStore } from "@/framework/economy/economyStore";
 
@@ -112,6 +113,54 @@ export function issueCard(pin: string): Promise<void> {
   return busy(async () => {
     await api.issueBankCard(pin);
     await loadBank();
+  });
+}
+
+/**
+ * The card's last four digits, if there is a card that works. A blocked card
+ * still has its digits (the passbook shows which card was blocked), but it
+ * can't pay, take cash or be collected again.
+ */
+export function usableCard(account: BankAccount | null): string | null {
+  return account?.cardLast4 && !account.cardBlockedAt ? account.cardLast4 : null;
+}
+
+/** Whether the card was reported lost and is waiting to be replaced. */
+export function cardBlocked(account: BankAccount | null): boolean {
+  return Boolean(account?.cardLast4 && account.cardBlockedAt);
+}
+
+/** The card is lost or stolen: block it for good. A new one is collected from Daniel. */
+export function blockCard(): Promise<void> {
+  return busy(async () => {
+    await api.blockBankCard();
+    await loadBank();
+  });
+}
+
+/** Switch between savings and current. Free once; the server refuses a second. */
+export function changeAccountType(type: "savings" | "current"): Promise<void> {
+  return busy(async () => {
+    await api.changeBankAccountType(type);
+    await loadBank();
+  });
+}
+
+/** Answer the scam text. Resolves to whether this answer earned Scam Spotter. */
+export function answerScam(action: ScamAction): Promise<boolean> {
+  return busy(async () => {
+    const res = await api.bankScamMessage(action);
+    await loadBank();
+    return res.badge;
+  });
+}
+
+/** Mr Hale's review. Resolves to the graded sitting and whether it earned the badge. */
+export function takeReview(answers: string[]) {
+  return busy(async () => {
+    const res = await api.bankReview(answers);
+    await loadBank();
+    return { review: res.review, badge: res.badge };
   });
 }
 

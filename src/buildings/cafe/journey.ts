@@ -158,12 +158,13 @@ const L1_SCENES: readonly Scene[] = [
     unitId: "cafe.l1.s2",
     competency: "C7",
     title: "Customer Scene 2 — Difficult Customer",
-    prompt: "A customer is upset — they were given the wrong order.",
+    prompt:
+      "A customer is back at the till, upset: the drink they were given isn't what they ordered.",
     speaker: "room",
     choices: {
       a: "You apologize once, quickly remake the correct item, and hand it over without further comment so the line keeps moving and the customer isn't kept waiting any longer.",
       b: "You apologize sincerely, remake the order right away, and offer a small goodwill gesture (a free cookie or discount on their next visit). You check that they're satisfied before they leave.",
-      c: "You apologize sincerely and remake the order immediately, same as above — but you also glance at the ticket to see where the mix-up happened (mislabeled cup? two similar names called back-to-back?), mention it to a teammate calmly and non-accusingly, and flag it to your manager as a pattern to watch rather than a one-off mistake. You check in with the customer, and if they're a regular, you make a mental note to greet them warmly next visit to rebuild trust.",
+      c: "You apologize sincerely and remake the order immediately — and you also glance at the ticket to see where the mix-up happened (mislabeled cup? two similar names called back-to-back?), mention it to a teammate calmly and non-accusingly, and flag it to your manager as a pattern to watch rather than a one-off mistake. You check in with the customer, and if they're a regular, you make a mental note to greet them warmly next visit to rebuild trust.",
     },
     consequences: {
       a: "They take the cortado and sit back down. Nothing more is said about it, then or later.",
@@ -181,7 +182,7 @@ const L1_SCENES: readonly Scene[] = [
     choices: {
       a: "You explain kindly that the kitchen and register are already closing down, but you check with your shift lead whether one quick sandwich is still doable without throwing off the close. If yes, you make it fast; if not, you point them to another place nearby that's still open and apologize for the timing.",
       b: "You firmly but politely explain that you're closed and the till is already being counted, so you're not able to serve them tonight — rules keep the closing process fair and consistent for everyone.",
-      c: "You check with your shift lead the same way as a quick, fair call — and beyond just resolving tonight, you mention to your manager afterward that a few people have shown up right at close asking for food, and suggest it might be worth stocking a couple of grab-and-go items that don't need the full kitchen open, so late arrivals can still be helped without disrupting the close process.",
+      c: "You check with your shift lead whether one quick sandwich is still doable without throwing off the close — and beyond just resolving tonight, you mention to your manager afterward that a few people have shown up right at close asking for food, and suggest it might be worth stocking a couple of grab-and-go items that don't need the full kitchen open, so late arrivals can still be helped without disrupting the close process.",
     },
     consequences: {
       a: "Tomas shrugs and says go on then. They eat it standing up and thank you twice on the way out.",
@@ -193,7 +194,7 @@ const L1_SCENES: readonly Scene[] = [
     unitId: "cafe.l1.s4",
     competency: "C1",
     title: "Customer Scene 4 — Process Improvement",
-    prompt: "A customer complains there's always a long wait to reach the counter.",
+    prompt: "Marcus, at the front of the queue: “Every morning, this line. Every single morning.”",
     speaker: "marcus",
     choices: {
       a: "You apologize for the wait, tell them you appreciate the patience, and get back to taking orders as quickly as you can to help the line move.",
@@ -215,7 +216,8 @@ const L2_SCENES: readonly Scene[] = [
     unitId: "cafe.l2.s1",
     competency: "C7",
     title: "Team Scene 1 — Attendance",
-    prompt: "Employee keeps clocking late every day.",
+    prompt:
+      "Sam's been late every morning this week, and the opening rush is landing on everyone else.",
     speaker: "room",
     choices: {
       a: "You ask the employee to step aside for a quick private word and ask what's been making mornings hard for them lately, listening before responding. Together you agree on one clear expectation going forward, and you let them know you'll check back in a week to see how it's going.",
@@ -233,7 +235,8 @@ const L2_SCENES: readonly Scene[] = [
     competency: "C7",
     also: ["C5"],
     title: "Team Scene 2 — Conflict Between Team Members",
-    prompt: "Conflict between chef and employee.",
+    prompt:
+      "Tomas and the chef had words in the middle of the rush, loud enough for customers to hear.",
     speaker: "tomas",
     choices: {
       a: "You step in while it's happening, tell both of them to knock it off and get back to work since customers are waiting, and figure it's just a rough day between two people who don't always get along. You check the rest of the shift ran fine and move on to the next task.",
@@ -250,7 +253,7 @@ const L2_SCENES: readonly Scene[] = [
     unitId: "cafe.l2.s3",
     competency: "C7",
     title: "Team Scene 3 — Recognizing Good Work",
-    prompt: "You notice great customer service by an employee.",
+    prompt: "You watch Sam turn a furious customer into a smiling one in under a minute.",
     speaker: "room",
     choices: {
       a: "You notice the great service in the moment, tell the employee it was great with that customer as you pass by, and keep moving since it's a busy shift and there's still a line at the counter.",
@@ -267,7 +270,8 @@ const L2_SCENES: readonly Scene[] = [
     unitId: "cafe.l2.s4",
     competency: "C5",
     title: "Team Scene 4 — Holiday Workload",
-    prompt: "Process improvement — team demotivated about holiday workload.",
+    prompt:
+      "The holiday rota's up, and the team's gone quiet about it. Nobody's looking forward to the next few weeks.",
     speaker: "tomas",
     choices: {
       a: "You gather the team for a quick pep talk, remind everyone it's only for a few weeks, and tell them you know they can push through it like every year has gone before, same as always. You handle any complaints about the schedule as they come up during the busy stretch itself.",

@@ -16,6 +16,8 @@ const account = {
   balance: 0,
   openedAt: "2026-11-17T10:00:00Z",
   monthsSettled: 0,
+  typeChanges: 0,
+  reviews: [],
   chequeLeaves: 0,
   salaryToAccount: false,
 };

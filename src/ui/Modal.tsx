@@ -44,7 +44,7 @@ export function Modal({
 
   return (
     <div
-      className="absolute inset-0 grid animate-fade-in place-items-center bg-ink/70 p-4 backdrop-blur-sm"
+      className="absolute inset-0 grid animate-fade-in place-items-center bg-scrim/70 p-4 backdrop-blur-sm"
       style={{ zIndex: z }}
       onClick={() => {
         audio.play("ui_close");

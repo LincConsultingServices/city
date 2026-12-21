@@ -15,7 +15,9 @@
 // One rule that still binds here: **thin evidence must not be narrated as a
 // pattern.** Three of the nine competencies rest on a single decision, and "you
 // had one call to make on this and you made it well" is the honest register.
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { currentIdentity, useIdentity } from "@/framework/player/identity";
+import { cardBlob, careerFacts } from "./careerCard";
 import { Modal } from "@/ui/Modal";
 import { Evaluation } from "@/ui/Evaluation";
 import { ROLE_LABEL, STAGES, stageById } from "./journey";
@@ -64,8 +66,8 @@ export function Report({ onClose }: { onClose: () => void }) {
           {revenue === 0
             ? "The books close roughly where you found them."
             : revenue > 0
-              ? `The café is ${revenue.toLocaleString()} better off than the one you were hired into.`
-              : `The café is ${Math.abs(revenue).toLocaleString()} down on the one you were hired into.`}
+              ? `The café is $${revenue.toLocaleString("en-US")} better off than the one you were hired into.`
+              : `The café is $${Math.abs(revenue).toLocaleString("en-US")} down on the one you were hired into.`}
         </p>
 
         <p className="mt-3 text-sm leading-relaxed text-muted">
@@ -116,6 +118,14 @@ export function Report({ onClose }: { onClose: () => void }) {
             which business you earned the most in.
           </span>
         </button>
+
+        <CareerCard
+          role={role}
+          decisions={decided.length}
+          answers={qaDone.length}
+          revenue={revenue}
+          salary={salary?.handedOver ? salary.total : null}
+        />
 
         {unsent.length > 0 && (
           <p className="mt-3 text-xs text-muted">
@@ -249,4 +259,73 @@ function decisionTitle(unitId: string): string {
     if (tree) return tree.title;
   }
   return unitId;
+}
+
+/**
+ * The card to keep: a preview of it, a download, and the device's own share
+ * sheet where there is one (careerCard.ts).
+ */
+function CareerCard(props: {
+  role: Parameters<typeof careerFacts>[0]["role"];
+  decisions: number;
+  answers: number;
+  revenue: number;
+  salary: number | null;
+}) {
+  const name = (useIdentity((s) => s.identity) ?? currentIdentity()).name;
+  const [card, setCard] = useState<{ blob: Blob; url: string } | null>(null);
+  const { role, decisions, answers, revenue, salary } = props;
+
+  useEffect(() => {
+    let live = true;
+    let url: string | null = null;
+    void cardBlob(careerFacts({ name, role, decisions, answers, revenue, salary })).then((blob) => {
+      if (!live || !blob) return;
+      url = URL.createObjectURL(blob);
+      setCard({ blob, url });
+    });
+    return () => {
+      live = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [name, role, decisions, answers, revenue, salary]);
+
+  if (!card) return null;
+  const file = new File([card.blob], "ceo-city-cafe-career.png", { type: "image/png" });
+  const canShare =
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function" &&
+    (navigator.canShare?.({ files: [file] }) ?? false);
+
+  return (
+    <section aria-labelledby="career-card-h" className="mt-6">
+      <h3 id="career-card-h" className="text-xs uppercase tracking-widest text-muted">
+        Your career card
+      </h3>
+      <img
+        src={card.url}
+        alt={`Career card: reached ${ROLE_LABEL[role]}, ${decisions} decisions, ${answers} questions answered.`}
+        className="mt-3 w-full rounded-xl border border-line/70"
+      />
+      <div className="mt-3 flex flex-wrap gap-2">
+        <a
+          href={card.url}
+          download="ceo-city-cafe-career.png"
+          className="rounded-lg border border-gold/50 px-4 py-2 text-sm text-text transition hover:bg-gold/10"
+        >
+          Download the card
+        </a>
+        {canShare && (
+          <button
+            onClick={() =>
+              void navigator.share({ files: [file], title: "My year at the café" }).catch(() => {})
+            }
+            className="rounded-lg border border-line/70 px-4 py-2 text-sm text-muted transition hover:border-gold/50 hover:text-text"
+          >
+            Share
+          </button>
+        )}
+      </div>
+    </section>
+  );
 }

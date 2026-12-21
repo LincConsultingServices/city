@@ -58,7 +58,7 @@ const BY_WEEK: Readonly<Record<number, Light>> = {
     tint: 0xffeed4,
     grade: 0.14,
     glow: 0.06,
-    says: "A shade warmer than a two weeks ago. The room is busy.",
+    says: "A shade warmer than two weeks ago. The room is busy.",
   },
   5: {
     // The first properly hot day. Glare on the window, and the street is loud

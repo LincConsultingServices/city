@@ -3,7 +3,7 @@
 // The first page is who you are to the bank — your name, account number, type
 // and card. The rest is the statement: every dollar in and out, newest first,
 // with the balance after each line, which is how a player learns to read one.
-// Interest is gold, because it is the bank paying you.
+// Interest stands out in blue, with a word on what it is: the bank paying you.
 import { Modal } from "@/ui/Modal";
 import { audio } from "@/framework/audio/audioManager";
 import {
@@ -81,8 +81,8 @@ export function Passbook({ onClose }: { onClose: () => void }) {
   return (
     <Modal onClose={onClose} width="lg">
       <div className="grid gap-5 md:grid-cols-[1fr_auto]">
-        <div className="rounded-2xl border border-gold/40 bg-[#1f2d4d] p-5 text-white">
-          <p className="text-[11px] uppercase tracking-widest text-[#e5c77a]">
+        <div className="rounded-2xl bg-gradient-to-br from-[#2a78d6] to-[#0f4c98] p-5 text-white">
+          <p className="text-[11px] uppercase tracking-widest text-[#cfe3fb]">
             Meridian Bank · Passbook
           </p>
           <p className="mt-2 font-display text-xl">{account.holder}</p>
@@ -95,9 +95,7 @@ export function Passbook({ onClose }: { onClose: () => void }) {
               {interestBp > 0 ? ` · ${interestBp / 100}% a month` : " · no interest"}
             </dd>
             <dt className="opacity-70">Balance</dt>
-            <dd className="text-lg font-semibold tabular-nums text-[#e5c77a]">
-              ${account.balance}
-            </dd>
+            <dd className="text-lg font-semibold tabular-nums text-white">${account.balance}</dd>
             {credit && (
               <>
                 <dt className="opacity-70">Credit score</dt>
@@ -128,7 +126,7 @@ export function Passbook({ onClose }: { onClose: () => void }) {
             </p>
           )}
         </div>
-        {account.cardLast4 && (
+        {account.cardLast4 && !account.cardBlockedAt && (
           <div className="w-64">
             <BankCardArt
               holder={account.holder}
@@ -160,12 +158,22 @@ export function Passbook({ onClose }: { onClose: () => void }) {
               </tr>
             )}
             {inBook.map((l) => (
-              <tr key={l.id} className="border-t border-line/50">
+              <tr
+                key={l.id}
+                className={`border-t border-line/50 ${l.kind === "interest" ? "bg-gold/10" : ""}`}
+              >
                 <td className="whitespace-nowrap px-3 py-2 text-xs text-muted">{when(l.at)}</td>
-                <td className={`px-3 py-2 ${l.kind === "interest" ? "text-gold" : "text-text"}`}>
-                  {describe(l)}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums text-text">
+                {l.kind === "interest" && l.amount > 0 ? (
+                  <td className="px-3 py-2 text-gold">
+                    <span className="font-semibold">★ {describe(l)}</span>
+                    <span className="block text-xs">Your money earned this</span>
+                  </td>
+                ) : (
+                  <td className="px-3 py-2 text-text">{describe(l)}</td>
+                )}
+                <td
+                  className={`px-3 py-2 text-right tabular-nums ${l.kind === "interest" ? "font-semibold text-gold" : "text-text"}`}
+                >
                   {l.amount > 0 ? `$${l.amount}` : ""}
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums text-text">
@@ -262,7 +270,7 @@ export function CloseAccount({ onClose }: { onClose: () => void }) {
         card stops working and your statement is cleared. Cash in your pocket doesn't earn
         interest."
       </p>
-      {error && <p className="mt-2 text-sm text-red-300">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <button
           autoFocus

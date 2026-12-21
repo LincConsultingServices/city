@@ -99,6 +99,27 @@ export function composeBar(n: number): Bar {
 
 // ── Playback ─────────────────────────────────────────────────────────────────
 
+/** A piece the player can play: its bar length, its tempo, its bars, its tone. */
+export interface Score {
+  /** Seconds in one bar. */
+  barS: number;
+  /** Seconds in one beat — sets the echo. */
+  beatS: number;
+  compose: (n: number) => Bar;
+  /** Where the treble is rolled off, in Hz. Lower is warmer and darker. */
+  brightnessHz: number;
+  /** How loud each voice is, relative to the city's score. */
+  level?: { pad?: number; bass?: number; keys?: number };
+}
+
+/** The city's own score. */
+export const CITY_SCORE: Score = {
+  barS: BAR_S,
+  beatS: 60 / BPM,
+  compose: composeBar,
+  brightnessHz: 2400,
+};
+
 /** How far ahead notes are scheduled. Long enough to survive a throttled timer. */
 const LOOKAHEAD_S = 1.6;
 const TICK_MS = 200;
@@ -116,7 +137,10 @@ export interface Music {
  * returns where to play into (the audio manager's music bus), or null if sound
  * is not available yet.
  */
-export function createMusic(output: () => { ctx: AudioContext; out: GainNode } | null): Music {
+export function createMusic(
+  output: () => { ctx: AudioContext; out: GainNode } | null,
+  score: Score = CITY_SCORE,
+): Music {
   let playing = false;
   let timer: number | null = null;
   let nextBar = 0;
@@ -129,13 +153,13 @@ export function createMusic(output: () => { ctx: AudioContext; out: GainNode } |
     // Warmth: roll off the top so nothing in the score is bright.
     const tone = ctx.createBiquadFilter();
     tone.type = "lowpass";
-    tone.frequency.value = 2400;
+    tone.frequency.value = score.brightnessHz;
     tone.Q.value = 0.4;
     master.connect(tone).connect(out);
     // A soft echo for the melody, for a sense of room.
     const echo = ctx.createGain();
     const delay = ctx.createDelay(1);
-    delay.delayTime.value = (60 / BPM) * 0.75;
+    delay.delayTime.value = score.beatS * 0.75;
     const feedback = ctx.createGain();
     feedback.gain.value = 0.28;
     const wet = ctx.createGain();
@@ -157,7 +181,13 @@ export function createMusic(output: () => { ctx: AudioContext; out: GainNode } |
     const { ctx } = v;
     const start = t0 + note.at;
     const env = ctx.createGain();
-    const peak = (kind === "pad" ? 0.06 : kind === "bass" ? 0.16 : 0.085) * note.vel;
+    const level =
+      (kind === "pad"
+        ? score.level?.pad
+        : kind === "bass"
+          ? score.level?.bass
+          : score.level?.keys) ?? 1;
+    const peak = (kind === "pad" ? 0.06 : kind === "bass" ? 0.16 : 0.085) * note.vel * level;
     const attack = kind === "pad" ? 1.2 : kind === "bass" ? 0.02 : 0.01;
     const release = kind === "pad" ? 1.6 : kind === "bass" ? 0.6 : 1.1;
     env.gain.setValueAtTime(0, start);
@@ -206,11 +236,11 @@ export function createMusic(output: () => { ctx: AudioContext; out: GainNode } |
   function schedule(): void {
     if (!voice) return;
     while (nextBar < voice.ctx.currentTime + LOOKAHEAD_S) {
-      const bar = composeBar(barIndex);
+      const bar = score.compose(barIndex);
       for (const n of bar.pad) play(voice, n, nextBar, "pad");
       for (const n of bar.bass) play(voice, n, nextBar, "bass");
       for (const n of bar.melody) play(voice, n, nextBar, "keys");
-      nextBar += BAR_S;
+      nextBar += score.barS;
       barIndex += 1;
     }
   }

@@ -36,6 +36,9 @@ import {
   type SlipValues,
 } from "./slip";
 import { amountInWords } from "./words";
+import { MoneyMove, Receipt } from "./feedback";
+import { PassbookPeek } from "./PassbookPeek";
+import { interestLine } from "./money";
 
 const SIGNATURE_FONT = '"Segoe Script", "Brush Script MT", "Snell Roundhand", cursive';
 const primary =
@@ -101,6 +104,8 @@ export function Slip({ kind, onClose }: { kind: SlipKind; onClose: () => void })
   const [v, setV] = useState<SlipValues>(() => emptySlip(""));
   const [issues, setIssues] = useState<SlipIssue[] | null>(null);
   const [done, setDone] = useState<StatementLine | null>(null);
+  // The cash in your pocket just before the slip went over, for the coins.
+  const [cashBefore, setCashBefore] = useState(0);
   const [error, setError] = useState<string | null>(null);
   // Level A: the slip adds up the notes for you.
   const autoTotal = activeTrack() !== "SCB";
@@ -116,6 +121,8 @@ export function Slip({ kind, onClose }: { kind: SlipKind; onClose: () => void })
     autoTotal,
   };
   const issueFor = (f: SlipField) => issues?.find((i) => i.field === f)?.message;
+  // Mistakes the passbook's first page can put right.
+  const passbookIssue = issueFor("accountNumber") ?? issueFor("name") ?? issueFor("signature");
   const set = <K extends keyof SlipValues>(k: K, val: SlipValues[K]) =>
     setV((x) => ({ ...x, [k]: val }));
   const counted = notesTotal(v.notes);
@@ -128,6 +135,13 @@ export function Slip({ kind, onClose }: { kind: SlipKind; onClose: () => void })
             ? `"That's $${done.amount} paid in. Your balance is now $${done.balanceAfter}. It'll be in your passbook next time you print it, and it starts earning interest from today."`
             : `"Here you are: $${-done.amount}, counted out. Your balance is now $${done.balanceAfter}."`}
         </MeiSays>
+        <MoneyMove
+          amount={Math.abs(done.amount)}
+          walletBefore={cashBefore}
+          balanceBefore={done.balanceAfter - done.amount}
+          direction={kind === "deposit" ? "in" : "out"}
+        />
+        <Receipt line={done} accountNumber={account.accountNumber} />
         <p className="mt-3 text-xs text-muted">
           {kind === "deposit"
             ? "Cash in your pocket can be lost and never grows. Money in your account is safe, recorded, and earns interest."
@@ -151,10 +165,12 @@ export function Slip({ kind, onClose }: { kind: SlipKind; onClose: () => void })
       return;
     }
     const amount = slipAmount(v, ctx);
+    const pocket = cash;
     try {
       const line = kind === "deposit" ? await deposit(amount, key) : await withdraw(amount, key);
       audio.play("ui_confirm");
       finishTicket();
+      setCashBefore(pocket);
       setDone(line);
     } catch (e) {
       setError(errorText(e));
@@ -166,11 +182,13 @@ export function Slip({ kind, onClose }: { kind: SlipKind; onClose: () => void })
     <Modal onClose={onClose} width="lg">
       <MeiSays>
         {kind === "deposit"
-          ? `"Paying in? Fill in a deposit slip and count your notes into the table. You have $${cash} in cash."`
-          : `"Taking some out? Fill in a withdrawal slip. There's $${account.balance} in your account."`}
+          ? `"Paying in? Fill in a deposit slip and count your notes into the table. You have $${cash.toLocaleString("en-US")} in cash."`
+          : `"Taking some out? Fill in a withdrawal slip. There's $${account.balance.toLocaleString("en-US")} in your account."`}
       </MeiSays>
 
-      <div className="mt-4 rounded-2xl border border-[#c9a24a]/50 bg-[#f3efe6] p-4 text-[#22252c] shadow-inner">
+      {/* Above the slip, so the number is beside the box it is copied into. */}
+      <PassbookPeek key={passbookIssue ?? ""} startOpen={passbookIssue !== undefined} />
+      <div className="mt-4 rounded-2xl border border-[#1666c5]/50 bg-[#f3efe6] p-4 text-[#22252c] shadow-inner">
         <div className="flex items-baseline justify-between border-b border-[#22252c]/20 pb-2">
           <p className="font-display text-lg font-semibold">
             MERIDIAN BANK · {kind === "deposit" ? "Deposit slip" : "Withdrawal slip"}
@@ -276,20 +294,18 @@ export function Slip({ kind, onClose }: { kind: SlipKind; onClose: () => void })
         </PaperField>
       </div>
 
-      <p className="mt-2 text-xs text-muted">
-        Your account number is on your passbook:{" "}
-        <span className="font-mono text-text">{account.accountNumber}</span>.
-        {kind === "deposit" &&
-          counted > 0 &&
-          ` In words, $${counted} is "${amountInWords(counted)}".`}
-      </p>
+      {kind === "deposit" && counted > 0 && (
+        <p className="mt-2 text-xs text-muted">
+          In words, ${counted} is "{amountInWords(counted)}".
+        </p>
+      )}
       {issues && issues.length > 0 && (
         <p className="mt-2 rounded-xl border border-gold/40 bg-gold/10 p-3 text-sm text-text">
           Mei slides the slip back: "Nearly. I've marked{" "}
           {issues.length === 1 ? "one thing" : `${issues.length} things`}."
         </p>
       )}
-      {error && <p className="mt-2 text-sm text-red-300">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button className={secondary} onClick={onClose}>
           Not now
@@ -303,7 +319,7 @@ export function Slip({ kind, onClose }: { kind: SlipKind; onClose: () => void })
 }
 
 const paper =
-  "rounded border border-[#22252c]/25 bg-white/70 px-2 py-1 text-sm text-[#22252c] outline-none focus:border-[#c9a24a]";
+  "rounded border border-[#22252c]/25 bg-white/70 px-2 py-1 text-sm text-[#22252c] outline-none focus:border-[#1666c5]";
 
 function PaperField({
   label,
@@ -319,7 +335,7 @@ function PaperField({
       <span className="text-[11px] uppercase tracking-widest text-[#22252c]/70">{label}</span>
       <div
         className={
-          issue ? "mt-1 rounded ring-2 ring-[#c9a24a] ring-offset-2 ring-offset-[#f3efe6]" : "mt-1"
+          issue ? "mt-1 rounded ring-2 ring-[#1666c5] ring-offset-2 ring-offset-[#f3efe6]" : "mt-1"
         }
       >
         {children}
@@ -330,7 +346,7 @@ function PaperField({
 }
 
 function Note({ text }: { text: string }) {
-  return <p className="mt-1 text-xs italic leading-relaxed text-[#8a5a12]">✎ {text}</p>;
+  return <p className="mt-1 text-xs italic leading-relaxed text-[#0f4c98]">✎ {text}</p>;
 }
 
 function MeiSays({ children }: { children: React.ReactNode }) {
@@ -379,7 +395,7 @@ export function PassbookPrinter({
     setError(null);
     try {
       const lines = await printPassbook();
-      audio.play(lines.length ? "ui_confirm" : "ui_click");
+      audio.play(lines.length ? "bank_print" : "ui_click", { volume: 0.6 });
       if (atWindow) finishTicket();
       setPrinted(lines);
     } catch (e) {
@@ -404,7 +420,7 @@ export function PassbookPrinter({
               ? "Your passbook is already up to date."
               : `${waiting} ${waiting === 1 ? "entry is" : "entries are"} waiting to be printed.`}
           </p>
-          {error && <p className="mt-2 text-sm text-red-300">{error}</p>}
+          {error && <p className="mt-2 text-sm text-danger">{error}</p>}
           <div className="mt-5 flex justify-end gap-2">
             <button className={secondary} onClick={onClose}>
               Not now
@@ -421,15 +437,17 @@ export function PassbookPrinter({
               Nothing new to print. Your passbook was already up to date.
             </p>
           ) : (
-            <div className="mt-3 rounded-xl border border-[#c9a24a]/50 bg-[#f3efe6] p-3 font-mono text-xs text-[#22252c]">
+            <div className="mt-3 rounded-xl border border-[#1666c5]/50 bg-[#f3efe6] p-3 font-mono text-xs text-[#22252c]">
               {printed.map((l, i) => (
                 <div
                   key={l.id}
-                  className="grid animate-fade-in grid-cols-[1fr_auto_auto] gap-3 border-b border-[#22252c]/10 py-1"
+                  className={`grid animate-fade-in grid-cols-[1fr_auto_auto] gap-3 border-b border-[#22252c]/10 py-1 ${
+                    l.kind === "interest" ? "-mx-1 rounded bg-[#e3effd] px-1 text-[#0f4c98]" : ""
+                  }`}
                   style={{ animationDelay: `${i * 350}ms`, animationFillMode: "backwards" }}
                 >
                   <span className="truncate">
-                    {l.kind === "interest" ? l.note : l.note || l.kind}
+                    {l.kind === "interest" ? `★ ${interestLine(l.amount)}` : l.note || l.kind}
                   </span>
                   <span className={l.amount >= 0 ? "" : "text-[#8a1c2b]"}>
                     {l.amount === 0 ? "" : l.amount > 0 ? `+${l.amount}` : l.amount}
