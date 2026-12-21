@@ -5,9 +5,10 @@
 //
 // The prompts here deliberately read like the city's "Enter <venue>" pill — same
 // shape, same key badge — so stepping indoors doesn't change the vocabulary.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { InteriorProps } from "@/framework/building/manifest";
 import { audio } from "@/framework/audio/audioManager";
+import { setMusicScore } from "@/framework/audio/musicController";
 import { Icon } from "@/ui/Icon";
 import { CafeCanvas } from "./CafeCanvas";
 import { armBeacon, hydrateSession, setSessionTrack } from "@/framework/session/sync";
@@ -30,7 +31,21 @@ import {
 import { GATES, STATIONS, guideFor, zoneAt } from "./room";
 import { atAnchors, castById, castFor, guideWithCast, speakerFor, type CastId } from "./cast";
 import { Sheet } from "./Sheet";
-import { START_STAGE } from "./journey";
+import { START_STAGE, outranks, type Role } from "./journey";
+import { currentIdentity, useIdentity } from "@/framework/player/identity";
+import { HostReading } from "./HostReading";
+import { PromotionCard } from "./PromotionCard";
+import { MonthReview, type MonthReviewData } from "./MonthReview";
+import { WelcomeBack } from "./WelcomeBack";
+import { lookAt, readingFor, type LookId } from "./lookSpots";
+import {
+  promotionFor,
+  readingLines,
+  recapFor,
+  revenueTrail,
+  type Promotion,
+  type Recap,
+} from "./moments";
 import { Decision } from "./Decision";
 import { PhaseHistory } from "./PhaseHistory";
 import { StageChip } from "./StageChip";
@@ -95,6 +110,12 @@ function hostInvites(
 
 export default function CafeInterior({ manifest, onExit }: InteriorProps) {
   const [ready, setReady] = useState(false);
+  // The Café has its own music while you are inside; the street's comes back
+  // on the way out.
+  useEffect(() => {
+    setMusicScore("cafe");
+    return () => setMusicScore("city");
+  }, []);
   const charCell = useRoomStore((s) => s.charCell);
   const nearExit = useRoomStore((s) => s.nearExit);
   const nearGateId = useRoomStore((s) => s.nearGateId);
@@ -116,6 +137,15 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
   const closing = useJourneyStore((s) => s.closing);
   const [reportOpen, setReportOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  /** The in-between moments: coming back, a promotion, the end of a month. */
+  const [recap, setRecap] = useState<Recap | null>(null);
+  const [promotion, setPromotion] = useState<Promotion | null>(null);
+  const [monthReview, setMonthReview] = useState<MonthReviewData | null>(null);
+  /** The menu or the noticeboard, being read. */
+  const [reading, setReading] = useState<LookId | null>(null);
+  const playerName = (useIdentity((s) => s.identity) ?? currentIdentity()).name;
+  /** One of those is up: the room's own panels wait underneath until it closes. */
+  const momentOpen = recap !== null || promotion !== null || monthReview !== null;
   const finishedPhases = useJourneyStore((s) => s.history.length);
 
   // Every visit starts at the door with the flap down, which keeps the store and
@@ -145,6 +175,9 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
         transferBeat: null,
       });
       resetRoomState(saved.world);
+      // Somebody walking back into a career left part-way is told where they
+      // got to. A first visit has the room's own opening instead.
+      setRecap(recapFor(saved));
       setSeasonIn(true);
       // Sittings that never reached the server are owed a score and the coins
       // that come with it. The door opening is when a connection is most likely
@@ -197,15 +230,49 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
   useEffect(() => {
     if (!readyToClose || stageKind === "gate") return;
     let live = true;
-    void closeStage().then(() => {
+    const closingStage = currentStage();
+    void closeStage().then((outcome) => {
       if (!live) return;
-      if (stageKind === "exit") setReportOpen(true);
-      else goToNextStage();
+      if (stageKind === "exit") {
+        setReportOpen(true);
+        return;
+      }
+      // The end of a level is the month's boundary, and the one place its
+      // takings are shown (ADR-007 §11). The career moves on underneath at
+      // once — a review that waited to move it would close the stage twice if
+      // the player left with it open.
+      if (stageKind === "scenarios") {
+        const s = useJourneyStore.getState();
+        setMonthReview({
+          stage: closingStage,
+          figures: outcome ? { month: outcome.revenueDelta, overall: outcome.revenue } : null,
+          trail: revenueTrail(s.history),
+          world: s.world,
+        });
+      }
+      goToNextStage();
     });
     return () => {
       live = false;
     };
   }, [readyToClose, stageKind, stageId, index]);
+
+  /**
+   * A promotion stops the room for a breath. Only a move *up* — the posting is
+   * a high-water mark — and only once the visit is under way, so loading a save
+   * that is already further along is not a promotion.
+   */
+  const seenRole = useRef<Role | null>(null);
+  useEffect(() => {
+    if (!seasonIn) return;
+    const prev = seenRole.current;
+    seenRole.current = role;
+    if (!prev || !outranks(role, prev)) return;
+    const p = promotionFor(role);
+    if (!p) return;
+    setPromotion(p);
+    audio.play("cafe_promo", { volume: 0.8 });
+  }, [seasonIn, role]);
 
   /**
    * The room stops taking input while a panel is up.
@@ -226,6 +293,10 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
     reportOpen ||
     historyOpen ||
     closing ||
+    recap !== null ||
+    promotion !== null ||
+    monthReview !== null ||
+    reading !== null ||
     (ready &&
       seasonIn &&
       !waitingForHost &&
@@ -331,6 +402,13 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
       } else {
         speakTo(s.nearCastId);
       }
+    } else {
+      // Nobody to talk to: something to read, if you are standing at it.
+      const spot = lookAt(s.charCell);
+      if (spot) {
+        audio.play("ui_open");
+        setReading(spot.id);
+      }
     }
   }, [leaveNow]);
 
@@ -369,7 +447,11 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
         // registers second so the room's would run first anyway. Pressing
         // Escape in the history panel used to walk the player out of the café.
         const s = useRoomStore.getState();
-        if (historyOpen) setHistoryOpen(false);
+        if (recap) setRecap(null);
+        else if (promotion) setPromotion(null);
+        else if (monthReview) setMonthReview(null);
+        else if (reading) setReading(null);
+        else if (historyOpen) setHistoryOpen(false);
         else if (s.speakingToId) stopSpeaking();
         else leave();
         return;
@@ -390,8 +472,9 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [leaveNow, act, historyOpen, ready, seasonIn]);
+  }, [leaveNow, act, historyOpen, recap, promotion, monthReview, reading, ready, seasonIn]);
 
+  const lookSpot = lookAt(charCell);
   const prompt = nearExit
     ? "leave the café"
     : gate
@@ -404,7 +487,9 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
           ? `talk to ${hostMember.name}`
           : person
             ? person.name
-            : null;
+            : lookSpot
+              ? lookSpot.prompt
+              : null;
 
   return (
     // Transparent, and click-through by default. The room is drawn into the
@@ -427,7 +512,7 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
               ? `Go to ${hostPlace ?? "your station"} when you're ready.`
               : waitingForHost && hostMember
                 ? stageId === START_STAGE
-                  ? `${hostMember.name} is ready for you whenever you are — take a look around first.`
+                  ? `${hostMember.name} is ready for you whenever you are. Look around first — read the menu, or have a word with the staff.`
                   : shiftReady
                     ? `Go to ${hostPlace ?? "your station"} and start when you're ready.`
                     : needsBriefing(stageId, briefedStageId)
@@ -437,7 +522,7 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
           }
         />
       )}
-      {ready && seasonIn && !waitingForHost && !customerComing && <Decision />}
+      {ready && seasonIn && !momentOpen && !waitingForHost && !customerComing && <Decision />}
       {ready && seasonIn && customerComing && (
         <div className="pointer-events-none absolute bottom-24 left-1/2 z-10 -translate-x-1/2 animate-slide-up rounded-full border border-gold/50 bg-surface/90 px-5 py-2 text-sm text-text shadow-lg backdrop-blur">
           <span className="text-gold">●</span>{" "}
@@ -446,15 +531,31 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
             : "A customer is coming up to the till…"}
         </div>
       )}
-      {ready && seasonIn && stageKind === "qa" && consequence === null && !waitingForHost && <QA />}
-      {ready && seasonIn && stageKind === "gate" && <Gate />}
+      {ready &&
+        seasonIn &&
+        !momentOpen &&
+        stageKind === "qa" &&
+        consequence === null &&
+        !waitingForHost && <QA />}
+      {ready && seasonIn && !momentOpen && stageKind === "gate" && <Gate />}
       {reportOpen && <Report onClose={leaveNow} />}
       {historyOpen && <PhaseHistory onClose={() => setHistoryOpen(false)} />}
 
       {/* The stage-close window. The question card has unmounted and the gate
           has not mounted yet, and the grader may take tens of seconds — before
           this, the room showed nothing at all for that whole stretch. */}
-      {ready && seasonIn && closing && !reportOpen && <Waiting />}
+      {ready && seasonIn && closing && !reportOpen && <SettlingView />}
+
+      {/* The in-between moments, over everything else in the room. */}
+      {ready && seasonIn && monthReview && (
+        <MonthReview data={monthReview} onClose={() => setMonthReview(null)} />
+      )}
+      {ready && seasonIn && promotion && (
+        <PromotionCard promotion={promotion} onClose={() => setPromotion(null)} />
+      )}
+      {ready && seasonIn && recap && (
+        <WelcomeBack name={playerName} recap={recap} onClose={() => setRecap(null)} />
+      )}
 
       {(!ready || !seasonIn) && (
         <div className="absolute inset-0 grid place-items-center bg-ink">
@@ -574,11 +675,60 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
         </Sheet>
       )}
 
+      {/* Something on the wall, read in the room's own box. */}
+      {reading && <ReadingSheet id={reading} onClose={() => setReading(null)} />}
+
       {/* A change a sighted player sees must reach everyone else too. The city has
           no live region of its own yet, so the Café carries one. */}
       <p aria-live="polite" className="sr-only">
         {announcement.text}
       </p>
     </div>
+  );
+}
+
+/**
+ * The wait while a stage settles: whoever ran it, reading it back or cashing
+ * up, when somebody did; the cup otherwise.
+ */
+function SettlingView() {
+  const stage = currentStage();
+  const lines = readingLines(stage);
+  return lines ? <HostReading stage={stage} lines={lines} /> : <Waiting />;
+}
+
+/** The menu or the noticeboard, as it reads right now. */
+function ReadingSheet({ id, onClose }: { id: LookId; onClose: () => void }) {
+  const world = useJourneyStore((s) => s.world);
+  const r = readingFor(id, world);
+  return (
+    <Sheet
+      label={r.title}
+      head={<h2 className="font-display text-lg font-semibold text-gold">{r.title}</h2>}
+    >
+      <ul className="space-y-1.5">
+        {r.lines.map((l) => (
+          <li
+            key={l.text}
+            className="flex items-baseline gap-3 border-b border-dashed border-line/50 pb-1.5 text-sm"
+          >
+            <span className="flex-1 text-text">{l.text}</span>
+            {l.detail && <span className="tabular-nums text-gold/90">{l.detail}</span>}
+          </li>
+        ))}
+      </ul>
+      {r.note && <p className="mt-3 text-xs italic text-muted">{r.note}</p>}
+      <button
+        autoFocus
+        onClick={() => {
+          audio.play("ui_close");
+          onClose();
+        }}
+        className="mt-4 rounded-lg bg-gold px-6 py-2 text-sm font-medium text-ink transition hover:brightness-110"
+      >
+        Okay
+        <span className="ml-2 rounded bg-ink/15 px-1.5 py-0.5 text-[10px]">Esc</span>
+      </button>
+    </Sheet>
   );
 }

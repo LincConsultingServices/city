@@ -1,0 +1,30 @@
+// The pictures a "Next stage" card can show beside each step (StageIcon.tsx).
+export const STAGE_ICONS = [
+  "welcome",
+  "map",
+  "id",
+  "card",
+  "lock",
+  "shield",
+  "ticket",
+  "cash",
+  "passbook",
+  "cheque",
+  "clock",
+  "search",
+  "atm",
+  "send",
+  "check",
+  "salary",
+  "chat",
+  "calculator",
+  "grow",
+  "score",
+  "loan",
+  "receipt",
+  "phone",
+  "pen",
+  "star",
+] as const;
+
+export type StageIconName = (typeof STAGE_ICONS)[number];

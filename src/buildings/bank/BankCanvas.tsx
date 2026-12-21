@@ -39,17 +39,18 @@ import { STAFF, STILL_CUSTOMERS, WALKING_CUSTOMERS, type StaffMember } from "./c
 
 const WALK_SPEED = 175; // px/sec — the city's pace
 const CUSTOMER_SPEED = 70; // unhurried; nobody runs in a bank
+const ROSA_SPEED = 120; // on her tour: brisk, so she is waiting when you arrive
 const STEP_S = 0.18;
 /**
  * The camera. The bank is the biggest room in the city — framed whole it shrank
  * every person in it to a few pixels — so it is shot close and follows you, the
  * way the street does, and stops at the walls.
  */
-const CAMERA_ZOOM_MAX = 1.05;
-const CAMERA_ZOOM_MIN = 0.62;
-/** Screen pixels the room is designed to fill at zoom 1: about ten tiles across. */
-const CAMERA_FRAME_W = 1400;
-const CAMERA_FRAME_H = 820;
+const CAMERA_ZOOM_MAX = 1.5;
+const CAMERA_ZOOM_MIN = 0.85;
+/** Screen pixels the room is designed to fill at zoom 1: about seven tiles across. */
+const CAMERA_FRAME_W = 1000;
+const CAMERA_FRAME_H = 580;
 /** How quickly the camera catches up with you (per second). */
 const CAMERA_EASE = 6;
 /** Keep you a little below centre, so more of the room ahead of you shows. */
@@ -63,6 +64,8 @@ const ROOM_BOUNDS = (() => {
   return { left, right, top, bottom };
 })();
 const NOTICE_RANGE = 2; // cells — how close before staff turn to you
+/** How high over the floor the "go here" chevron floats, in world pixels: just above a head. */
+const GUIDE_ARROW_Y = 46;
 const MOVE_KEYS = new Set(["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright"]);
 
 /** A customer walking their loop of errands. */
@@ -134,6 +137,11 @@ export function BankCanvas({ onReady }: { onReady?: () => void }) {
       world.addChild(buildFloor(tex));
       world.addChild(buildLights());
 
+      // Where the "Next" card points: a ring on the floor where you stand to use
+      // it, under everyone, and a chevron over it, above everyone.
+      const guideRing = new Graphics();
+      world.addChild(guideRing);
+
       const { root: actors, hotspots, serving } = buildRoom(tex);
       world.addChild(actors);
 
@@ -203,6 +211,103 @@ export function BankCanvas({ onReady }: { onReady?: () => void }) {
 
       const pathLine = new Graphics();
       world.addChild(pathLine);
+
+      const guideArrow = new Graphics();
+      world.addChild(guideArrow);
+      let guideAt: string | null = null;
+      let guideBaseY = 0;
+      const placeGuide = () => {
+        const id = useRoomStore.getState().guideStation;
+        if (id === guideAt) return;
+        guideAt = id;
+        guideRing.clear();
+        guideArrow.clear();
+        const station = id ? stationById(id) : undefined;
+        if (!station) return;
+        const w = mapToWorld(station.cell.x, station.cell.y);
+        guideRing.position.set(w.x, w.y);
+        guideRing
+          .ellipse(0, 0, 26, 13)
+          .fill({ color: BANK_PALETTE.next, alpha: 0.18 })
+          .ellipse(0, 0, 26, 13)
+          .stroke({ color: BANK_PALETTE.next, width: 2.5, alpha: 0.9 });
+        guideBaseY = w.y - GUIDE_ARROW_Y;
+        guideArrow.position.set(w.x, guideBaseY);
+        guideArrow
+          .poly([-9, -8, 9, -8, 0, 4])
+          .fill({ color: BANK_PALETTE.next })
+          .stroke({ color: 0xffffff, width: 1.5 });
+      };
+      placeGuide();
+
+      // Rosa, on her tour: she walks to a spot beside the next stop's marker
+      // and waits there facing it; when the tour ends she walks back to her desk.
+      const rosa = staffFigs.find((f) => f.member.id === "rosa");
+      const rosaHome: Cell | null = rosa ? { ...rosa.member.anchor } : null;
+      let rosaPos = rosaHome ? mapToWorld(rosaHome.x, rosaHome.y) : { x: 0, y: 0 };
+      let rosaPath: Cell[] = [];
+      let rosaFor: string | null = null;
+      let rosaLook: Cell | null = null;
+      let rosaStep = 0;
+      const besideStation = (stationId: string, from: Cell): Cell | null => {
+        const c = stationById(stationId)?.cell;
+        if (!c) return null;
+        const around = [
+          { x: c.x + 1, y: c.y },
+          { x: c.x - 1, y: c.y },
+          { x: c.x, y: c.y + 1 },
+          { x: c.x, y: c.y - 1 },
+          { x: c.x + 1, y: c.y + 1 },
+          { x: c.x - 1, y: c.y + 1 },
+          { x: c.x + 1, y: c.y - 1 },
+          { x: c.x - 1, y: c.y - 1 },
+        ].filter((o) => grid.isWalkable(o.x, o.y));
+        const far = (o: Cell) => Math.abs(o.x - from.x) + Math.abs(o.y - from.y);
+        around.sort((p, q) => far(p) - far(q));
+        return around[0] ?? null;
+      };
+      const moveRosa = (dt: number) => {
+        if (!rosa || !rosaHome) return;
+        const goal = useRoomStore.getState().rosaGoal;
+        const here = roundCell(worldToMap(rosaPos.x, rosaPos.y));
+        if (goal !== rosaFor) {
+          rosaFor = goal;
+          const dest = goal ? besideStation(goal, here) : rosaHome;
+          rosaLook = goal ? (stationById(goal)?.cell ?? null) : null;
+          rosaPath = dest ? findPath(grid, here, dest).slice(1) : [];
+          if (rosaPath.length === 0) {
+            face(rosa.fig, rosaLook ? towards(here, rosaLook) : rosa.member.facing);
+          }
+        }
+        if (rosaPath.length > 0) {
+          const target = mapToWorld(rosaPath[0].x, rosaPath[0].y);
+          const dx = target.x - rosaPos.x;
+          const dy = target.y - rosaPos.y;
+          const dist = Math.hypot(dx, dy);
+          const step = ROSA_SPEED * dt;
+          if (dist <= step) {
+            rosaPos = { x: target.x, y: target.y };
+            rosaPath.shift();
+          } else {
+            rosaPos = { x: rosaPos.x + (dx / dist) * step, y: rosaPos.y + (dy / dist) * step };
+          }
+          const mdx = dx / TILE_W + dy / TILE_H;
+          const mdy = dy / TILE_H - dx / TILE_W;
+          const dir: Cardinal =
+            Math.abs(mdx) >= Math.abs(mdy) ? (mdx > 0 ? "E" : "W") : mdy > 0 ? "S" : "N";
+          rosaStep += dt;
+          face(rosa.fig, dir, rosa.fig.tex.walk[dir][Math.floor(rosaStep / (STEP_S * 1.3)) % 2]);
+          if (rosaPath.length === 0) {
+            const at = roundCell(worldToMap(rosaPos.x, rosaPos.y));
+            face(rosa.fig, rosaLook ? towards(at, rosaLook) : rosa.member.facing);
+          }
+        }
+        const rc = roundCell(worldToMap(rosaPos.x, rosaPos.y));
+        rosa.fig.root.position.set(rosaPos.x, rosaPos.y);
+        rosa.fig.root.zIndex = rc.x + rc.y + Z_PLAYER - 0.05;
+      };
+      /** Rosa is away from her desk, or on her way: she isn't looking up from it. */
+      const rosaOut = () => useRoomStore.getState().rosaGoal !== null || rosaPath.length > 0;
 
       // ── Input ───────────────────────────────────────────────────────────────
       const walkToCell = (goal: Cell): boolean => {
@@ -410,6 +515,7 @@ export function BankCanvas({ onReady }: { onReady?: () => void }) {
 
           // Staff look up when you come close, and go back to work when you leave.
           for (const { member, fig } of staffFigs) {
+            if (member.id === "rosa" && rosaOut()) continue;
             const near =
               Math.abs(cell.x - member.anchor.x) + Math.abs(cell.y - member.anchor.y) <=
               NOTICE_RANGE;
@@ -418,6 +524,18 @@ export function BankCanvas({ onReady }: { onReady?: () => void }) {
         }
 
         if (!reduced) for (const w of walkers) moveWalker(w, dt);
+        moveRosa(reduced ? 10 : dt);
+
+        // The guide marker breathes, and dims once you are standing at it.
+        placeGuide();
+        if (guideAt) {
+          const there = useRoomStore.getState().nearStationId === guideAt;
+          const pulse = reduced ? 1 : 1 + 0.08 * Math.sin(elapsed * 3.2);
+          guideRing.scale.set(pulse);
+          guideRing.alpha = there ? 0.35 : 1;
+          guideArrow.alpha = there ? 0 : 1;
+          guideArrow.position.y = guideBaseY + (reduced ? 0 : Math.sin(elapsed * 3.2) * 4);
+        }
 
         const sw = app.screen.width;
         const sh = app.screen.height;
@@ -439,9 +557,12 @@ export function BankCanvas({ onReady }: { onReady?: () => void }) {
         const halfH = sh / 2 / zoom;
         const clampAxis = (v: number, lo: number, hi: number, half: number) =>
           hi - lo <= half * 2 ? (lo + hi) / 2 : Math.max(lo + half, Math.min(hi - half, v));
-        const goalX = clampAxis(charPixel.x, ROOM_BOUNDS.left, ROOM_BOUNDS.right, halfW);
+        // Rosa's tour points the camera at a desk; otherwise it follows you.
+        const focus = useRoomStore.getState().tourFocus;
+        const target = focus ? mapToWorld(focus.x, focus.y) : charPixel;
+        const goalX = clampAxis(target.x, ROOM_BOUNDS.left, ROOM_BOUNDS.right, halfW);
         const goalY = clampAxis(
-          charPixel.y + CAMERA_LEAD_Y,
+          target.y + CAMERA_LEAD_Y,
           ROOM_BOUNDS.top,
           ROOM_BOUNDS.bottom,
           halfH,
@@ -501,15 +622,15 @@ export function BankCanvas({ onReady }: { onReady?: () => void }) {
   return null;
 }
 
-/** A quiet gold trail to the click target. */
+/** A quiet brand-blue trail to the click target. */
 function drawPathPreview(line: Graphics, targets: Cell[]): void {
   line.clear();
   if (targets.length === 0) return;
   for (const t of targets) {
     const w = mapToWorld(t.x, t.y);
-    line.circle(w.x, w.y, 3).fill({ color: BANK_PALETTE.gold, alpha: 0.5 });
+    line.circle(w.x, w.y, 3).fill({ color: BANK_PALETTE.brand, alpha: 0.55 });
   }
   const end = targets[targets.length - 1];
   const w = mapToWorld(end.x, end.y);
-  line.ellipse(w.x, w.y, 16, 8).stroke({ color: BANK_PALETTE.gold, width: 2, alpha: 0.8 });
+  line.ellipse(w.x, w.y, 16, 8).stroke({ color: BANK_PALETTE.brand, width: 2, alpha: 0.85 });
 }

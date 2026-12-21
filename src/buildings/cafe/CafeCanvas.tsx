@@ -47,7 +47,7 @@ import {
 } from "./room";
 import { awaitsHost, readyAtStation, toggleFlap, useRoomStore } from "./roomStore";
 import { createHostMarker } from "./hostMarker";
-import { stageById } from "./journey";
+import { outranks, stageById } from "./journey";
 import { createTeardown } from "./teardown";
 import { CAST, castById, castFor, castNear, type CastId } from "./cast";
 import { currentUnit, useJourneyStore } from "./journeyStore";
@@ -201,6 +201,7 @@ export function CafeCanvas({
         return t;
       };
       let playerTex = texFor(playerOutfitFor(useJourneyStore.getState().role));
+      let lastRole = useJourneyStore.getState().role;
       const shadowTex = bakeShadowTexture(app.renderer);
       baked.push(shadowTex);
 
@@ -256,13 +257,16 @@ export function CafeCanvas({
       // stand-in: the Café's own sound names are a closed union in the framework
       // and are filed to the maintainer (PRD §20.7), so the beat ships on a
       // borrowed sound rather than not at all.
-      const ringBell = () => audio.play("ui_open", { volume: 0.22, rate: 1.35 });
+      const ringBell = () => audio.play("cafe_bell", { volume: 0.55 });
+      // Not every order rings the till — a till on every sale is a slot machine.
+      const ringTill = () => {
+        if (Math.random() < 0.35) audio.play("cafe_till", { volume: 0.5 });
+      };
 
       // ── The ambient layer ───────────────────────────────────────────────────
-      // §6's beat table, scheduled in ambient.ts and played here. The sounds are
-      // borrowed from the framework's eleven names — the Café's own are a closed
-      // union and are filed to the maintainer — so what ships is the cadence and
-      // the visuals, with the audio a one-table swap when the names land.
+      // §6's beat table, scheduled in ambient.ts and played here, with the
+      // Café's own sounds (framework/audio/synth.ts): the steamer, the grinder,
+      // a cup on a saucer.
       const beats = createSchedule(reduced);
       const pigeonAt = mapToWorld(10, 0);
       const pigeon = createPigeon({ x: pigeonAt.x, y: pigeonAt.y - 24 }, reduced);
@@ -437,7 +441,17 @@ export function CafeCanvas({
           if (!reduced) charBody.scale.y = 1 + 0.012 * Math.sin(elapsed * 2); // breathing
         }
         charBody.scale.x = facing === "W" ? -1 : 1;
-        playerTex = texFor(playerOutfitFor(useJourneyStore.getState().role));
+        const roleNow = useJourneyStore.getState().role;
+        playerTex = texFor(playerOutfitFor(roleNow));
+        // A promotion: everybody in the room looks up and reacts — a small
+        // movement from each, in the same breath, the room noticing.
+        if (roleNow !== lastRole) {
+          if (outranks(roleNow, lastRole)) {
+            for (const m of CAST) cast.nudge(m.id);
+            for (const id of CREW_IDS) crew.nudge(id);
+          }
+          lastRole = roleNow;
+        }
 
         char.position.set(charPixel.x, charPixel.y);
         const cell = roundCell(worldToMap(charPixel.x, charPixel.y));
@@ -456,7 +470,7 @@ export function CafeCanvas({
         // somebody can walk up to a player who is standing still. Nadia comes in
         // at 8:05 while you are already at the counter, and if this only ran on
         // your own movement she would arrive un-speakable-to.
-        store.setNearCast(castNear(curCell, cast.positions())?.id ?? null);
+        store.setNearCast(castNear(curCell, cast.positions(), waitingHost())?.id ?? null);
 
         // ── Ambient ───────────────────────────────────────────────────────────
         // Somebody is at the machine when Priya is standing on the two cells in
@@ -474,15 +488,17 @@ export function CafeCanvas({
           switch (beat) {
             case "steam":
               steamFor = STEAM_BURST_S;
+              // Heard every other time: the puff is frequent, the hiss shouldn't be.
+              if (Math.random() < 0.5) audio.play("cafe_steam", { volume: 0.5 });
               break;
             case "grinder":
               // The one beat loud enough to be used deliberately before a hard
               // line. It shakes the hero prop and holds the room for 1.5 s.
               grind = GRIND_S;
-              audio.play("step_hard_1", { volume: 0.3, rate: 0.55 });
+              audio.play("cafe_grind", { volume: 0.55 });
               break;
             case "cup":
-              audio.play("step_hard_2", { volume: 0.14, rate: 1.9 });
+              audio.play("cafe_cup", { volume: 0.45 });
               break;
             case "wipe":
               cast.nudge("priya");
@@ -570,7 +586,10 @@ export function CafeCanvas({
           bell: ringBell,
           // The till takes the order and Priya hands it over at the pickup —
           // a small movement from each, so the counter is seen to serve.
-          order: () => crew.nudge("crew_till"),
+          order: () => {
+            crew.nudge("crew_till");
+            ringTill();
+          },
           collect: () => cast.nudge("priya"),
         });
 
@@ -621,7 +640,7 @@ export function CafeCanvas({
 
       store.setNearExit(exitNear(curCell));
       store.setNearGate(gateNear(curCell)?.id ?? null);
-      store.setNearCast(castNear(curCell, cast.positions())?.id ?? null);
+      store.setNearCast(castNear(curCell, cast.positions(), waitingHost())?.id ?? null);
       audio.preload(["step_hard_1", "step_hard_2"]);
       // What time of year you have walked back into. A returning player mid-season
       // sees it; this is how everyone else gets it.
@@ -665,6 +684,18 @@ export function CafeCanvas({
 }
 
 /** Gold dotted trail to the click target, with a ring on the destination. */
+/**
+ * The person the current stage is waiting for you to go and see, while it
+ * waits for them (the same person the marker floats over), or null.
+ */
+function waitingHost(): CastId | null {
+  const journey = useJourneyStore.getState();
+  const room = useRoomStore.getState();
+  if (!awaitsHost(journey.stageId, room.acceptedStageId)) return null;
+  if (readyAtStation(journey.stageId, room.acceptedStageId, room.briefedStageId)) return null;
+  return (stageById(journey.stageId)?.hostNpc as CastId | undefined) ?? null;
+}
+
 function drawPathPreview(line: Graphics, targets: Cell[]): void {
   line.clear();
   if (targets.length === 0) return;

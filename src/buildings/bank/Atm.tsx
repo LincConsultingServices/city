@@ -8,7 +8,11 @@
 // take your card, take your cash, and take the receipt if you asked for one.
 // The PIN is checked by the server; three wrong in a row lock the card for a
 // few minutes — protection, never a charge.
-import { useEffect, useMemo, useState } from "react";
+//
+// The first time (chapter 4) the machine guides you as you go: the part to use
+// next lights up, the rest dims, and a short pointer sits beside it
+// (atmCoach.ts). After that it is just an ATM.
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Modal } from "@/ui/Modal";
 import { audio } from "@/framework/audio/audioManager";
 import {
@@ -16,9 +20,12 @@ import {
   atmWithdraw,
   newKey,
   pinRefusal,
+  usableCard,
   useBankStore,
 } from "@/framework/bank/bankStore";
 import type { StatementLine } from "@/framework/api";
+import { markTried } from "./nextStep";
+import { atmCoach, COACH_STEPS, coachFinished, type CoachSpot } from "./atmCoach";
 
 type Screen =
   | "welcome"
@@ -47,11 +54,12 @@ interface Choice {
 
 const LINE = "text-[13px] leading-tight tracking-wide";
 
-export function Atm({ onClose }: { onClose: () => void }) {
+export function Atm({ onClose, coach = false }: { onClose: () => void; coach?: boolean }) {
   const account = useBankStore((s) => s.account);
   const statement = useBankStore((s) => s.statement);
   const busy = useBankStore((s) => s.busy);
-  const [screen, setScreen] = useState<Screen>(account?.cardLast4 ? "welcome" : "no_card");
+  const card = usableCard(account);
+  const [screen, setScreen] = useState<Screen>(card ? "welcome" : "no_card");
   const [pin, setPin] = useState("");
   const [entry, setEntry] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -59,14 +67,50 @@ export function Atm({ onClose }: { onClose: () => void }) {
   const [cardIn, setCardIn] = useState(false);
   const [receipt, setReceipt] = useState<string[] | null>(null);
   const [cashOut, setCashOut] = useState<number | null>(null);
-  const [wantReceipt, setWantReceipt] = useState(false);
+  // The guide asks for a receipt, so the last step can show the new balance.
+  const [wantReceipt, setWantReceipt] = useState(coach);
+  // Decided once, when you walk up: finishing the chapter halfway through a
+  // withdrawal must not switch the guide off mid-step.
+  const [coaching] = useState(coach && card !== null);
+  const [wrongPin, setWrongPin] = useState(false);
+  const [nudge, setNudge] = useState<string | null>(null);
+  const [shakes, setShakes] = useState(0);
 
   const balance = account?.balance ?? 0;
+
+  const coachIn = {
+    screen,
+    pinLength: pin.length,
+    wrongPin,
+    receiptOut: receipt !== null,
+    paid: paid !== null,
+    balance,
+  };
+  const finished = coaching && coachFinished(coachIn);
+  const view = coaching && !finished ? atmCoach(coachIn) : null;
+  // A nudge ("your card is still in the machine") keeps the part lit.
+  const spot: CoachSpot | null = nudge
+    ? cashOut !== null
+      ? "cash"
+      : "card"
+    : (view?.spot ?? null);
+  const sideSpot = spot === "withdraw_key" || spot === "amount_keys" || spot === "back_key";
+  // The side keys dim when something else is next; the screen never does, as
+  // the machine talks to you through it.
+  const dimKeys = coaching && !finished && spot !== null && !sideSpot;
+  /** Classes for a part of the machine: lit when it is next, dimmed when not. */
+  const part = (...mine: CoachSpot[]) =>
+    !coaching || finished || spot === null
+      ? ""
+      : mine.includes(spot)
+        ? "relative z-10"
+        : "opacity-40 transition-opacity";
+  const ring = (s: CoachSpot) => (spot === s ? "animate-coach-ring" : "");
 
   // ── Actions ────────────────────────────────────────────────────────────────
 
   const insertCard = () => {
-    if (screen !== "welcome" || !account?.cardLast4) return;
+    if (screen !== "welcome" || !card) return;
     audio.play("ui_click");
     setCardIn(true);
     setPin("");
@@ -84,11 +128,14 @@ export function Atm({ onClose }: { onClose: () => void }) {
     setMessage(null);
     try {
       await atmCheckPin(pin);
+      setWrongPin(false);
       audio.play("ui_confirm");
       setScreen("menu");
     } catch (e) {
       const r = pinRefusal(e);
       setPin("");
+      setWrongPin(true);
+      setShakes((n) => n + 1);
       audio.play("ui_error");
       if (r?.locked) {
         setScreen("locked");
@@ -161,8 +208,24 @@ export function Atm({ onClose }: { onClose: () => void }) {
     if (screen !== "take_cash") return;
     audio.play("ui_confirm");
     setCashOut(null);
+    // The ATM chapter's "tried": cash out of the machine with your own card.
+    markTried("atmcash");
     if (wantReceipt && paid) printReceipt([`WITHDRAWAL   $${-paid.amount}`]);
     setScreen("thanks");
+  };
+
+  // Walking off with your card or cash still in the machine: the guide stops
+  // you, the way a real ATM beeps. Without the guide you can just go.
+  const walkAway = () => {
+    if (coaching && (cardIn || screen === "take_card" || cashOut !== null)) {
+      audio.play("ui_error");
+      setNudge(
+        cashOut !== null ? "Your cash is still in the tray!" : "Your card is still in the machine!",
+      );
+      window.setTimeout(() => setNudge(null), 2200);
+      return;
+    }
+    onClose();
   };
 
   // ── The keypad ─────────────────────────────────────────────────────────────
@@ -171,7 +234,7 @@ export function Atm({ onClose }: { onClose: () => void }) {
     audio.play("ui_click");
     if (k === "cancel") {
       if (cardIn) ejectCard("take_card");
-      else onClose();
+      else walkAway();
       setPaid(null);
       return;
     }
@@ -294,9 +357,11 @@ export function Atm({ onClose }: { onClose: () => void }) {
           <Centre>
             <p>WELCOME TO MERIDIAN</p>
             <p className="mt-3 text-[11px] opacity-80">
-              {account
-                ? "COLLECT YOUR DEBIT CARD FROM NEW ACCOUNTS"
-                : "OPEN AN ACCOUNT TO GET A CARD"}
+              {!account
+                ? "OPEN AN ACCOUNT TO GET A CARD"
+                : account.cardBlockedAt
+                  ? "YOUR CARD IS BLOCKED · ASK AT NEW ACCOUNTS FOR A NEW ONE"
+                  : "COLLECT YOUR DEBIT CARD FROM NEW ACCOUNTS"}
             </p>
           </Centre>
         );
@@ -408,15 +473,34 @@ export function Atm({ onClose }: { onClose: () => void }) {
         role="application"
         aria-label="Meridian ATM"
       >
+        {coaching && (
+          <CoachBar
+            step={view?.step ?? null}
+            finished={finished}
+            nudge={nudge}
+            tip={spot === null || spot === "receipt" ? view?.tip : undefined}
+          />
+        )}
         <div className="grid grid-cols-[1fr_118px] gap-3">
           {/* Left: the screen with its side keys, and the cash dispenser */}
           <div
             className="rounded-xl p-3"
             style={{ background: "linear-gradient(180deg,#c9ced6,#aeb5bf)" }}
           >
-            <div className="grid grid-cols-[34px_1fr_34px] gap-1.5">
-              <SideKeys keys={keys.left} side="left" />
-              <div className="relative h-[230px] overflow-hidden rounded-md border-4 border-[#5d6470] bg-[#0e2a3a] text-[#bfeaf5] shadow-inner">
+            <div
+              className={`relative grid grid-cols-[34px_1fr_34px] gap-1.5 ${sideSpot ? "z-10" : ""}`}
+            >
+              {sideSpot && view && <CoachTip text={view.tip} />}
+              <SideKeys
+                keys={keys.left}
+                side="left"
+                dim={dimKeys}
+                hot={spot === "amount_keys" ? [0, 1, 2, 3] : []}
+              />
+              <div
+                key={shakes}
+                className={`relative h-[230px] overflow-hidden rounded-md border-4 border-[#5d6470] bg-[#0e2a3a] text-[#bfeaf5] shadow-inner ${shakes ? "animate-shake" : ""}`}
+              >
                 <div className={`absolute inset-0 flex flex-col justify-center ${LINE}`}>
                   {body}
                 </div>
@@ -436,17 +520,22 @@ export function Atm({ onClose }: { onClose: () => void }) {
                   ))}
                 </div>
               </div>
-              <SideKeys keys={keys.right} side="right" />
+              <SideKeys
+                keys={keys.right}
+                side="right"
+                dim={dimKeys}
+                hot={spot === "withdraw_key" ? [0] : spot === "back_key" ? [3] : []}
+              />
             </div>
             {/* CASH */}
-            <div className="mx-auto mt-3 w-2/3">
-              <p className="rounded-sm bg-[#1f3a6b] py-0.5 text-center text-[11px] font-semibold tracking-widest text-white">
+            <div className={`relative mx-auto mt-3 w-2/3 ${part("cash")}`}>
+              <p className="rounded-sm bg-[#1666c5] py-0.5 text-center text-[11px] font-semibold tracking-widest text-white">
                 CASH
               </p>
               <button
                 aria-label={cashOut ? `Take your cash, $${cashOut}` : "Cash dispenser"}
                 onClick={takeCash}
-                className="relative mt-1 block h-7 w-full overflow-visible rounded-sm bg-[#2a2f38] shadow-inner"
+                className={`relative mt-1 block h-7 w-full overflow-visible rounded-sm bg-[#2a2f38] shadow-inner ${ring("cash")}`}
               >
                 {cashOut !== null && (
                   <span className="absolute inset-x-6 -top-6 flex h-9 animate-slide-up items-center justify-center rounded-sm border border-[#3f7a4a] bg-[#cfe6c9] text-xs font-semibold text-[#1f4a2a] shadow">
@@ -454,13 +543,14 @@ export function Atm({ onClose }: { onClose: () => void }) {
                   </span>
                 )}
               </button>
+              {spot === "cash" && <CoachTip text={view?.tip ?? "Take your cash"} below />}
             </div>
           </div>
 
           {/* Right: receipt, card, the light */}
           <div className="flex flex-col gap-3">
-            <div className="rounded-lg bg-[#c2c8d0] p-2 shadow-inner">
-              <p className="rounded-sm bg-[#1f3a6b] py-0.5 text-center text-[10px] font-semibold tracking-widest text-white">
+            <div className={`rounded-lg bg-[#c2c8d0] p-2 shadow-inner ${part("receipt")}`}>
+              <p className="rounded-sm bg-[#1666c5] py-0.5 text-center text-[10px] font-semibold tracking-widest text-white">
                 RECEIPT
               </p>
               <div className="relative mt-1.5 h-2 rounded-sm bg-[#2a2f38]">
@@ -468,7 +558,7 @@ export function Atm({ onClose }: { onClose: () => void }) {
                   <button
                     onClick={() => setReceipt(null)}
                     aria-label="Take the receipt"
-                    className="absolute left-1/2 top-1 z-10 w-[150px] -translate-x-1/2 animate-slide-up rounded-sm bg-[#fbfaf6] p-2 text-left font-mono text-[9px] leading-tight text-[#22252c] shadow-lg"
+                    className={`absolute left-1/2 top-1 z-10 w-[150px] -translate-x-1/2 animate-slide-up rounded-sm bg-[#fbfaf6] p-2 text-left font-mono text-[9px] leading-tight text-[#22252c] shadow-lg ${ring("receipt")}`}
                   >
                     {receipt.map((r, i) => (
                       <span key={i} className="block whitespace-pre">
@@ -482,27 +572,30 @@ export function Atm({ onClose }: { onClose: () => void }) {
                 )}
               </div>
             </div>
-            <div className="rounded-lg bg-[#c2c8d0] p-2 shadow-inner">
-              <p className="rounded-sm bg-[#1f3a6b] py-0.5 text-center text-[10px] font-semibold tracking-widest text-white">
+            <div className={`relative rounded-lg bg-[#c2c8d0] p-2 shadow-inner ${part("card")}`}>
+              {spot === "card" && <CoachTip text={view?.tip ?? "Take your card"} />}
+              <p className="rounded-sm bg-[#1666c5] py-0.5 text-center text-[10px] font-semibold tracking-widest text-white">
                 CARD
               </p>
               <button
                 onClick={screen === "take_card" ? takeCard : insertCard}
                 aria-label={screen === "take_card" ? "Take your card" : "Insert your card"}
-                className="relative mt-1.5 block h-14 w-full rounded-md bg-[#3a404b] shadow-inner"
+                className={`relative mt-1.5 block h-14 w-full rounded-md bg-[#3a404b] shadow-inner ${ring("card")}`}
               >
                 <span className="absolute inset-x-3 top-1/2 h-1 -translate-y-1/2 rounded bg-[#0c0e12]" />
                 {(screen === "take_card" || (!cardIn && screen === "welcome")) && (
                   <span
                     className={`absolute left-1/2 top-[30%] h-7 w-14 -translate-x-1/2 rounded-sm shadow ${screen === "take_card" ? "animate-slide-up" : "animate-pulse"}`}
-                    style={{ background: "linear-gradient(135deg,#26385f,#3a2f17)" }}
+                    style={{ background: "linear-gradient(135deg,#3d86d8,#0f4c98)" }}
                   >
-                    <span className="absolute left-1 top-1 h-2 w-3 rounded-[2px] bg-[#e5c77a]" />
+                    <span className="absolute left-1 top-1 h-2 w-3 rounded-[2px] bg-[#dfe5ee]" />
                   </span>
                 )}
               </button>
             </div>
-            <div className="flex flex-1 items-center justify-center rounded-lg bg-[#c2c8d0] p-3 shadow-inner">
+            <div
+              className={`flex flex-1 items-center justify-center rounded-lg bg-[#c2c8d0] p-3 shadow-inner ${part()}`}
+            >
               <div
                 className={`grid h-14 w-12 place-items-center rounded-md border border-[#8d96a6] bg-[#e6e9ee] ${screen === "welcome" || screen === "take_card" ? "animate-pulse" : ""}`}
               >
@@ -513,7 +606,10 @@ export function Atm({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* The keypad */}
-        <div className="mx-auto mt-4 w-[300px] rounded-lg bg-[#9aa1ab] p-3 shadow-inner">
+        <div
+          className={`relative mx-auto mt-4 w-[300px] rounded-lg bg-[#9aa1ab] p-3 shadow-inner ${part("keypad", "enter")} ${ring("keypad")}`}
+        >
+          {(spot === "keypad" || spot === "enter") && <CoachTip text={view?.tip ?? ""} />}
           <div className="grid grid-cols-4 gap-2">
             {[
               "1",
@@ -538,7 +634,7 @@ export function Atm({ onClose }: { onClose: () => void }) {
                   key={i}
                   onClick={() => press(k)}
                   disabled={busy}
-                  className={`h-9 rounded-md border-b-2 text-sm font-bold shadow active:translate-y-px ${
+                  className={`h-9 rounded-md border-b-2 text-sm font-bold shadow active:translate-y-px ${k === "enter" ? ring("enter") : ""} ${
                     k === "cancel"
                       ? "border-[#7a1f1a] bg-[#d33a2f] text-[10px] text-white"
                       : k === "clear"
@@ -563,6 +659,15 @@ export function Atm({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
+        {/* The guide's side note: what else this screen can do. */}
+        {coaching && !finished && view?.note && (
+          <p className="mt-3 flex items-start gap-2 rounded-lg bg-white/60 px-3 py-2 text-[11px] leading-snug text-[#1b1f27]">
+            <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-[#1666c5] text-[10px] font-bold text-white">
+              i
+            </span>
+            <span>{view.note}</span>
+          </p>
+        )}
         <div className="mt-3 flex items-center justify-between text-[11px] text-[#3a404b]">
           <span>
             {cardIn
@@ -570,7 +675,7 @@ export function Atm({ onClose }: { onClose: () => void }) {
               : "Click the CARD slot to insert your card"}
           </span>
           <button
-            onClick={onClose}
+            onClick={walkAway}
             className="rounded border border-[#6d737c] px-2 py-0.5 hover:bg-white/40"
           >
             Walk away
@@ -581,13 +686,103 @@ export function Atm({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Centre({ children }: { children: React.ReactNode }) {
+/**
+ * The guide's strip across the top of the machine: the steps, where you are,
+ * and the words for when nothing on the machine is lit (a wait, a nudge).
+ */
+function CoachBar({
+  step,
+  finished,
+  nudge,
+  tip,
+}: {
+  step: number | null;
+  finished: boolean;
+  nudge: string | null;
+  tip?: string;
+}) {
+  if (finished) {
+    return (
+      <p className="mb-3 animate-pop-in rounded-lg bg-[#e3f3e6] px-3 py-2 text-center text-sm font-semibold text-[#1f5a2f]">
+        ✓ That&apos;s the ATM. Next time it&apos;s all yours.
+      </p>
+    );
+  }
+  return (
+    <div className="mb-3">
+      <ol className="flex flex-wrap justify-center gap-1" aria-label="ATM steps">
+        {COACH_STEPS.map((name, i) => {
+          const done = step !== null && i < step;
+          const now = i === step;
+          return (
+            <li
+              key={name}
+              aria-current={now ? "step" : undefined}
+              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                done
+                  ? "bg-[#e3f3e6] text-[#1f5a2f]"
+                  : now
+                    ? "bg-[#1666c5] text-white"
+                    : "bg-white/50 text-[#5d6470]"
+              }`}
+            >
+              {done ? "✓ " : ""}
+              {name}
+            </li>
+          );
+        })}
+      </ol>
+      <p
+        aria-live="polite"
+        className={`mt-1.5 min-h-[1.25rem] text-center text-xs font-semibold ${nudge ? "text-[#b3261e]" : "text-[#1b1f27]"}`}
+      >
+        {nudge ?? tip}
+      </p>
+    </div>
+  );
+}
+
+/** The pointer beside the lit part: a few words and an arrow at it. */
+function CoachTip({ text, below = false }: { text: string; below?: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none absolute left-1/2 z-20 -translate-x-1/2 ${below ? "top-full mt-2" : "bottom-full mb-2"}`}
+    >
+      <div className="flex animate-coach-bob flex-col items-center">
+        {below && (
+          <span className="h-0 w-0 border-x-[7px] border-b-[8px] border-x-transparent border-b-[#1666c5]" />
+        )}
+        <span className="whitespace-nowrap rounded-lg bg-[#1666c5] px-2.5 py-1 text-xs font-semibold text-white shadow-lg">
+          {text}
+        </span>
+        {!below && (
+          <span className="h-0 w-0 border-x-[7px] border-t-[8px] border-x-transparent border-t-[#1666c5]" />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Centre({ children }: { children: ReactNode }) {
   return <div className="px-24 text-center">{children}</div>;
 }
 
-function SideKeys({ keys, side }: { keys: (Choice | null)[]; side: "left" | "right" }) {
+function SideKeys({
+  keys,
+  side,
+  hot = [],
+  dim = false,
+}: {
+  keys: (Choice | null)[];
+  side: "left" | "right";
+  hot?: number[];
+  dim?: boolean;
+}) {
   return (
-    <div className="flex flex-col justify-around py-3">
+    <div
+      className={`flex flex-col justify-around py-3 transition-opacity ${dim ? "opacity-40" : ""}`}
+    >
       {keys.map((k, i) => (
         <button
           key={i}
@@ -597,7 +792,7 @@ function SideKeys({ keys, side }: { keys: (Choice | null)[]; side: "left" | "rig
             k.run();
           }}
           aria-label={k ? k.label : `${side} key ${i + 1}`}
-          className="h-7 rounded-sm border-b-2 border-[#6d737c] bg-gradient-to-b from-[#eef0f3] to-[#c6ccd4] text-[10px] text-[#3a404b] shadow active:translate-y-px"
+          className={`h-7 rounded-sm border-b-2 border-[#6d737c] bg-gradient-to-b from-[#eef0f3] to-[#c6ccd4] text-[10px] text-[#3a404b] shadow active:translate-y-px ${hot.includes(i) ? "animate-coach-ring" : ""}`}
         >
           {side === "left" ? "›" : "‹"}
         </button>

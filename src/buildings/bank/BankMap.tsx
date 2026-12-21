@@ -43,7 +43,12 @@ const VIEW = (() => {
   return { minX, minY, w: maxX - minX, h: maxY - minY };
 })();
 
-const FLOOR = { hall: "#d9d1c3", office: "#3a4a6e", back: "#8a6a4a" };
+/** Where to go next: the same warm orange as the marker in the room. */
+export const NEXT_COLOUR = "#f08c00";
+/** You are here. */
+const YOU_COLOUR = "#e5484d";
+
+const FLOOR = { hall: "#e6d2b4", office: "#2f68b4", back: "#d8dde4" };
 
 /** What colour a piece of furniture is on the map — grouped, not one per kind. */
 function propColour(kind: PropKind): string {
@@ -52,26 +57,26 @@ function propColour(kind: PropKind): string {
     case "wall_clock":
     case "wall_logo":
     case "wall_vault":
-      return "#4b4f5a";
+      return "#8d96a6";
     case "shopfront":
     case "glass":
     case "wall_sill":
-      return "#7ea3b5";
+      return "#9cc3e8";
     case "door":
     case "glass_door":
-      return "#c9a24a";
+      return "#1666c5";
     case "atm":
     case "passbook_printer":
     case "token_machine":
     case "drop_box":
     case "rates_board":
-      return "#2c4a8a";
+      return "#0f4c98";
     case "bench":
-      return "#34497a";
+      return "#3d86d8";
     case "plant":
       return "#3f7a4a";
     default:
-      return "#6b4528";
+      return "#a98762";
   }
 }
 
@@ -152,8 +157,8 @@ function Plan({
             cx={p.x}
             cy={p.y}
             r={2.6}
-            fill="#1f2d4d"
-            stroke="#e5c77a"
+            fill="#1666c5"
+            stroke="#ffffff"
             strokeWidth={0.8}
           />
         );
@@ -178,8 +183,8 @@ function Plan({
                 cx={p.x}
                 cy={p.y}
                 r={on ? 5 : 3.4}
-                fill={on ? "#c9a24a" : "#ffffffcc"}
-                stroke="#1f2d4d"
+                fill={on ? "#1666c5" : "#ffffffcc"}
+                stroke="#1666c5"
                 strokeWidth={0.8}
               />
               {on && (
@@ -208,7 +213,7 @@ function Plan({
           if (!s) return null;
           const p = project(s.cell);
           return (
-            <circle cx={p.x} cy={p.y} r={6} fill="none" stroke="#ffc65c" strokeWidth={1.6}>
+            <circle cx={p.x} cy={p.y} r={6} fill="none" stroke={NEXT_COLOUR} strokeWidth={2}>
               <animate attributeName="r" values="5;10;5" dur="1.6s" repeatCount="indefinite" />
               <animate
                 attributeName="opacity"
@@ -221,10 +226,10 @@ function Plan({
         })()}
 
       {/* You. */}
-      <circle cx={me.x} cy={me.y} r={6} fill="#c9a24a" opacity={0.3}>
+      <circle cx={me.x} cy={me.y} r={6} fill={YOU_COLOUR} opacity={0.3}>
         <animate attributeName="r" values="4;8;4" dur="2s" repeatCount="indefinite" />
       </circle>
-      <circle cx={me.x} cy={me.y} r={3.6} fill="#ffc65c" stroke="#0b0e14" strokeWidth={1} />
+      <circle cx={me.x} cy={me.y} r={3.6} fill={YOU_COLOUR} stroke="#ffffff" strokeWidth={1} />
     </svg>
   );
 }
@@ -256,6 +261,7 @@ export function BankMinimap({
 /** The full map: the plan, and every place named. Picking one walks you there. */
 export function BankMapPanel({ onClose }: { onClose: () => void }) {
   const [hover, setHover] = useState<string | null>(null);
+  const next = useRoomStore((s) => s.guideStation);
   const go = (id: string) => {
     audio.play("ui_click");
     onClose();
@@ -272,8 +278,8 @@ export function BankMapPanel({ onClose }: { onClose: () => void }) {
         <span className="text-xs text-muted">Click a place to walk there · Esc to close</span>
       </div>
       <div className="mt-4 flex flex-col gap-4 sm:flex-row">
-        <div className="aspect-[16/10] min-w-0 flex-1 rounded-xl border border-line/60 bg-[#0b0e14] p-2">
-          <Plan highlight={hover} onPick={go} />
+        <div className="aspect-[16/10] min-w-0 flex-1 rounded-xl border border-line/60 bg-surface-2 p-2">
+          <Plan highlight={hover} next={next} onPick={go} />
         </div>
         <ul className="grid grid-cols-2 gap-1 sm:w-52 sm:grid-cols-1">
           {MAP_PLACES.map((id) => {
@@ -298,15 +304,25 @@ export function BankMapPanel({ onClose }: { onClose: () => void }) {
       </div>
       <div className="mt-3 flex flex-wrap gap-4 text-xs text-muted">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#ffc65c]" /> You
+          <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#e5484d]" /> You
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-full border border-[#e5c77a] bg-[#1f2d4d]" />{" "}
+          <span className="inline-block h-2.5 w-2.5 rounded-full border border-white bg-[#1666c5]" />{" "}
           Staff
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-full bg-white/80" /> Places
+          <span className="inline-block h-2.5 w-2.5 rounded-full border border-[#1666c5] bg-white" />{" "}
+          Places
         </span>
+        {next && (
+          <span className="flex items-center gap-1.5">
+            <span
+              className="inline-block h-3 w-3 rounded-full border-2"
+              style={{ borderColor: NEXT_COLOUR }}
+            />{" "}
+            Next step
+          </span>
+        )}
       </div>
     </Modal>
   );

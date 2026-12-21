@@ -10,7 +10,14 @@ import { Modal } from "@/ui/Modal";
 import { Portrait } from "@/ui/Portrait";
 import { audio } from "@/framework/audio/audioManager";
 import { currentIdentity } from "@/framework/player/identity";
-import { formProblem, issueCard, openAccount, useBankStore } from "@/framework/bank/bankStore";
+import {
+  cardBlocked,
+  formProblem,
+  issueCard,
+  openAccount,
+  usableCard,
+  useBankStore,
+} from "@/framework/bank/bankStore";
 import { BANK_CAST } from "@/ui/characters";
 import { CITY_ADDRESSES, pocketFor, type IdCard } from "./pocket";
 import {
@@ -31,7 +38,7 @@ export function AccountOpening({ onClose }: { onClose: () => void }) {
   const account = useBankStore((s) => s.account);
   // Coming back to the desk with an account but no card picks up at the card.
   const [step, setStep] = useState<Step>(
-    account ? (account.cardLast4 ? "welcome" : "pin") : "form",
+    account ? (usableCard(account) ? "welcome" : "pin") : "form",
   );
 
   return (
@@ -248,7 +255,7 @@ function FormStep({ onDone }: { onDone: () => void }) {
             {issues.length === 1 ? "one box" : `${issues.length} boxes`} for you."
           </p>
         )}
-        {error && <p className="text-sm text-red-300">{error}</p>}
+        {error && <p className="text-sm text-danger">{error}</p>}
 
         <div className="flex justify-end">
           <button
@@ -325,6 +332,7 @@ function PinStep({ onDone }: { onDone: () => void }) {
   const [problem, setProblem] = useState<string | null>(null);
   const busy = useBankStore((s) => s.busy);
   const holder = useBankStore((s) => s.account?.holder ?? "");
+  const replacing = useBankStore((s) => cardBlocked(s.account));
 
   const submit = async () => {
     const p =
@@ -351,8 +359,9 @@ function PinStep({ onDone }: { onDone: () => void }) {
     <div className="mt-4 grid gap-5 md:grid-cols-2">
       <div>
         <p className="text-sm text-muted">
-          "Your account is open. Here's your debit card. It takes money straight from your account,
-          at the ATM or in shops. Choose a four-digit PIN to protect it."
+          {replacing
+            ? `"Here's your new card. It has a new number, so the old one can never be used again. Choose a new four-digit PIN for it: not the old one."`
+            : `"Your account is open. Here's your debit card. It takes money straight from your account, at the ATM or in shops. Choose a four-digit PIN to protect it."`}
         </p>
         <BankCardArt holder={holder} last4="••••" expiry="--/--" />
       </div>
@@ -418,14 +427,14 @@ export function BankCardArt({
   return (
     <div
       className="mt-3 aspect-[1.586] w-full max-w-xs rounded-2xl p-4 text-white shadow-lg"
-      style={{ background: "linear-gradient(135deg, #26385f 0%, #1a2440 60%, #3a2f17 100%)" }}
+      style={{ background: "linear-gradient(135deg, #3d86d8 0%, #1666c5 55%, #0f4c98 100%)" }}
       aria-label={`Meridian debit card ending ${last4}`}
     >
       <div className="flex items-center justify-between">
-        <span className="font-display text-sm font-semibold text-[#e5c77a]">MERIDIAN</span>
+        <span className="font-display text-sm font-semibold text-white">MERIDIAN</span>
         <span className="text-[10px] uppercase tracking-widest opacity-70">Debit</span>
       </div>
-      <div className="mt-5 h-7 w-10 rounded-md bg-gradient-to-br from-[#e5c77a] to-[#9a7a35]" />
+      <div className="mt-5 h-7 w-10 rounded-md bg-gradient-to-br from-[#eef2f7] to-[#9aa6b6]" />
       <p className="mt-3 font-mono text-base tracking-widest">•••• •••• •••• {last4}</p>
       <div className="mt-2 flex items-end justify-between text-[11px]">
         <span className="truncate uppercase tracking-wider">{holder}</span>
@@ -442,8 +451,8 @@ function WelcomeStep({ onClose }: { onClose: () => void }) {
   if (!account) return null;
   return (
     <div className="mt-4 grid gap-5 md:grid-cols-2">
-      <div className="rounded-2xl border border-gold/40 bg-[#1f2d4d] p-5 text-white shadow-lg">
-        <p className="text-[11px] uppercase tracking-widest text-[#e5c77a]">
+      <div className="rounded-2xl bg-gradient-to-br from-[#2a78d6] to-[#0f4c98] p-5 text-white shadow-lg">
+        <p className="text-[11px] uppercase tracking-widest text-[#cfe3fb]">
           Meridian Bank · Passbook
         </p>
         <p className="mt-3 font-display text-xl">{account.holder}</p>

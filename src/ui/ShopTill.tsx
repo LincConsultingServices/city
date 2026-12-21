@@ -10,7 +10,13 @@ import { audio } from "@/framework/audio/audioManager";
 import { api, ApiError } from "@/framework/api";
 import type { ShopItemView } from "@/framework/api";
 import { useEconomyStore } from "@/framework/economy/economyStore";
-import { loadBank, pinRefusal, useBankStore } from "@/framework/bank/bankStore";
+import {
+  cardBlocked,
+  loadBank,
+  pinRefusal,
+  usableCard,
+  useBankStore,
+} from "@/framework/bank/bankStore";
 
 const primary =
   "rounded-full bg-gold px-4 py-2 text-sm font-semibold text-ink hover:brightness-110 disabled:opacity-50";
@@ -108,7 +114,9 @@ function Checkout({ item, onDone }: { item: ShopItemView; onDone: () => void }) 
   const [message, setMessage] = useState<string | null>(null);
   const [paid, setPaid] = useState<string | null>(null);
 
-  const canCard = Boolean(account?.cardLast4);
+  const card = usableCard(account);
+  const canCard = card !== null;
+  const blocked = cardBlocked(account);
   const bank = account?.balance ?? 0;
 
   const pay = async () => {
@@ -138,6 +146,8 @@ function Checkout({ item, onDone }: { item: ShopItemView; onDone: () => void }) 
         setMessage(`Wrong PIN. ${r.attemptsLeft} ${r.attemptsLeft === 1 ? "try" : "tries"} left.`);
       else if (e instanceof ApiError && e.code === "INSUFFICIENT_FUNDS")
         setMessage("Not enough cash for that.");
+      else if (e instanceof ApiError && e.code === "CARD_BLOCKED")
+        setMessage("This card has been blocked. Daniel at Meridian Bank has a new one for you.");
       else if (e instanceof ApiError && e.code === "INSUFFICIENT_BALANCE")
         setMessage("Card declined: there isn't enough in your account.");
       else setMessage(e instanceof Error ? e.message : "Something went wrong.");
@@ -184,12 +194,14 @@ function Checkout({ item, onDone }: { item: ShopItemView; onDone: () => void }) 
                 disabled={!canCard}
               >
                 <p className="font-semibold text-text">
-                  Debit card {canCard ? `•••• ${account!.cardLast4}` : ""}
+                  Debit card {canCard ? `•••• ${card}` : ""}
                 </p>
                 <p className="text-xs text-muted">
                   {canCard
                     ? `From your account: $${bank}. The money leaves your account straight away.`
-                    : "Open an account at Meridian Bank to get a card."}
+                    : blocked
+                      ? "Your card is blocked. Daniel at Meridian Bank has a new one for you."
+                      : "Open an account at Meridian Bank to get a card."}
                 </p>
               </button>
             </div>

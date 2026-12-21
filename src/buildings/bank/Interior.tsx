@@ -2,16 +2,20 @@
 // prompts, the panels (talking to staff, the rates board, the leaflets), the
 // queue, the live region and the keyboard, and hosts <BankCanvas> for the room.
 // Default-exported because the framework mounts it through `lazy()`.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { InteriorProps } from "@/framework/building/manifest";
 import { audio } from "@/framework/audio/audioManager";
+import { setMusicScore } from "@/framework/audio/musicController";
+import { startBankAmbience } from "./ambience";
 import { Icon } from "@/ui/Icon";
 import { Modal } from "@/ui/Modal";
 import { Portrait } from "@/ui/Portrait";
 import { BankCanvas } from "./BankCanvas";
 import { stationById, zoneAt } from "./room";
+import { bankNextStep, markExplored, useExplored } from "./nextStep";
+import { interestLine, useCountUp } from "./money";
 import { BankMapPanel, BankMinimap } from "./BankMap";
-import { staffById, type StaffId } from "./cast";
+import { STAFF_ASKS, staffById, type StaffId } from "./cast";
 import {
   actHere,
   resetRoomState,
@@ -30,19 +34,59 @@ import { MyDeposits, OpenDeposit, SavingsCalculator } from "./FarahDesk";
 import { SalarySetting, TransferMoney } from "./Payments";
 import { BorrowMoney, CreditReport, MyLoan } from "./SofiaDesk";
 import {
+  cardBlocked,
   hasDeposited,
   loadBank,
   nextClearing,
   nextDepositMonth,
   nextLoanMonth,
+  usableCard,
   useBankStore,
 } from "@/framework/bank/bankStore";
-import { firstVisitStep } from "@/framework/bank/firstVisit";
+import { ChangeAccountType, LostCard, ReportScam } from "./AccountCare";
+import { dueMoment, markSeen, useSeenMoments } from "./moments";
+import { MomentCard } from "./MomentCard";
+import { BEN_IGNORED, scamToReport } from "./scam";
+import { hydrateSession } from "@/framework/session/sync";
+import {
+  BANK_BUILDING_ID,
+  chapterById,
+  chaptersDoneNow,
+  type ChapterId,
+  checkDue,
+  introDue,
+  recordIntro,
+  loadBankProgress,
+  recordChapters,
+  useBankProgress,
+} from "./chapters";
+import { ChaptersPanel, ChaptersPill, QuickCheck, QuickCheckOffer } from "./QuickCheck";
+import { WalkingTour } from "./WalkingTour";
+import { StageCompleteCard } from "@/ui/StageCompleteCard";
+import { STATION_OPENS, stageTasks, stationOpen, type TaskInput } from "./stages";
+import { BankStageIntro } from "./BankStageIntro";
+import { HaleReview, QueryTransaction, SummaryCard, YearInMoneyPanel } from "./HaleOffice";
+import { reviewMissing, reviewOpen } from "./hale";
+import { startTour, TOUR } from "./tour";
 
 /** How often the queue moves while you hold a ticket. */
 const QUEUE_STEP_MS = 3000;
 /** How long a station's note stays on screen. */
 const NOTE_MS = 6500;
+/**
+ * The bank's sound while you are inside: its own music in place of the
+ * street's, and the hall's chimes, announcements and counting machine.
+ */
+function useBankSound(): void {
+  useEffect(() => {
+    setMusicScore("bank");
+    const stop = startBankAmbience();
+    return () => {
+      stop();
+      setMusicScore("city");
+    };
+  }, []);
+}
 
 export default function BankInterior({ manifest, onExit }: InteriorProps) {
   const [ready, setReady] = useState(false);
@@ -53,6 +97,7 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
   const announcement = useRoomStore((s) => s.announcement);
   const note = useRoomStore((s) => s.note);
   const queue = useRoomStore((s) => s.queue);
+  const tour = useRoomStore((s) => s.tour);
 
   useEffect(() => {
     resetRoomState();
@@ -65,10 +110,29 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
     );
   }, []);
 
+  useBankSound();
+
+  // Your chapters (chapters.ts): this browser's copy at once, then the
+  // server's, so they follow you from another device.
+  const [progressIn, setProgressIn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    loadBankProgress();
+    void hydrateSession(BANK_BUILDING_ID).finally(() => {
+      if (!live) return;
+      loadBankProgress();
+      setProgressIn(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  // A quick check put off with "Later" stays put off until the next visit.
+  const [later, setLater] = useState<ReadonlySet<number>>(new Set());
+
   const account = useBankStore((s) => s.account);
   const statement = useBankStore((s) => s.statement);
   const bankLoaded = useBankStore((s) => s.loaded);
-  const guide = bankLoaded ? firstVisitStep(account !== null, hasDeposited(statement)) : null;
   const cheques = useBankStore((s) => s.cheques);
   const heldCheque = account
     ? cheques.find((c) => c.direction === "in" && c.status === "held")
@@ -77,6 +141,131 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
   const deposits = useBankStore((s) => s.deposits);
   const monthHours = useBankStore((s) => s.rules?.monthHours);
   const loans = useBankStore((s) => s.loans);
+  const explored = useExplored();
+  const seenMoments = useSeenMoments();
+  const progress = useBankProgress();
+  // A scripted scene (chapter 5): played once, when nothing else is open.
+  const moment =
+    ready && bankLoaded
+      ? dueMoment(
+          { hasAccount: account !== null, cheques, atmDone: progress.chapters.has(4) },
+          seenMoments,
+        )
+      : null;
+  const reviewIsOpen = reviewOpen(progress);
+  const passedReview = (account?.reviews ?? []).some((r) => r.band !== "Getting there");
+  const guide = bankLoaded
+    ? bankNextStep({
+        hasAccount: account !== null,
+        deposited: hasDeposited(statement),
+        hasCard: usableCard(account) !== null,
+        cardBlocked: cardBlocked(account),
+        scamToReport: account?.scam === "flagged",
+        heldCheque: heldCheque !== undefined,
+        chequeClearing:
+          clearsAt !== null && !cheques.some((c) => c.direction === "in" && c.status === "cleared"),
+        printed: Boolean(account?.printedThrough),
+        hasDeposits: deposits.length > 0,
+        hasLoans: loans.length > 0,
+        movedMoney:
+          Boolean(account?.salaryToAccount) || statement.some((l) => l.kind === "transfer"),
+        scamComing: Boolean(account?.cardIssuedAt) && !account?.scam,
+        reviewReady: reviewIsOpen && !passedReview,
+        reviewRetry: (account?.reviews.length ?? 0) > 0 && !passedReview,
+        explored,
+      })
+    : null;
+
+  // What the stage task lists look at.
+  const tried = new Set(explored);
+  if (account?.printedThrough) tried.add("printer");
+  const taskInput: TaskInput = {
+    account,
+    statement,
+    cheques,
+    explored: tried,
+    deposits: deposits.length,
+    loans: loans.length,
+    touring: tour !== null,
+    reviewPassed: passedReview,
+  };
+
+  // A chapter is done once its main task is; it is never undone. A chapter
+  // finished while you're here gets its "Stage complete" card; ones found done
+  // on the way in (from another visit or device) don't. The card waits until
+  // whatever you're using is closed: it never covers the ATM or a form.
+  const primed = useRef(false);
+  const doneCard = useRoomStore((s) => s.doneCard);
+  useEffect(() => {
+    if (!progressIn || !bankLoaded) return;
+    const before = useBankProgress.getState().chapters;
+    const now = chaptersDoneNow({
+      account,
+      statement,
+      cheques,
+      explored: tried,
+      deposits: deposits.length,
+      loans: loans.length,
+    });
+    const fresh = now.filter((c) => !before.has(c));
+    // The card is queued before the chapter is recorded, so no render ever
+    // sees the chapter done without its card waiting.
+    if (primed.current && fresh.length > 0) {
+      useRoomStore.setState({ doneCard: Math.max(...fresh) as ChapterId });
+    }
+    recordChapters(now);
+    primed.current = true;
+  }, [progressIn, bankLoaded, account, statement, cheques, explored, deposits, loans]); // eslint-disable-line react-hooks/exhaustive-deps
+  const due = checkDue(progress);
+
+  // The "Next stage" card: once per chapter, when the Next card first leads to
+  // a chapter you haven't started, and only when nothing else is on screen.
+  // Counted as seen the moment it opens, so however it is closed it stays gone.
+  // The quick check for the stage just finished comes first, then this.
+  // Chapters finished this moment but not recorded yet: hold every card
+  // until the Stage complete card has had its turn.
+  const unrecorded =
+    progressIn &&
+    bankLoaded &&
+    chaptersDoneNow({
+      account,
+      statement,
+      cheques,
+      explored: tried,
+      deposits: deposits.length,
+      loans: loans.length,
+    }).some((c) => !progress.chapters.has(c));
+  const showDone = doneCard !== null && !panel && !tour;
+  useEffect(() => {
+    if (!showDone || doneCard === null) return;
+    useRoomStore.setState({ panel: { kind: "stage_done", chapter: doneCard }, doneCard: null });
+  }, [showDone, doneCard]);
+  // The order, when several are due at once: Stage complete, then the scene
+  // (Marcus), then the quick check, then the next stage's card.
+  const doneWaiting = doneCard !== null || unrecorded;
+  const offer =
+    due !== null && !later.has(due) && !moment && !panel && !tour && !doneWaiting ? due : null;
+  const introFor =
+    progressIn &&
+    ready &&
+    !moment &&
+    !panel &&
+    !tour &&
+    !doneWaiting &&
+    (offer === null || offer === 10)
+      ? introDue(progress, guide?.chapter ?? null)
+      : null;
+  useEffect(() => {
+    if (introFor === null) return;
+    recordIntro(introFor);
+    useRoomStore.getState().setPanel({ kind: "stage_intro", chapter: introFor });
+  }, [introFor]);
+
+  // The room and the map light up whatever the card points at.
+  useEffect(() => {
+    if (tour) return; // the tour puts the marker on its own stops
+    useRoomStore.getState().setGuideStation(guide?.station ?? null);
+  }, [guide?.station, tour === null]); // eslint-disable-line react-hooks/exhaustive-deps
   const loanAt = nextLoanMonth(loans, monthHours);
   const depositAt0 = nextDepositMonth(deposits, monthHours);
   // The sooner of a deposit month and a loan instalment.
@@ -98,7 +287,13 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
         .then(() => {
           const latest = useBankStore.getState().statement[0];
           if (latest && latest.id !== before)
-            useRoomStore.getState().say(`Your account: ${latest.note || latest.kind}.`);
+            useRoomStore
+              .getState()
+              .say(
+                latest.kind === "interest" && latest.amount > 0
+                  ? `${interestLine(latest.amount)}.`
+                  : `Your account: ${latest.note || latest.kind}.`,
+              );
         })
         .catch(() => undefined);
     }, wait);
@@ -106,9 +301,17 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
   }, [nextEvent?.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A panel over the room freezes the room.
+  const tourCard = tour?.card ?? false;
   useEffect(() => {
-    useRoomStore.getState().setInputLocked(panel !== null);
-  }, [panel]);
+    // "Show me around" at Rosa's desk starts her walking tour.
+    if (panel?.kind === "tour") {
+      startTour(progress.chapters.has(1));
+      return;
+    }
+    useRoomStore.getState().setInputLocked(panel !== null || tourCard);
+    // Trying something counts towards the "Next" card's tour.
+    if (panel) markExplored(panel);
+  }, [panel, tourCard]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The queue moves while you hold a ticket that has not been called.
   const waiting = queue.ticket !== null && queue.calledTo === null;
@@ -161,14 +364,27 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
   }, [onExit]);
 
   const station = nearStationId ? stationById(nearStationId) : undefined;
-  const prompt = nearExit ? "leave the bank" : (station?.prompt ?? null);
+  // A place for a later stage says so, instead of offering E.
+  const locked =
+    !nearExit &&
+    station !== undefined &&
+    station !== null &&
+    !stationOpen(station.id, progress.chapters);
+  const prompt = nearExit
+    ? "leave the bank"
+    : station
+      ? locked
+        ? `Opens in chapter ${STATION_OPENS[station.id]}`
+        : station.prompt
+      : null;
+  const intro = nearExit ? null : (station?.intro ?? null);
   const close = () => {
     audio.play("ui_close");
     useRoomStore.getState().setPanel(null);
   };
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-20 animate-fade-in">
+    <div className="theme-bank pointer-events-none absolute inset-0 z-20 animate-fade-in">
       <BankCanvas onReady={() => setReady(true)} />
 
       {!ready && (
@@ -178,23 +394,32 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
       )}
 
       <div className="pointer-events-none absolute left-5 top-5 z-10">
-        <p className="font-display text-lg font-semibold text-gold">{manifest.displayName}</p>
-        <p className="text-xs uppercase tracking-widest text-muted">{zoneAt(charCell).label}</p>
-        {guide && (
-          <div className="mt-2 max-w-[18rem] rounded-xl border border-gold/40 bg-surface/85 px-3 py-2 backdrop-blur">
-            <p className="text-[10px] uppercase tracking-widest text-muted">
-              {account ? "Next" : "First visit"}
+        <div className="inline-block rounded-xl bg-surface/90 px-3 py-1.5 shadow-sm backdrop-blur">
+          <p className="font-display text-lg font-semibold leading-tight text-gold">
+            {manifest.displayName}
+          </p>
+          <p className="text-xs uppercase tracking-widest text-muted">{zoneAt(charCell).label}</p>
+        </div>
+        {guide && !tour && (
+          <div
+            key={guide.station}
+            className="mt-2 max-w-[19rem] animate-slide-up rounded-xl border-l-4 border-[#f08c00] bg-surface/90 px-3 py-2 shadow-md backdrop-blur"
+          >
+            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-[#b86200]">
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#f08c00]" />
+              {guide.heading}
+              <StageCount chapter={guide.chapter} input={taskInput} />
             </p>
-            <p className="mt-0.5 text-xs leading-relaxed text-text">{guide.line}</p>
-          </div>
-        )}
-        {!guide && heldCheque && (
-          <div className="mt-2 max-w-[18rem] rounded-xl border border-gold/40 bg-surface/85 px-3 py-2 backdrop-blur">
-            <p className="text-[10px] uppercase tracking-widest text-muted">In your pocket</p>
             <p className="mt-0.5 text-xs leading-relaxed text-text">
-              A cheque for ${heldCheque.amount} from {heldCheque.from}. Pay it in at window 2 (B
-              ticket) or the drop box.
+              {guide.station === "st_dropbox" && heldCheque
+                ? `A cheque for $${heldCheque.amount} from ${heldCheque.from}. Pay it in at the drop box by the wall, or take a B ticket for window 2.`
+                : guide.line}
             </p>
+            {!(nearStationId === guide.station) && (
+              <p className="mt-1 text-[10px] text-muted">
+                Follow the orange marker, or press M for the map.
+              </p>
+            )}
           </div>
         )}
         {clearsAt && (
@@ -203,17 +428,16 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
             {clearsAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
           </p>
         )}
+        {offer !== null && offer !== 10 && (
+          <QuickCheckOffer
+            chapter={offer}
+            onTake={() => useRoomStore.getState().setPanel({ kind: "quick_check", chapter: offer })}
+            onLater={() => setLater(new Set([...later, offer]))}
+          />
+        )}
+        {account && <PassbookPill balance={account.balance} />}
         {account && (
-          <button
-            onClick={() => {
-              audio.play("ui_open");
-              useRoomStore.getState().setPanel({ kind: "passbook" });
-            }}
-            className="pointer-events-auto mt-2 flex items-center gap-2 rounded-full border border-line/70 bg-surface/80 px-3 py-1.5 text-xs text-text backdrop-blur hover:border-gold/60"
-          >
-            <span className="text-muted">Passbook</span>
-            <span className="font-semibold tabular-nums text-gold">${account.balance}</span>
-          </button>
+          <ChaptersPill onOpen={() => useRoomStore.getState().setPanel({ kind: "chapters" })} />
         )}
         {queue.ticket !== null && (
           <p className="mt-1 text-xs tabular-nums text-text">
@@ -247,25 +471,52 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
         </div>
       )}
 
-      {prompt && !panel && (
-        <div className="pointer-events-none absolute bottom-24 left-1/2 z-10 -translate-x-1/2 animate-slide-up">
+      {prompt && !panel && !tour && (
+        <div
+          key={nearStationId ?? "exit"}
+          className="pointer-events-none absolute bottom-24 left-1/2 z-10 -translate-x-1/2 animate-slide-up"
+        >
           <button
             onClick={() => {
               if (!nearExit) return void actHere();
               audio.play("ui_close");
               onExit();
             }}
-            className="pointer-events-auto rounded-full border border-gold/60 bg-surface/90 px-5 py-2.5 text-sm text-text shadow-lg backdrop-blur"
+            className={`pointer-events-auto block max-w-[min(26rem,calc(100vw-2rem))] border border-gold/60 bg-surface/95 text-text shadow-lg backdrop-blur ${
+              intro ? "rounded-2xl px-5 py-3 text-left" : "rounded-full px-5 py-2.5 text-sm"
+            }`}
           >
-            <span className="font-semibold text-gold">{prompt}</span>
-            <span className="ml-2 rounded bg-line/50 px-1.5 py-0.5 text-xs text-muted">E</span>
+            {intro && (
+              <>
+                <span className="block font-display text-base font-semibold text-text">
+                  {intro.title}
+                </span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                  {intro.blurb}
+                </span>
+              </>
+            )}
+            <span className={intro ? "mt-2 flex items-center gap-2 text-sm" : ""}>
+              {locked ? (
+                <Icon name="locked" className="h-4 w-4 text-muted" />
+              ) : (
+                <span className="rounded bg-gold px-1.5 py-0.5 text-xs font-semibold text-ink">
+                  E
+                </span>
+              )}
+              <span
+                className={`font-semibold ${locked ? "text-muted" : "text-gold"} ${intro ? "" : "ml-2"}`}
+              >
+                {prompt}
+              </span>
+            </span>
           </button>
         </div>
       )}
 
       {!panel && (
         <BankMinimap
-          highlight={guide?.station ?? null}
+          highlight={tour ? TOUR[tour.stop].station : (guide?.station ?? null)}
           onOpen={() => {
             audio.play("ui_open");
             useRoomStore.getState().setPanel({ kind: "map" });
@@ -276,6 +527,12 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
       <p className="pointer-events-none absolute bottom-4 right-5 z-10 text-xs text-muted">
         WASD or click to move · E to use · M map
       </p>
+
+      {!panel && !doneWaiting && moment && (
+        <div className="pointer-events-auto">
+          <MomentCard key={moment.id} moment={moment} onDone={() => markSeen(moment.id)} />
+        </div>
+      )}
 
       {panel && (
         <div className="pointer-events-auto">
@@ -290,7 +547,7 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
           {panel.kind === "slip" && <Slip kind={panel.slip} onClose={close} />}
           {panel.kind === "printer" && <PassbookPrinter onClose={close} />}
           {panel.kind === "window2" && <PassbookPrinter atWindow onClose={close} />}
-          {panel.kind === "atm" && <Atm onClose={close} />}
+          {panel.kind === "atm" && <Atm coach={!progress.chapters.has(4)} onClose={close} />}
           {panel.kind === "payin" && <PayInCheque dropBox={panel.dropBox} onClose={close} />}
           {panel.kind === "cash_cheque" && <CashACheque onClose={close} />}
           {panel.kind === "chequebook" && <ChequeBookRequest onClose={close} />}
@@ -310,8 +567,42 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
           {panel.kind === "credit" && <CreditReport onClose={close} />}
           {panel.kind === "borrow" && <BorrowMoney onClose={close} />}
           {panel.kind === "my_loan" && <MyLoan onClose={close} />}
+          {panel.kind === "account_type" && <ChangeAccountType onClose={close} />}
+          {panel.kind === "lost_card" && <LostCard onClose={close} />}
+          {panel.kind === "report_scam" && <ReportScam onClose={close} />}
+          {panel.kind === "stage_done" && (
+            <StageCompleteCard
+              eyebrow={`Chapter ${panel.chapter}`}
+              title={chapterById(panel.chapter).title}
+              done={stageTasks(panel.chapter, taskInput).map((t) => t.text)}
+              next={
+                panel.chapter < 10
+                  ? `Next: chapter ${panel.chapter + 1}, ${chapterById((panel.chapter + 1) as ChapterId).title}.`
+                  : undefined
+              }
+              onGo={close}
+            />
+          )}
+          {panel.kind === "stage_intro" && <BankStageIntro chapter={panel.chapter} onGo={close} />}
+          {panel.kind === "hale_review" && <HaleReview onClose={close} />}
+          {panel.kind === "hale_summary" && <SummaryCard onClose={close} />}
+          {panel.kind === "hale_year" && <YearInMoneyPanel onClose={close} />}
+          {panel.kind === "hale_query" && <QueryTransaction onClose={close} />}
+          {panel.kind === "chapters" && (
+            <ChaptersPanel
+              onClose={close}
+              onCheck={(chapter) =>
+                useRoomStore.getState().setPanel({ kind: "quick_check", chapter })
+              }
+            />
+          )}
+          {panel.kind === "quick_check" && (
+            <QuickCheck key={panel.chapter} chapter={panel.chapter} onClose={close} />
+          )}
         </div>
       )}
+
+      {!panel && <WalkingTour />}
 
       <p aria-live="polite" className="sr-only">
         {announcement.text}
@@ -320,25 +611,91 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
   );
 }
 
+/** How far into the stage you are, on the Next card's heading: "Ch 2 · 1/2". */
+function StageCount({ chapter, input }: { chapter: ChapterId; input: TaskInput }) {
+  const tasks = stageTasks(chapter, input);
+  const done = tasks.filter((t) => t.done).length;
+  return (
+    <span
+      className="ml-auto pl-2 font-normal normal-case tracking-normal text-muted"
+      title={`Chapter ${chapter}, ${chapterById(chapter).title}: ${done} of ${tasks.length} done`}
+    >
+      Ch {chapter} · {done}/{tasks.length}
+    </span>
+  );
+}
+
+/**
+ * Your balance, always in the corner. When money comes or goes it counts to
+ * the new figure, and the difference floats up beside it.
+ */
+function PassbookPill({ balance }: { balance: number }) {
+  const shown = useCountUp(balance);
+  const last = useRef(balance);
+  const [delta, setDelta] = useState<{ amount: number; seq: number } | null>(null);
+  useEffect(() => {
+    const change = balance - last.current;
+    last.current = balance;
+    if (change !== 0) setDelta((d) => ({ amount: change, seq: (d?.seq ?? 0) + 1 }));
+  }, [balance]);
+  return (
+    <button
+      onClick={() => {
+        audio.play("ui_open");
+        useRoomStore.getState().setPanel({ kind: "passbook" });
+      }}
+      className="pointer-events-auto relative mt-2 flex items-center gap-2 rounded-full border border-line/70 bg-surface/90 px-3 py-1.5 text-xs text-text shadow-sm backdrop-blur hover:border-gold/60"
+    >
+      <span className="text-muted">Passbook</span>
+      <span className="font-semibold tabular-nums text-gold">${shown}</span>
+      {delta && (
+        <span
+          key={delta.seq}
+          aria-hidden
+          className={`pointer-events-none absolute -right-2 top-0 translate-x-full animate-float-up text-xs font-semibold tabular-nums ${
+            delta.amount > 0 ? "text-success" : "text-danger"
+          }`}
+        >
+          {delta.amount > 0 ? `+$${delta.amount}` : `-$${-delta.amount}`}
+        </span>
+      )}
+    </button>
+  );
+}
+
 /** Talking to someone: their portrait, and what they say, one line at a time. */
 function Conversation({ staff, onClose }: { staff: StaffId; onClose: () => void }) {
   const member = staffById(staff);
   const [i, setI] = useState(0);
+  // A question you asked: the answer takes the place of the line.
+  const [asked, setAsked] = useState<number | null>(null);
   const account = useBankStore((s) => s.account);
   const queue = useRoomStore((s) => s.queue);
   const cheques = useBankStore((s) => s.cheques);
+  const toured = useExplored().has("tour");
+  const progress = useBankProgress();
   if (!member) return null;
   const { services, notice } = deskServices(staff, {
     hasAccount: account !== null,
-    hasCard: Boolean(account?.cardLast4),
+    hasCard: usableCard(account) !== null,
+    cardBlocked: cardBlocked(account),
+    typeChanges: account?.typeChanges ?? 0,
+    scamToReport: scamToReport(account),
+    scamIgnored: account?.scam === "ignored",
     calledTo: queue.calledTo,
     heldCheques: cheques.filter((c) => c.direction === "in" && c.status === "held").length,
     hasLoan: Boolean(account?.activeLoan),
     chequeLeaves: account?.chequeLeaves ?? 0,
+    toured,
+    reviewMissing: reviewMissing(progress),
+    reviewed: (account?.reviews.length ?? 0) > 0,
+    reviewPassed: (account?.reviews ?? []).some((r) => r.band !== "Getting there"),
   });
+  const asks = STAFF_ASKS[staff] ?? [];
   const last = i >= member.lines.length - 1;
   const next = () => {
     audio.play("ui_click");
+    if (asked !== null) return void setAsked(null);
     if (last) onClose();
     else setI(i + 1);
   };
@@ -350,9 +707,32 @@ function Conversation({ staff, onClose }: { staff: StaffId; onClose: () => void 
         <div className="min-w-0 flex-1">
           <p className="font-display text-lg font-semibold text-gold">{member.name}</p>
           <p className="text-xs uppercase tracking-widest text-muted">{member.role}</p>
-          <p key={i} className="mt-3 animate-fade-in text-sm leading-relaxed text-text">
-            {member.lines[i]}
-          </p>
+          {asked === null ? (
+            <p key={i} className="mt-3 animate-fade-in text-sm leading-relaxed text-text">
+              {member.lines[i]}
+            </p>
+          ) : (
+            <div key={`ask${asked}`} className="mt-3 animate-fade-in">
+              <p className="text-xs text-muted">You: "{asks[asked].q}"</p>
+              <p className="mt-1 text-sm leading-relaxed text-text">"{asks[asked].a}"</p>
+            </div>
+          )}
+          {asks.length > 0 && asked === null && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {asks.map((a, n) => (
+                <button
+                  key={a.q}
+                  onClick={() => {
+                    audio.play("ui_click");
+                    setAsked(n);
+                  }}
+                  className="rounded-full border border-line/70 px-3 py-1 text-xs text-muted hover:border-gold/60 hover:text-text"
+                >
+                  Ask: {a.q}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
       {notice && (
@@ -385,7 +765,7 @@ function Conversation({ staff, onClose }: { staff: StaffId; onClose: () => void 
           {i + 1} / {member.lines.length}
         </span>
         <div className="flex gap-2">
-          {i > 0 && (
+          {i > 0 && asked === null && (
             <button
               onClick={() => setI(i - 1)}
               className="rounded-full border border-line/70 px-4 py-2 text-sm text-muted hover:text-text"
@@ -398,7 +778,7 @@ function Conversation({ staff, onClose }: { staff: StaffId; onClose: () => void 
             onClick={next}
             className="rounded-full bg-gold px-5 py-2 text-sm font-semibold text-ink hover:brightness-110"
           >
-            {last ? "Thank you" : "Go on"}
+            {asked !== null ? "I see" : last ? "Thank you" : "Go on"}
           </button>
         </div>
       </div>
@@ -493,13 +873,30 @@ function Leaflets({ onClose }: { onClose: () => void }) {
 
 interface DeskState {
   hasAccount: boolean;
+  /** A card that works: issued and not blocked. */
   hasCard: boolean;
+  /** The card was reported lost and hasn't been replaced yet. */
+  cardBlocked: boolean;
+  /** Switches of account type so far; one is free, and that's all. */
+  typeChanges: number;
+  /** The scam text is on the phone and can still be shown to Daniel. */
+  scamToReport: boolean;
+  /** The player deleted the scam text: Ben has a word about that. */
+  scamIgnored: boolean;
   /** The window your ticket has been called to, if any. */
   calledTo: number | null;
   /** Received cheques not paid in yet. */
   heldCheques: number;
   hasLoan: boolean;
   chequeLeaves: number;
+  /** Rosa has shown you round already (this device). */
+  toured: boolean;
+  /** Chapters still to do before Mr Hale's review opens (2–8). */
+  reviewMissing: number[];
+  /** Mr Hale's review has been taken at least once. */
+  reviewed: boolean;
+  /** Its latest band reached Solid or Sharp. */
+  reviewPassed: boolean;
 }
 
 interface Service {
@@ -514,17 +911,62 @@ interface Service {
  */
 function deskServices(staff: StaffId, st: DeskState): { services: Service[]; notice?: string } {
   switch (staff) {
+    case "gregory": {
+      if (!st.hasAccount)
+        return {
+          services: [],
+          notice:
+            "Once you're a customer, come and see me: I can go over your year in money with you, or explain any line in your passbook.",
+        };
+      const out: Service[] = [];
+      if (st.reviewMissing.length === 0) {
+        out.push({
+          label: st.reviewPassed ? "Take the review again" : "The manager's review",
+          open: { kind: "hale_review" },
+          primary: !st.reviewPassed,
+        });
+        if (st.reviewed) out.push({ label: "My summary card", open: { kind: "hale_summary" } });
+      }
+      out.push({ label: "My year in money", open: { kind: "hale_year" } });
+      out.push({ label: "Query a transaction", open: { kind: "hale_query" } });
+      return {
+        services: out,
+        notice:
+          st.reviewMissing.length > 0
+            ? `My review is for customers who've seen the whole bank. Still to do: ${st.reviewMissing
+                .map((c) => chapterById(c as ChapterId).title)
+                .join(", ")}. Your chapters list shows where each one is.`
+            : undefined,
+      };
+    }
+    case "rosa":
+      return {
+        services: [{ label: "Show me around", open: { kind: "tour" }, primary: !st.toured }],
+      };
     case "daniel": {
       if (!st.hasAccount)
         return {
           services: [{ label: "Open an account", open: { kind: "open_account" }, primary: true }],
         };
       const out: Service[] = [];
+      if (st.scamToReport)
+        out.push({
+          label: "Report a scam text",
+          open: { kind: "report_scam" },
+          primary: true,
+        });
       if (!st.hasCard)
-        out.push({ label: "Collect my card", open: { kind: "open_account" }, primary: true });
+        out.push({
+          label: st.cardBlocked ? "Get a new card" : "Collect my card",
+          open: { kind: "open_account" },
+          primary: !st.scamToReport,
+        });
       out.push({ label: "Send money", open: { kind: "transfer" } });
       out.push({ label: "My salary", open: { kind: "salary" } });
       out.push({ label: "See my passbook", open: { kind: "passbook" } });
+      if (st.hasCard) out.push({ label: "Report a lost card", open: { kind: "lost_card" } });
+      if (st.typeChanges === 0)
+        out.push({ label: "Change account type", open: { kind: "account_type" } });
       out.push({ label: "Close my account", open: { kind: "close_account" } });
       return { services: out };
     }
@@ -587,6 +1029,8 @@ function deskServices(staff: StaffId, st: DeskState): { services: Service[]; not
       out.push({ label: "My deposits", open: { kind: "my_deposits" } });
       return { services: out };
     }
+    case "ben":
+      return st.scamIgnored ? { services: [], notice: BEN_IGNORED } : { services: [] };
     case "omar": {
       // Practice is free and needs no queue: Omar has a minute between customers.
       const practise: Service = { label: "Practise: spot the bad cheque", open: { kind: "spot" } };

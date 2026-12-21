@@ -1,24 +1,22 @@
-# The City — WarRoom Academy frontend
+# CEO City — frontend
 
 A 2.5D isometric, tycoon-style training city. Buildings are business **venues**;
-entering one launches training activities scored by the live `academy-backend`.
+entering one launches training activities scored by the CEO City backend
+(`academy-backend` repo, deployed as `ceo-city-backend`).
 Web-native stack per **ADR-004** (React + TypeScript + Vite + PixiJS) — see the
 master PRD: [docs/PRD_City_Frontend.md](docs/PRD_City_Frontend.md).
-
-> The prior Godot 4.x implementation is archived, reference-only, under
-> [`reference/godot-f0/`](reference/godot-f0/) (superseded by ADR-004).
 
 ## Quick start
 
 Requires **Node 20+** (built on Node 22).
 
 ```bash
-cp .env.example .env       # set VITE_FIREBASE_API_KEY + VITE_API_BASE_URL
+cp .env.example .env       # set the VITE_FIREBASE_* values + VITE_API_BASE_URL
 npm install
 npm run dev                # http://localhost:5173
 ```
 
-The main WarRoom frontend's `NEXT_PUBLIC_*` env names are accepted verbatim.
+Next.js-style `NEXT_PUBLIC_*` env names are also accepted as aliases.
 
 ## Scripts
 
@@ -29,8 +27,8 @@ The main WarRoom frontend's `NEXT_PUBLIC_*` env names are accepted verbatim.
 
 ## How it works (PRD §10)
 
-1. Sign in with a **WarRoom account** (Firebase, project `warroom-498513`). No
-   in-game sign-up — an unknown account routes to `warroom.humanfirstbykk.com/register`.
+1. Create an account or sign in inside the game (email + password or Google),
+   using CEO City's own Firebase project, `ceocity-humanfirst`.
 2. Every backend call sends `Authorization: Bearer <idToken>`; the backend
    auto-provisions the academy user. Bootstrap is `GET /api/v1/registry/modules`
    (no `/me` route exists yet — see PRD §21).

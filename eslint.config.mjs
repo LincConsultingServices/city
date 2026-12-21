@@ -9,14 +9,7 @@ import reactRefresh from "eslint-plugin-react-refresh";
 // postcss/tailwind configs).
 export default tseslint.config(
   {
-    ignores: [
-      "dist",
-      "node_modules",
-      "coverage",
-      "playwright-report",
-      "test-results",
-      "reference", // archived Godot F0 (not TypeScript)
-    ],
+    ignores: ["dist", "node_modules", "coverage", "playwright-report", "test-results"],
   },
   {
     files: ["**/*.{ts,tsx}"],

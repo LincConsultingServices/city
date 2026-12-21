@@ -572,11 +572,14 @@ export function chooseTreeBeat(beat: "seed" | "follow", letter: string): void {
       : tree.follow[s.taken.seed ?? ""]?.choices.find((c) => c.id === letter);
   if (!choice) return;
 
-  takeBeat(beat, letter);
+  // The room changes first: the follow beat writes the third beat's prompt
+  // from the world, and it must see what this choice just did (taking a drink
+  // off the board, say), not the room as it was a moment ago.
   useJourneyStore.setState((cur) => ({
     consequence: choice.consequence,
     world: choice.world ? applyPatch(cur.world, choice.world) : cur.world,
   }));
+  takeBeat(beat, letter);
   saveNow();
 }
 
@@ -860,6 +863,7 @@ export async function closeStage(): Promise<StageOutcome | null> {
         recordStage(stage.id, outcome.attemptNo, transcript, {
           band: outcome.band,
           feedback: outcome.feedback,
+          revenue: outcome.revenue,
         }),
       ],
     });

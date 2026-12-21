@@ -7,6 +7,9 @@ module.exports = {
         // The City design tokens — mapped to CSS variables in src/index.css so
         // buildings can theme via tokens (PRD §7.3, §8) without forking styles.
         ink: "rgb(var(--c-ink) / <alpha-value>)",
+        // What dims the scene behind a dialog. The same as ink, unless a
+        // building's theme says otherwise.
+        scrim: "rgb(var(--c-scrim) / <alpha-value>)",
         surface: "rgb(var(--c-surface) / <alpha-value>)",
         "surface-2": "rgb(var(--c-surface-2) / <alpha-value>)",
         line: "rgb(var(--c-line) / <alpha-value>)",
@@ -32,10 +35,47 @@ module.exports = {
           from: { opacity: "0", transform: "translateY(10px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
+        // A coin crossing the counter: --fly-x says how far, and which way.
+        "coin-fly": {
+          "0%": { opacity: "0", transform: "translate(0, 0) scale(0.7)" },
+          "15%": { opacity: "1" },
+          "50%": { transform: "translate(calc(var(--fly-x) * 0.5), -22px) scale(1)" },
+          "85%": { opacity: "1" },
+          "100%": { opacity: "0", transform: "translate(var(--fly-x), 0) scale(0.8)" },
+        },
+        // A receipt feeding out of the printer, top first.
+        "print-out": {
+          from: { clipPath: "inset(0 0 100% 0)", transform: "translateY(-6px)" },
+          to: { clipPath: "inset(0 0 0 0)", transform: "translateY(0)" },
+        },
+        // The soft ring round where the next step is, in the bank's own UI.
+        "soft-pulse": {
+          "0%, 100%": { boxShadow: "0 0 0 0 rgb(var(--c-gold) / 0.45)" },
+          "50%": { boxShadow: "0 0 0 6px rgb(var(--c-gold) / 0)" },
+        },
         "float-up": {
           "0%": { opacity: "0", transform: "translateY(4px)" },
           "20%": { opacity: "1" },
           "100%": { opacity: "0", transform: "translateY(-26px)" },
+        },
+        // The ATM's first-time guide: a ring round the part to use next, and
+        // the little pointer above it.
+        "coach-ring": {
+          "0%, 100%": {
+            boxShadow: "0 0 0 3px rgb(var(--c-gold) / 0.95), 0 0 0 6px rgb(var(--c-gold) / 0.35)",
+          },
+          "50%": {
+            boxShadow: "0 0 0 3px rgb(var(--c-gold) / 0.95), 0 0 0 13px rgb(var(--c-gold) / 0)",
+          },
+        },
+        "coach-bob": {
+          "0%, 100%": { transform: "translateY(0)" },
+          "50%": { transform: "translateY(-5px)" },
+        },
+        shake: {
+          "0%, 100%": { transform: "translateX(0)" },
+          "25%": { transform: "translateX(-6px)" },
+          "75%": { transform: "translateX(6px)" },
         },
         twinkle: {
           "0%, 100%": { opacity: "0.35" },
@@ -63,6 +103,12 @@ module.exports = {
         "pop-in": "pop-in 0.22s cubic-bezier(0.34, 1.4, 0.64, 1)",
         "slide-up": "slide-up 0.25s ease-out",
         "float-up": "float-up 1.6s ease-out forwards",
+        "coin-fly": "coin-fly 0.9s ease-in-out both",
+        "print-out": "print-out 1.2s steps(12, end) both",
+        "soft-pulse": "soft-pulse 2.4s ease-in-out infinite",
+        "coach-ring": "coach-ring 1.2s ease-in-out infinite",
+        "coach-bob": "coach-bob 1s ease-in-out infinite",
+        shake: "shake 0.35s ease-in-out",
         twinkle: "twinkle 4s ease-in-out infinite",
         "drift-a": "drift-x 18s ease-in-out infinite alternate",
         "drift-b": "drift-x 26s ease-in-out infinite alternate",

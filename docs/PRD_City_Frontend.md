@@ -2,10 +2,16 @@
 
 _Training Paths Frontend PRD · v2.0 · 2026-07-22 · **Owner: KK + team** · Status: Draft for sign-off_
 _Supersedes v1.0 (Godot) — see ADR-004 (§3)._
-_Companion docs, all in this folder: [ADR-005](ADR-005_Interior_Framework.md) (the interior framework) · [ADR-006](ADR-006_Missions_AI_Followups_and_Session_State.md) (missions, the AI transfer beat, session state) · [PRD_Backend_Missions.md](PRD_Backend_Missions.md) (the backend contract) · the three launch building PRDs: [Café](PRD_Building_Cafe.md) · [MERIDIAN](PRD_Building_MERIDIAN.md) · [MAISON](PRD_Building_MAISON.md)._
-_(`00_OVERVIEW.md` and `PRD_Academy_Backend.md` were referenced by v1.0 and do not exist in this repository; the backend is `backend-academy`, and its contract for this work is PRD_Backend_Missions.md.)_
 
-> **What changed from v1.0:** the _platform_ only. v1.0 specified a Godot 4.x / GDScript / HTML5 game. v2.0 re-platforms onto a **web-native TypeScript stack — React + Vite + PixiJS** — that a JS team owns end-to-end and that **Claude (Opus 4.8) can author and maintain natively**. **Every goal, functional requirement, non-functional requirement, the backend contract, the plug-in building framework, the 13 activity renderers, the economy, auth, and accessibility are unchanged in intent.** Only the engine, architecture, art/asset pipeline, hosting, collaboration model, testing, and phase mechanics are rewritten. The backend (`warroom-academy-backend`, live) remains the single source of truth; new endpoints are added additively as needed (§11.3).
+> **Update — CEO City is now standalone.** This PRD was written when the city was a
+> WarRoom add-on. It no longer depends on WarRoom in any way: it has its own Firebase
+> project (`ceocity-humanfirst`), in-game sign-up (email + password or Google), and its
+> own backend (`ceo-city-backend`, Firestore only). Where older wording below conflicts
+> with that, the standalone design wins.
+> _Companion docs, all in this folder: [ADR-005](ADR-005_Interior_Framework.md) (the interior framework) · [ADR-006](ADR-006_Missions_AI_Followups_and_Session_State.md) (missions, the AI transfer beat, session state) · [PRD_Backend_Missions.md](PRD_Backend_Missions.md) (the backend contract) · the three launch building PRDs: [Café](PRD_Building_Cafe.md) · [MERIDIAN](PRD_Building_MERIDIAN.md) · [MAISON](PRD_Building_MAISON.md)._
+> _(`00_OVERVIEW.md` and `PRD_Academy_Backend.md` were referenced by v1.0 and do not exist in this repository; the backend is `backend-academy`, and its contract for this work is PRD_Backend_Missions.md.)_
+
+> **What changed from v1.0:** the _platform_ only. v1.0 specified a Godot 4.x / GDScript / HTML5 game. v2.0 re-platforms onto a **web-native TypeScript stack — React + Vite + PixiJS** — that a JS team owns end-to-end and that **Claude (Opus 4.8) can author and maintain natively**. **Every goal, functional requirement, non-functional requirement, the backend contract, the plug-in building framework, the 13 activity renderers, the economy, auth, and accessibility are unchanged in intent.** Only the engine, architecture, art/asset pipeline, hosting, collaboration model, testing, and phase mechanics are rewritten. The backend (`ceo-city-backend`) remains the single source of truth; new endpoints are added additively as needed (§11.3).
 
 > **Scope note (per KK):** this PRD specifies **the city as a framework** — world, engine, architecture, the building plug-in contract, activity presentation, economy UI, collaboration, deployment. The 11 buildings get _common hints only_ (§7); each building's deep design happens in its own scaffold, separately planned. The job here is a frame so solid that a building team can plug in without ever touching shared code.
 
@@ -29,16 +35,16 @@ Browser (desktop web, 60fps target / 30fps floor, 1280×720+)
 └───────────────┬───────────────────────────┬───────────────────┘
                 │ Firebase ID token          │ (additive) AI content
                 ▼                            ▼
-  warroom-academy-backend (Cloud Run, live)  ai/* endpoints →
+  ceo-city-backend (Cloud Run)               ai/* endpoints →
   /registry · progress/submit · badges · profile   Claude (Opus/Haiku)
   (+ additive: /me, wallet, shop, avatar, city/state, ai/*)   + server fallback
 ```
 
-**Non-negotiables inherited from the platform (unchanged):** the client never computes proficiency, never grants badges, never credits coins — it submits structured results and renders what the server returns. Sign-up never happens here — unknown users are routed to `warroom.humanfirstbykk.com/register`.
+**Non-negotiables inherited from the platform (unchanged):** the client never computes proficiency, never grants badges, never credits coins — it submits structured results and renders what the server returns. Players sign up and sign in inside the game.
 
 ## 2. Product vision
 
-**Working title: "WarRoom City"** _(RENAME-ME — alternatives: HumanFirst City, Founder's Bay, Venture Ville; KK decides before launch)._
+**Name: "CEO City".**
 
 The pitch to a student: _you own a character in a small, lively business city. Every building teaches you something real about running things — money at the Bank, grit at the Gym, pitching at the VC — and everything you do earns coins you spend making your character yours._ The pitch to us: one world amortizes every asset, every system, and every hour of polish across all 9 competencies, instead of splitting that effort 9 ways.
 
@@ -60,7 +66,7 @@ ADR-003 chose Godot 4.x / GDScript / HTML5. In practice that path underdelivered
 
 ### Requirements this decision must satisfy (unchanged from v1)
 
-- **Functional:** the full goals G1–G6 (§4) — walkable iso city, in-world training loop, 13 activity renderers, economy UX, WarRoom auth, a frozen plug-in building framework.
+- **Functional:** the full goals G1–G6 (§4) — walkable iso city, in-world training loop, 13 activity renderers, economy UX, in-game auth, a frozen plug-in building framework.
 - **Non-functional:** runs on a 2019 i5 iGPU laptop in Chrome; ≤ modest initial download; smooth transitions; keyboard-accessible; desktop-web first, touch-not-precluded.
 - **Constraints:** 3-person JS team + Claude; free/CC0 art only; the live backend contract is additive-only; ship incrementally (F0→F4).
 
@@ -132,7 +138,7 @@ The core trade is **"inherit one engine" (Godot) vs "compose a few best-in-class
 - G2 — The full training loop in-world: enter venue → play activity → server-scored result → coins/badges celebration.
 - G3 — All 13 activity types renderable in one shared player shell (§8).
 - G4 — Economy UX complete: HUD wallet, in-world shop, 4-slot character customization, trophy display.
-- G5 — WarRoom-linked auth: login here, sign-up only on the main site.
+- G5 — Own auth: sign up and sign in inside the game (CEO City's Firebase project).
 - G6 — The building framework frozen and documented well enough that a building scaffold plugs in with zero shared-code edits (F3 gate, §19).
 
 **Non-goals (explicitly out) — unchanged:**
@@ -162,7 +168,7 @@ login → bootstrap (/me when it lands; today: /registry/modules) → spawn in c
 
 ### 5.2 First-time experience (FTUE)
 
-1. Login screen (city-skyline backdrop). Unknown WarRoom user → friendly interstitial: _"Your WarRoom account is your ticket into the city"_ + a button to `warroom.humanfirstbykk.com/register` (opens a new tab). **Note (carry-over from F0):** the "unknown user" signal surfaces at the **Firebase login layer** (`EMAIL_NOT_FOUND`, or `INVALID_LOGIN_CREDENTIALS` under email-enumeration protection), not a backend 403 — the backend auto-provisions. A persistent "New to WarRoom? Register" link is always visible.
+1. Login screen (city-skyline backdrop) with **Sign in** and **Create account** tabs, plus "Continue with Google" and "Forgot password?". A new account is created in the game itself; the backend auto-provisions the player on the first call.
 2. First bootstrap call auto-grants starter coins + free cosmetics + a default avatar _once the backend `/me` grant endpoint lands_ (§11.3) — the player arrives already owning a character.
 3. 60-second guided walk: HUD tour → walk to the nearest venue → complete one short beginner activity → first coin celebration. Skippable.
 4. City is fully open from minute one — soft signposting ("New!" badges), never hard gates on exploration.
@@ -381,9 +387,9 @@ The Civic Center's **Trophy Hall** displays earned badges (`GET /api/v1/badges`,
 
 ## 10. Identity & session
 
-- **Login (in-game):** email + password via the **Firebase JS Auth SDK** (`signInWithEmailAndPassword`, project `warroom-498513`; web API key from the main frontend's config — a client key, not a secret). The SDK manages `idToken`/`refreshToken` and **auto-refreshes** (`onIdTokenChanged`); "remember me" toggles SDK persistence (`local` vs `inMemory`). _(Simpler than v1's hand-rolled REST refresh; the F0 REST approach remains a documented fallback.)_
+- **Login (in-game):** email + password via the **Firebase JS Auth SDK** (`signInWithEmailAndPassword`, project `ceocity-humanfirst`; the web API key is a client key, not a secret). The SDK manages `idToken`/`refreshToken` and **auto-refreshes** (`onIdTokenChanged`); "remember me" toggles SDK persistence (`local` vs `inMemory`). _(Simpler than v1's hand-rolled REST refresh; the F0 REST approach remains a documented fallback.)_
 - **Token attach:** an ApiClient interceptor attaches `Authorization: Bearer <idToken>` to every backend call. On 401 → force-refresh once → retry → else login (§8.3).
-- **No sign-up, ever:** no register UI. Unknown users are caught at the Firebase layer (`EMAIL_NOT_FOUND` / `INVALID_LOGIN_CREDENTIALS`) → full-screen interstitial → `warroom.humanfirstbykk.com/register` (new tab) + "I've registered — try again."
+- **Sign-up in the game:** email + password (`createUserWithEmailAndPassword`) or Google; password reset by email.
 - **Logout:** menu action; Firebase `signOut`; clears caches; returns to login.
 - **Bootstrap:** `GET /api/v1/me` is the first authed call once it lands (HUD + idempotent starter grants); until then, `GET /api/v1/registry/modules` bootstraps (carry-over F0 seam). Re-called on window refocus after long idle (TanStack Query `refetchOnWindowFocus`).
 - **Config:** Firebase key + backend base URL come from Vite env (`.env`, gitignored) — accepting the main frontend's `NEXT_PUBLIC_*` names, and normalizing a trailing `/api` off the base (both carry-over F0 findings).
@@ -500,7 +506,7 @@ The escape hatch itself stands: a venue that genuinely needs real-time 3D may mo
 
 ## 13. Web hosting & deploy
 
-- **Static SPA** (Vite build → hashed assets). **No COOP/COEP requirement** — a major simplification vs the Godot build (no SharedArrayBuffer). Host on **Firebase Hosting** (same project `warroom-498513`, one console the team lives in) or Cloudflare Pages/Vercel; SPA fallback to `index.html`; long-cache hashed assets, no-cache the entry HTML.
+- **Static SPA** (Vite build → hashed assets). **No COOP/COEP requirement** — a major simplification vs the Godot build (no SharedArrayBuffer). Hosted on **Cloud Run** in CEO City's own project (`ceocity-humanfirst`), nginx serving the build; SPA fallback to `index.html`; long-cache hashed assets, no-cache the entry HTML.
 - **Config injection:** Firebase key + backend base URL from Vite env at build, with an optional `window.__CITY_CONFIG__` hook in `index.html` for hosting-time override without a rebuild (carry-over of the F0 `CITY_CONFIG` idea).
 - **Backend CORS:** the live service currently allows `*` — at first deployed build, tighten `CORS_ALLOWED_ORIGINS` to the real hosting origin + localhost dev ports. Launch-checklist item.
 - **Loading UX:** branded loader with real progress (Vite chunk + asset preload); visible retry on failed fetches; optional PWA (Vite PWA plugin) for instant repeat loads.
@@ -564,7 +570,7 @@ Re-platforming to DOM UI is a large a11y win over a canvas-only game:
 
 | Phase                     | Deliverable                                                                                                                                                                                                                                                                                  | Demo gate                                                                                                                |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| **F0 — Skeleton**         | Repo + CI (tsc/lint/vitest/playwright/build), Vite/React/Pixi app, Firebase login → bootstrap, gray-box iso city (tilemap, camera, click-to-move via A*, one placeholder venue), typed ApiClient with the ported auth/envelope/base-URL logic, art style sheet + base pack (licenses logged) | Walk a gray city as an authenticated WarRoom user; the register interstitial fires for an unknown login                  |
+| **F0 — Skeleton**         | Repo + CI (tsc/lint/vitest/playwright/build), Vite/React/Pixi app, Firebase login → bootstrap, gray-box iso city (tilemap, camera, click-to-move via A*, one placeholder venue), typed ApiClient with the ported auth/envelope/base-URL logic, art style sheet + base pack (licenses logged) | Walk a gray city as a signed-in player; a new player can create an account in the game                                   |
 | **F1 — Vertical slice**   | One real venue (Ice Cream Cart) end-to-end: exterior → enter → activity list → play a real C4-BEG activity (objective or metrics) → submit → celebration; player shell + first 3 renderers                                                                                                   | Complete a real registry activity in-world; server result lands in HUD                                                   |
 | **F2 — Economy UX**       | The Shop, customization (4 slots live on the character), Trophy Hall, wallet panel; remaining renderers to 13/13 — **gated on the additive economy endpoints (§11.3) landing**                                                                                                               | Earn → buy → equip → see it on your character; badge toast from a real award                                             |
 | **F3 — Framework freeze** | All 11 venues placed with exteriors + manifests (overlay-mode minimum); `docs/BUILDING_GUIDE.md` + `CLAUDE.md` codegen recipes; ambient systems in budget; **framework API frozen**                                                                                                          | A dev (or Opus, against the recipes) adds a dummy building end-to-end touching only `buildings/<id>/` — the handoff test |
@@ -700,7 +706,7 @@ Proposed shapes are a starting point; the backend team owns the final contract.
 
 **BE-9 · `POST /api/v1/ai/dialogue`.** _(P2)_ — NPC lines + DEFEND_PITCH persona turns. Request: `{ "personaId","context","history[]" }` → `{ "line","choices?[]" }`. **Mandatory server-side fallback** to scripted lines when the model is unavailable (mirror the existing grader fallback). Recommended model: **Claude Haiku 4.5** runtime / **Opus 4.8** authoring, but provider-agnostic to the client. Acceptance: never 5xx on model outage (falls back); no answer-key leakage; scoring stays in the existing submit path (this endpoint is dialogue only).
 
-**BE-10 · `GET /api/v1/leaderboard?batch=`.** _(P3)_ — cohort boards; backend already has batch codes mirrored from WarRoom.
+**BE-10 · `GET /api/v1/leaderboard?batch=`.** _(P3)_ — cohort boards; needs a batch/cohort field on the player.
 
 **BE-11 · `POST /api/v1/daily/claim`.** _(P3)_ — daily reward + streak; partial streak logic reportedly exists server-side.
 

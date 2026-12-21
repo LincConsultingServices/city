@@ -7,6 +7,8 @@ import type { Cell } from "@/lib/pathfinding";
 import { audio } from "@/framework/audio/audioManager";
 import { SPAWN, stationById, zoneAt, type ZoneId } from "./room";
 import { staffAtStation, type StaffId } from "./cast";
+import { useBankProgress, type ChapterId } from "./chapters";
+import { closedLine, stationOpen } from "./stages";
 
 /** What is open over the room. */
 export type Panel =
@@ -33,7 +35,19 @@ export type Panel =
   | { kind: "credit" }
   | { kind: "borrow" }
   | { kind: "my_loan" }
-  | { kind: "atm" };
+  | { kind: "atm" }
+  | { kind: "account_type" }
+  | { kind: "lost_card" }
+  | { kind: "report_scam" }
+  | { kind: "chapters" }
+  | { kind: "tour" }
+  | { kind: "hale_review" }
+  | { kind: "hale_summary" }
+  | { kind: "hale_year" }
+  | { kind: "hale_query" }
+  | { kind: "quick_check"; chapter: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 }
+  | { kind: "stage_intro"; chapter: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 }
+  | { kind: "stage_done"; chapter: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 };
 
 export interface Announcement {
   text: string;
@@ -62,6 +76,16 @@ export interface Queue {
 /** The ticket the hall is on when you walk in. */
 export const FIRST_SERVING = 41;
 
+/** Rosa's walking tour, in progress. */
+export interface TourRun {
+  /** Which stop (tour.ts) you are walking to, or looking at. */
+  stop: number;
+  /** You've reached the stop's marker and its picture card is open. */
+  card: boolean;
+  /** A second walk round, after chapter 1: it can be ended at any time. */
+  replay: boolean;
+}
+
 interface RoomState {
   charCell: Cell;
   zoneId: ZoneId;
@@ -74,6 +98,20 @@ interface RoomState {
   queue: Queue;
   /** The last thing a station said, shown on screen for a few seconds. */
   note: Announcement;
+  /** The station the "Next" card points at, lit up in the room and on the map. */
+  guideStation: string | null;
+  /** Where Rosa's tour points the camera; null follows the player. */
+  tourFocus: Cell | null;
+  /** Rosa's walking tour, while it runs: which stop, and whether its card is open. */
+  tour: TourRun | null;
+  /** Where Rosa is walking to, as a station; null sends her back to her desk. */
+  rosaGoal: string | null;
+  /**
+   * A chapter just finished whose "Stage complete" card is waiting for the
+   * screen to be free. Kept here, not in React state, so it lands in the same
+   * render as the chapter being recorded and nothing can slip in between.
+   */
+  doneCard: ChapterId | null;
   announcement: Announcement;
 
   setCharCell: (cell: Cell) => void;
@@ -83,6 +121,10 @@ interface RoomState {
   setPanel: (panel: Panel | null) => void;
   setWalkTo: (cell: Cell | null) => void;
   setQueue: (queue: Queue) => void;
+  setGuideStation: (id: string | null) => void;
+  setTourFocus: (cell: Cell | null) => void;
+  setTour: (tour: TourRun | null) => void;
+  setRosaGoal: (station: string | null) => void;
   announce: (text: string) => void;
   /** Say something on screen AND to a screen reader. */
   say: (text: string) => void;
@@ -98,6 +140,11 @@ const fresh = () => ({
   walkTo: null,
   queue: { serving: FIRST_SERVING, ticket: null, service: null, calledTo: null },
   note: { text: "", seq: 0 },
+  guideStation: null,
+  tourFocus: null,
+  tour: null,
+  rosaGoal: null,
+  doneCard: null,
   announcement: { text: "", seq: 0 },
 });
 
@@ -118,6 +165,11 @@ export const useRoomStore = create<RoomState>((set) => ({
   setPanel: (panel) => set({ panel }),
   setWalkTo: (walkTo) => set({ walkTo }),
   setQueue: (queue) => set({ queue }),
+  setGuideStation: (guideStation) =>
+    set((s) => (s.guideStation === guideStation ? s : { guideStation })),
+  setTourFocus: (tourFocus) => set({ tourFocus }),
+  setTour: (tour) => set({ tour }),
+  setRosaGoal: (rosaGoal) => set((s) => (s.rosaGoal === rosaGoal ? s : { rosaGoal })),
   announce: (text) => set((s) => ({ announcement: { text, seq: s.announcement.seq + 1 } })),
   say: (text) =>
     set((s) => ({
@@ -180,11 +232,27 @@ export function tickQueue(): void {
   if (serving >= q.ticket) {
     const window = SERVICE_WINDOW[q.service];
     s.setQueue({ ...q, serving: q.ticket, calledTo: window });
-    audio.play("ui_open");
+    // Your number: the full two-note chime.
+    audio.play("bank_call", { volume: 0.9 });
     s.say(`Ticket ${ticketLabel(q.ticket, q.service)}, please go to window ${window}.`);
     return;
   }
   s.setQueue({ ...q, serving });
+  // Somebody else's number: the screen's soft one-note ding.
+  audio.play("bank_ding", { volume: 0.45 });
+}
+
+/**
+ * The hall moving on without you: the screen calls the next customer, with its
+ * ding. Only while you are not in the queue yourself — then `tickQueue` drives
+ * the screen, and your number has to come round in order.
+ */
+export function advanceHall(): void {
+  const s = useRoomStore.getState();
+  const q = s.queue;
+  if (q.ticket !== null) return;
+  s.setQueue({ ...q, serving: q.serving + 1 });
+  audio.play("bank_ding", { volume: 0.45 });
 }
 
 /**
@@ -196,6 +264,19 @@ export function actHere(): boolean {
   if (s.inputLocked) return false;
 
   const id = s.nearStationId;
+  // On Rosa's tour, the bank waits until the tour is over.
+  if (s.tour) {
+    audio.play("ui_error");
+    s.say("Follow Rosa to the orange marker first. Everything here opens after the tour.");
+    return false;
+  }
+  // A place for a later stage stays closed until you get there.
+  const done = useBankProgress.getState().chapters;
+  if (id && !stationOpen(id, done)) {
+    audio.play("ui_error");
+    s.say(closedLine(id, done));
+    return false;
+  }
   const person = id ? staffAtStation(id) : undefined;
   if (person) {
     audio.play("ui_open");

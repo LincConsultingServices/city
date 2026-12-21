@@ -12,7 +12,7 @@ import {
   stationForProp,
   stationNear,
 } from "./room";
-import { STAFF, STILL_CUSTOMERS, WALKING_CUSTOMERS } from "./cast";
+import { STAFF, STAFF_ASKS, STILL_CUSTOMERS, WALKING_CUSTOMERS } from "./cast";
 import { BAKED_KINDS } from "./props";
 
 const grid = makeRoomGrid();
@@ -88,6 +88,9 @@ describe("Meridian Bank — the staff explain, they never advise", () => {
     for (const m of STAFF) {
       for (const line of m.lines) {
         for (const pattern of ADVICE) expect(line, `${m.id}: ${line}`).not.toMatch(pattern);
+      }
+      for (const { a } of STAFF_ASKS[m.id] ?? []) {
+        for (const pattern of ADVICE) expect(a, `${m.id}: ${a}`).not.toMatch(pattern);
       }
     }
   });

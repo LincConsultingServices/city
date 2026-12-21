@@ -207,7 +207,9 @@ export const CAST: readonly CastMember[] = [
     // on the player — that rule does not relax just because he is the assessor.
     ambientLines: [
       "Take a seat whenever you're ready.",
-      "Nine of these, and then I'll tell you what I think.",
+      // Said at any point in the career, so it can't promise questions now:
+      // between reviews there are none.
+      "When it's time, I'll ask a few questions and tell you what I think.",
       "The wifi in here is terrible. Doesn't matter, this is all offline.",
     ],
   },
@@ -342,7 +344,21 @@ export function atAnchors(present: readonly CastId[]): CastAt[] {
  * nearer, then to declaration order, so the answer never depends on which way
  * you happened to walk in.
  */
-export function castNear(cell: Cell, present: readonly CastAt[]): CastMember | null {
+export function castNear(
+  cell: Cell,
+  present: readonly CastAt[],
+  /**
+   * Whoever the stage is waiting on. If they are in earshot they win, however
+   * close anyone else is: Priya and Tomas share the cells at the machine, and
+   * without this Priya took every tie, so a shift Tomas had to brief you on
+   * could never start.
+   */
+  prefer: CastId | null = null,
+): CastMember | null {
+  if (prefer) {
+    const host = present.find((p) => p.member.id === prefer);
+    if (host && manhattan(cell, host.cell) <= host.member.talkRadius) return host.member;
+  }
   let best: CastMember | null = null;
   let bestDist = Infinity;
   for (const { member, cell: theirs } of present) {

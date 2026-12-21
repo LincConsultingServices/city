@@ -24,7 +24,7 @@ export interface CityObjective {
 
 const FIRST: CityObjective = {
   label: "First thing",
-  line: "Go to the Café on Market Street. Owen is expecting you at ten.",
+  line: "Go to the Café on Market Street. Owen is expecting you.",
   venueId: "cafe",
 };
 

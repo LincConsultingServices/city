@@ -131,7 +131,7 @@ export function Hud({
               $
             </span>
             <span className="tabular-nums text-sm text-text">
-              {displayCoins === null ? "—" : displayCoins}
+              {displayCoins === null ? "—" : Math.round(displayCoins).toLocaleString("en-US")}
             </span>
           </button>
           {floater && !panelOpen && (

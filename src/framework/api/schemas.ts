@@ -441,6 +441,17 @@ export type WalletTransactions = z.infer<typeof WalletTransactions>;
 
 // ── The bank (city/docs/PRD_Building_Bank.md) ────────────────────────────────
 
+/** One sitting of Mr Hale's review: a mark out of five per question, and the band. */
+export const BankReview = z.object({
+  band: z.enum(["Getting there", "Solid", "Sharp"]),
+  scores: z.record(z.string(), z.number().int()),
+  notes: z.record(z.string(), z.string()).optional().default({}),
+  feedback: z.string(),
+  graded: z.string(),
+  at: z.string(),
+});
+export type BankReview = z.infer<typeof BankReview>;
+
 export const BankAccountType = z.enum(["savings", "current"]);
 export type BankAccountType = z.infer<typeof BankAccountType>;
 
@@ -458,6 +469,15 @@ export const BankAccount = z.object({
   /** The debit card, once issued: never the full number, never the PIN. */
   cardLast4: z.string().optional(),
   cardExpiry: z.string().optional(),
+  cardIssuedAt: z.string().optional(),
+  /** Set once the card is reported lost: it is finished, and a new one has a new number. */
+  cardBlockedAt: z.string().optional(),
+  /** Switches between savings and current so far. The first is free; there is no second. */
+  typeChanges: z.number().int().optional().default(0),
+  /** What the player did with the scam text: replied, ignored, flagged or reported. */
+  scam: z.enum(["replied", "ignored", "flagged", "reported"]).optional(),
+  /** Mr Hale's review sittings, oldest first. */
+  reviews: z.array(BankReview).optional().default([]),
   /** The loan being repaid, if any. */
   activeLoan: z.string().optional(),
   /** Salaries are paid straight into the account rather than into your pocket. */
@@ -621,6 +641,17 @@ export const BankMove = z.object({
 export type BankMove = z.infer<typeof BankMove>;
 
 export const BankCard = z.object({ card: z.object({ last4: z.string(), expiry: z.string() }) });
+
+/** The account after the player answered the scam text, and whether it earned Scam Spotter. */
+export const BankScamResult = z.object({ account: BankAccount, badge: z.boolean() });
+export type ScamAction = "replied" | "ignored" | "flagged" | "reported";
+
+/** Mr Hale's review, graded, and whether it just earned Banking Basics. */
+export const BankReviewResult = z.object({
+  account: BankAccount,
+  review: BankReview,
+  badge: z.boolean(),
+});
 
 export const BankPrinted = z.object({
   lines: z.array(StatementLine).optional().default([]),

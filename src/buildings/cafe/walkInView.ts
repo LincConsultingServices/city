@@ -10,7 +10,12 @@
 // People from the street path on the flap-down grid, like the ambient
 // customers (customersView.ts), so they never cut behind the counter; the staff
 // come round through it.
-import { Container, Sprite, type Renderer, type Texture } from "pixi.js";
+//
+// While they are with you a small speech bubble sits over them, so the words in
+// the box at the foot of the screen belong to somebody you can see in the room.
+// A customer served at the till leaves with a takeaway cup — every one of them,
+// whatever you said: the room acts the scene out, it never grades it.
+import { Container, Graphics, Sprite, type Renderer, type Texture } from "pixi.js";
 import { mapToWorld } from "@/lib/iso";
 import { findPath, type Cell } from "@/lib/pathfinding";
 import { bakePersonTextures, bakeShadowTexture, type PersonTextures } from "@/world/characterArt";
@@ -20,6 +25,44 @@ import { Z_CAST } from "./scene";
 import { DOOR } from "./customers";
 import { facingFrom } from "./cast";
 import type { WalkIn } from "./counterShift";
+
+/** How far above their feet the speech bubble floats, in world px. */
+const BUBBLE_Y = 44;
+
+/** The speech bubble: a small white pill with three dots that take turns. */
+function makeBubble(): { bubble: Container; dots: Graphics[] } {
+  const bubble = new Container();
+  const pill = new Graphics()
+    .roundRect(-9, -6, 18, 11, 5.5)
+    .fill({ color: 0xfffaf0 })
+    .stroke({ color: 0x3b2a1e, width: 1, alpha: 0.5 });
+  // The tail, pointing down at whoever is talking.
+  const tail = new Graphics().poly([-2, 4.5, 2, 4.5, -1, 8]).fill({ color: 0xfffaf0 });
+  bubble.addChild(pill, tail);
+  const dots = [-4.5, 0, 4.5].map((x) => {
+    const d = new Graphics().circle(0, 0, 1.3).fill({ color: 0x3b2a1e });
+    d.position.set(x, -0.5);
+    bubble.addChild(d);
+    return d;
+  });
+  bubble.position.set(0, -BUBBLE_Y);
+  bubble.visible = false;
+  return { bubble, dots };
+}
+
+/** A takeaway cup with a sleeve and a lid, held at hip height. */
+function makeCup(): Graphics {
+  const cup = new Graphics()
+    .poly([-2.2, -5, 2.2, -5, 1.7, 1.5, -1.7, 1.5])
+    .fill({ color: 0xf7f1e6 })
+    .rect(-2.1, -3.2, 4.2, 2.2)
+    .fill({ color: 0x9a6b43 })
+    .roundRect(-2.6, -6.4, 5.2, 1.6, 0.6)
+    .fill({ color: 0x5b4636 });
+  cup.position.set(5, -13);
+  cup.visible = false;
+  return cup;
+}
 
 /** A little brisker than the ambient crowd: they have somewhere to be — you. */
 const WALK_SPEED = 74;
@@ -53,6 +96,13 @@ interface Figure {
   holder: Container;
   body: Sprite;
   phase: Phase;
+  /** "…" over their head while they are talking to you. */
+  bubble: Container;
+  dots: Graphics[];
+  /** The takeaway cup a customer leaves with, or null for the staff. */
+  cup: Graphics | null;
+  /** Seconds since they arrived, for the bubble's dots. */
+  clock: number;
   cell: Cell;
   pixel: { x: number; y: number };
   path: Cell[];
@@ -96,7 +146,10 @@ export function createWalkIn(renderer: Renderer, reduced: boolean, parent: Conta
     const tex = texFor(w);
     const body = new Sprite(tex.idle.N);
     body.anchor.set(0.5, 1);
-    holder.addChild(shadow, body);
+    const { bubble, dots } = makeBubble();
+    // Only somebody in off the street leaves with a coffee; the staff go back to work.
+    const cup = w.from.x === DOOR.x && w.from.y === DOOR.y ? makeCup() : null;
+    holder.addChild(shadow, body, ...(cup ? [cup] : []), bubble);
     parent.addChild(holder);
     const f: Figure = {
       key: w.key,
@@ -107,6 +160,10 @@ export function createWalkIn(renderer: Renderer, reduced: boolean, parent: Conta
       holder,
       body,
       phase: "coming",
+      bubble,
+      dots,
+      cup,
+      clock: 0,
       cell: { ...w.from },
       pixel: mapToWorld(w.from.x, w.from.y),
       path: [],
@@ -154,6 +211,19 @@ export function createWalkIn(renderer: Renderer, reduced: boolean, parent: Conta
       f.body.texture = f.tex.idle[f.facing];
     }
     f.body.scale.x = f.facing === "W" ? -1 : 1;
+    // Talking: the bubble shows while they are with you, its dots taking turns.
+    f.bubble.visible = f.phase === "here";
+    if (f.phase === "here") {
+      f.clock += dtS;
+      f.dots.forEach((d, i) => {
+        d.alpha = reduced ? 0.8 : 0.35 + 0.65 * Math.max(0, Math.sin(f.clock * 5 - i * 0.9));
+      });
+    }
+    // Served: the cup goes out of the door with them, in the hand nearest you.
+    if (f.cup) {
+      f.cup.visible = f.phase === "going";
+      f.cup.position.x = f.facing === "W" ? -5 : 5;
+    }
     f.holder.position.set(f.pixel.x, f.pixel.y);
     f.holder.zIndex = f.cell.x + f.cell.y + Z_CAST;
     return false;

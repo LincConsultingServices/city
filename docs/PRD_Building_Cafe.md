@@ -1111,7 +1111,7 @@ Same geometry. Same chalkboard. Different weight.
 
 | | Level A (`SCA`, 16–21) | Level B (`SCB`, 35–50) |
 |---|---|---|
-| **Framing** | Your first place. The bank manager took a chance. | You've done this before, and that is why the flat six weeks worries you. |
+| **Framing** | Your first place: an interview at the café, and nerves. | You've done this before, and that is why the flat six weeks worries you. |
 | **Threshold question** | *"Is this your first place, or have you done this before?"* — asked by Priya on first entry, once for the whole city (ADR-005 §10.7) | same |
 | **Cast at week 1** | Priya, Marcus, ambient | Priya, Tomas, Marcus, ambient — the staffing problem is in the room from the start |
 | **Props added** | — | A supplier price-increase letter pinned by the pass-through; a second rota with corrections; the rival's awning **already visible** from week 1 |

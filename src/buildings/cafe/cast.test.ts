@@ -169,6 +169,18 @@ describe("standing near the cast", () => {
     expect(castNear(priya.anchor, atAnchors(["priya"]))?.id).toBe("priya");
   });
 
+  it("lets the person you are waiting on win a tie at the machine", () => {
+    // Priya and Tomas share the cells at the machine. Priya used to take
+    // every tie, so a shift Tomas had to brief you on could never start.
+    const machine = { x: 5, y: 1 };
+    const both = castPresent(["priya", "tomas"]).map((member) => ({ member, cell: machine }));
+    const front = { x: 5, y: 3 };
+    expect(castNear(front, both)?.id).toBe("priya");
+    expect(castNear(front, both, "tomas")?.id).toBe("tomas");
+    // Out of earshot, the preference changes nothing.
+    expect(castNear({ x: 1, y: 8 }, both, "tomas")).toBeNull();
+  });
+
   it("finds nobody when you are on the other side of the room", () => {
     expect(castNear({ x: 4, y: 8 }, atAnchors(OPENING_CAST))).toBeNull();
   });

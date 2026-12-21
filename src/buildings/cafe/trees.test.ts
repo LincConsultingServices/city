@@ -167,7 +167,7 @@ describe("choice parity — the tier leak nobody looks for", () => {
     //
     // ADR-005's gate for this counts connectives from a small set, which is the
     // right check for generated text but too narrow for authored text: "Keep both
-    // on. Pulling something a two weeks after adding it makes the place look like
+    // on. Pulling something two weeks after adding it makes the place look like
     // it doesn't know what it is." is PRD §9.3 verbatim, carries its reason in a
     // second sentence, and has none of those words in it. Either form counts here.
     const connective = /\b(because|since|so|and|while|but|before|rather than|instead)\b|—/i;
@@ -286,5 +286,35 @@ describe("the transfer beat", () => {
         expect(o.id, `${beat.activityId}: ${o.id}`).not.toMatch(/^(a|b|c|1|2|3)$/i);
       }
     }
+  });
+});
+
+describe("the food truck scene says what it does", () => {
+  // The workbook's wording was once pasted in by the workbook's letters, which
+  // put "decline" on the branch where you shake on it, and "say yes" on the one
+  // where Ray leaves. Each sentence has to sit on its own outcome.
+  const tree = treeFor("C3-SCA-01")!;
+  const byText = (start: string) => tree.seed.find((c) => c.text.startsWith(start))!;
+
+  it("sends Ray across the road when you decline", () => {
+    const no = byText("You decline");
+    expect(no.world?.truck).toBe("gone_rival");
+    expect(tree.follow[no.id].prompt).toContain("across the road");
+  });
+
+  it("parks the truck when you say yes on your own terms", () => {
+    const yes = byText("You say yes on the spot");
+    expect(yes.world?.truck).toBe("parked");
+    expect(yes.consequence).toContain("shake on it");
+  });
+
+  it("does not ask about a second weekend when there was no first", () => {
+    const beat = FOLLOWUPS["C3-SCA-01"];
+    for (const truck of ["gone_rival", "absent"] as const) {
+      const line = beat.prompt({ ...OPENING_WORLD, truck } as typeof OPENING_WORLD);
+      expect(line, truck).not.toContain("second weekend");
+    }
+    const parked = beat.prompt({ ...OPENING_WORLD, truck: "parked" } as typeof OPENING_WORLD);
+    expect(parked).toContain("second weekend");
   });
 });

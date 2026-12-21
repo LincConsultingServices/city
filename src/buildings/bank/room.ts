@@ -275,6 +275,8 @@ export interface Station {
   cell: Cell;
   /** What pressing E does here, shown on the prompt. */
   prompt: string;
+  /** Who or what this is, and what it is for: shown as you walk up. */
+  intro: { title: string; blurb: string };
   /** The prop you click in the room to come here. */
   prop?: PropKind;
   /** Only the first prop of this kind — for kinds shared by several stations. */
@@ -287,6 +289,10 @@ export const STATIONS: readonly Station[] = [
     label: "the welcome desk",
     cell: { x: 3, y: 12 },
     prompt: "talk to Rosa",
+    intro: {
+      title: "Rosa · Welcome desk",
+      blurb: "Not sure where to start? Rosa points you the right way.",
+    },
     prop: "welcome_desk",
   },
   {
@@ -294,6 +300,10 @@ export const STATIONS: readonly Station[] = [
     label: "the ticket machine",
     cell: { x: 6, y: 11 },
     prompt: "take a ticket",
+    intro: {
+      title: "Ticket machine",
+      blurb: "A for cash at window 1 · B for cheques and passbooks at window 2",
+    },
     prop: "token_machine",
   },
   {
@@ -301,6 +311,7 @@ export const STATIONS: readonly Station[] = [
     label: "window 1",
     cell: { x: 8, y: 5 },
     prompt: "talk to Mei",
+    intro: { title: "Mei · Window 1", blurb: "Pay cash in or take it out · call with an A ticket" },
     prop: "counter_window",
     propCell: { x: 8, y: 4 },
   },
@@ -309,6 +320,10 @@ export const STATIONS: readonly Station[] = [
     label: "window 2",
     cell: { x: 10, y: 5 },
     prompt: "talk to Omar",
+    intro: {
+      title: "Omar · Window 2",
+      blurb: "Cheques and passbook updates · call with a B ticket",
+    },
     prop: "counter_window",
     propCell: { x: 10, y: 4 },
   },
@@ -317,6 +332,7 @@ export const STATIONS: readonly Station[] = [
     label: "window 3",
     cell: { x: 12, y: 5 },
     prompt: "read the sign",
+    intro: { title: "Window 3", blurb: "Closed today" },
     prop: "counter_window",
     propCell: { x: 12, y: 4 },
   },
@@ -325,6 +341,10 @@ export const STATIONS: readonly Station[] = [
     label: "New Accounts",
     cell: { x: 12, y: 7 },
     prompt: "talk to Daniel",
+    intro: {
+      title: "Daniel · New Accounts",
+      blurb: "Open an account · collect your card · send money",
+    },
     prop: "desk",
     propCell: { x: 13, y: 7 },
   },
@@ -333,6 +353,10 @@ export const STATIONS: readonly Station[] = [
     label: "Savings & Deposits",
     cell: { x: 12, y: 9 },
     prompt: "talk to Farah",
+    intro: {
+      title: "Farah · Savings & Deposits",
+      blurb: "Fixed and recurring deposits · see how money grows",
+    },
     prop: "desk",
     propCell: { x: 13, y: 9 },
   },
@@ -341,6 +365,7 @@ export const STATIONS: readonly Station[] = [
     label: "Loans",
     cell: { x: 12, y: 11 },
     prompt: "talk to Sofia",
+    intro: { title: "Sofia · Loans", blurb: "Your credit score · borrowing and paying back" },
     prop: "desk",
     propCell: { x: 13, y: 11 },
   },
@@ -349,6 +374,7 @@ export const STATIONS: readonly Station[] = [
     label: "the manager's office",
     cell: { x: 3, y: 3 },
     prompt: "talk to Mr Hale",
+    intro: { title: "Mr Hale · Branch manager", blurb: "The manager's office" },
     prop: "manager_desk",
   },
   {
@@ -356,6 +382,7 @@ export const STATIONS: readonly Station[] = [
     label: "the rates board",
     cell: { x: 1, y: 6 },
     prompt: "read the rates",
+    intro: { title: "Rates board", blurb: "Today's interest on savings, deposits and loans" },
     prop: "rates_board",
   },
   {
@@ -363,14 +390,26 @@ export const STATIONS: readonly Station[] = [
     label: "the passbook printer",
     cell: { x: 1, y: 7 },
     prompt: "use the printer",
+    intro: {
+      title: "Passbook printer",
+      blurb: "Print your newest lines into your passbook · no queue",
+    },
     prop: "passbook_printer",
   },
-  { id: "st_atm", label: "the ATMs", cell: { x: 1, y: 8 }, prompt: "use the ATM", prop: "atm" },
+  {
+    id: "st_atm",
+    label: "the ATMs",
+    cell: { x: 1, y: 8 },
+    prompt: "use the ATM",
+    intro: { title: "ATMs", blurb: "Cash and your balance, with your card and PIN · no queue" },
+    prop: "atm",
+  },
   {
     id: "st_dropbox",
     label: "the cheque drop box",
     cell: { x: 1, y: 10 },
     prompt: "read the drop box",
+    intro: { title: "Cheque drop box", blurb: "Pay a cheque in without queueing" },
     prop: "drop_box",
   },
   {
@@ -378,6 +417,7 @@ export const STATIONS: readonly Station[] = [
     label: "the form table",
     cell: { x: 4, y: 9 },
     prompt: "look at the forms",
+    intro: { title: "Form table", blurb: "Deposit slips, withdrawal slips and account forms" },
     prop: "form_table",
   },
   {
@@ -385,6 +425,7 @@ export const STATIONS: readonly Station[] = [
     label: "the leaflet rack",
     cell: { x: 6, y: 8 },
     prompt: "read a leaflet",
+    intro: { title: "Leaflet rack", blurb: "Free guides to interest, cheques, cards and scams" },
     prop: "leaflet_rack",
   },
   {
@@ -392,9 +433,16 @@ export const STATIONS: readonly Station[] = [
     label: "the waiting area",
     cell: { x: 9, y: 9 },
     prompt: "sit and wait",
+    intro: { title: "Waiting area", blurb: "Sit down and watch the screen for your number" },
     prop: "bench",
   },
-  { id: "st_guard", label: "the security guard", cell: { x: 10, y: 11 }, prompt: "talk to Ben" },
+  {
+    id: "st_guard",
+    label: "the security guard",
+    cell: { x: 10, y: 11 },
+    prompt: "talk to Ben",
+    intro: { title: "Ben · Security", blurb: "Keeps the bank safe, and knows where everything is" },
+  },
 ];
 
 export const stationById = (id: string): Station | undefined => STATIONS.find((s) => s.id === id);

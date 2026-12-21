@@ -77,6 +77,12 @@ export interface StageRecord {
   attemptNo: number;
   band?: string;
   feedback?: string;
+  /**
+   * Where the business stood when the stage closed, as the server reported it.
+   * A stage total at a boundary (ADR-007 §11) — the month review draws its line
+   * from these. Missing on saves made before it was kept, and on offline closes.
+   */
+  revenue?: number;
   entries: TranscriptEntry[];
 }
 
@@ -281,13 +287,14 @@ export function recordStage(
   stageId: string,
   attemptNo: number,
   entries: readonly TranscriptEntry[],
-  outcome?: { band?: string; feedback?: string },
+  outcome?: { band?: string; feedback?: string; revenue?: number },
 ): StageRecord {
   return {
     stageId,
     attemptNo,
     band: outcome?.band,
     feedback: outcome?.feedback,
+    ...(typeof outcome?.revenue === "number" ? { revenue: outcome.revenue } : {}),
     entries: entries
       .filter((e) => e.answer.trim() !== "")
       .map((e) => ({

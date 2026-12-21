@@ -23,7 +23,7 @@ export const PRO_FOLLOWUPS: Readonly<Record<string, FollowupBeat>> = {
     options: [
       {
         id: "o_p1a",
-        text: "Not unless it turns out to matter. Give me a two weeks to find out what seven o'clock is actually worth to the people who use it.",
+        text: "Not unless it turns out to matter. Give me two weeks to find out what seven o'clock is actually worth to the people who use it.",
         consequence:
           "You count the door before eight for two weeks. It is fourteen people, and eleven of them are the same eleven every single morning.",
         world: { regulars: "steady" },
@@ -66,7 +66,7 @@ export const PRO_FOLLOWUPS: Readonly<Record<string, FollowupBeat>> = {
       },
       {
         id: "o_p2b",
-        text: "Just try something. Pastries are not a drink, the shelf life is two days, and a two weeks of design costs more than the experiment does.",
+        text: "Just try something. Pastries are not a drink, the shelf life is two days, and two weeks of design costs more than the experiment does.",
         consequence:
           "She swaps two lines on the Tuesday. Something moves and something does not, and by Friday neither of you can reconstruct exactly what was changed when.",
       },
@@ -208,7 +208,7 @@ export const PRO_FOLLOWUPS: Readonly<Record<string, FollowupBeat>> = {
         id: "o_p6b",
         text: "I'll do it at the account rate. Two hundred in one morning is the kind of thing you say yes to and work out afterwards.",
         consequence:
-          "It goes out on time and the room is a wreck by eleven. You work out afterwards that the morning made about forty pounds and cost you a Saturday.",
+          "It goes out on time and the room is a wreck by eleven. You work out afterwards that the morning made about forty dollars and cost you a Saturday.",
         world: { staff: "strained" },
       },
       {
@@ -285,7 +285,7 @@ export const PRO_FOLLOWUPS: Readonly<Record<string, FollowupBeat>> = {
         id: "o_p8c",
         text: "Yes, if he'll do it on a Tuesday morning — the room is quiet, the regulars are in, and those are the people it is actually for.",
         consequence:
-          "Six people, all of them yours, on a Tuesday. Nobody new comes in at all, and the four-top talks about it for a two weeks afterwards.",
+          "Six people, all of them yours, on a Tuesday. Nobody new comes in at all, and the four-top talks about it for two weeks afterwards.",
         world: { regulars: "full" },
       },
     ],

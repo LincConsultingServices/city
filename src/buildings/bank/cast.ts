@@ -12,6 +12,26 @@ import type { PersonPalette } from "@/world/characterArt";
 
 export type StaffId = keyof typeof BANK_CAST;
 
+/** Something the player can ask a member of staff, and what they say back. */
+export interface Ask {
+  q: string;
+  a: string;
+}
+
+/**
+ * Questions with their own button in a conversation, for the lines the script
+ * gives only "if asked" (docs/Bank_Journey_Script.md). Same rule as the rest:
+ * they explain, they never advise.
+ */
+export const STAFF_ASKS: Partial<Record<StaffId, readonly Ask[]>> = {
+  daniel: [
+    {
+      q: "Debit or credit card?",
+      a: "A debit card spends money that's already in your account. A credit card is the bank lending you money to pay back later, with interest if you don't pay it all back in time. Meridian only issues debit cards.",
+    },
+  ],
+};
+
 export interface StaffMember {
   id: StaffId;
   name: string;
