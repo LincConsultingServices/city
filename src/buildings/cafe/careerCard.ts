@@ -9,7 +9,7 @@
 // facts are worked out by `careerFacts`, which is pure and tested; `drawCard`
 // is the only part that touches a canvas.
 import { ROLE_LABEL, type Role } from "./journey";
-import { signedMoney } from "./moments";
+import { money } from "./books";
 
 export const CARD_W = 1200;
 export const CARD_H = 630;
@@ -23,7 +23,7 @@ export interface CareerFacts {
   reached: string;
   decisions: number;
   answers: number;
-  business: string;
+  business: string | null;
   salary: string | null;
   date: string;
 }
@@ -33,7 +33,8 @@ export function careerFacts(input: {
   role: Role;
   decisions: number;
   answers: number;
-  revenue: number;
+  /** What the café's year left over, or null when the books never came. */
+  left: number | null;
   salary: number | null;
   when?: Date;
 }): CareerFacts {
@@ -45,7 +46,7 @@ export function careerFacts(input: {
     reached: ROLE_LABEL[input.role],
     decisions: input.decisions,
     answers: input.answers,
-    business: signedMoney(input.revenue),
+    business: input.left !== null ? money(input.left) : null,
     salary: input.salary !== null ? `$${Math.round(input.salary).toLocaleString("en-US")}` : null,
     date: when.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
   };
@@ -119,7 +120,7 @@ export function drawCard(canvas: HTMLCanvasElement, f: CareerFacts): boolean {
   const facts: [string, string][] = [
     ["Decisions", String(f.decisions)],
     ["Questions answered", String(f.answers)],
-    ["The business", f.business],
+    ...(f.business ? ([["Café left over", f.business]] as [string, string][]) : []),
     ...(f.salary ? ([["Salary", f.salary]] as [string, string][]) : []),
   ];
   const colW = (CARD_W - 2 * x) / facts.length;

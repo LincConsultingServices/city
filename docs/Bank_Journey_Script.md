@@ -25,7 +25,7 @@ Every chapter has the same parts:
 1. **The bank explains; it never advises.** Staff say how something works and what it costs. They never say "you should". The player chooses, and choices are never marked right or wrong.
 2. **The bank never charges a fee.** No account fees, no minimum balance, no penalties, no bounce fees. Loans charge **interest**, because that is the lesson; nothing else ever costs money.
 3. **The money is real in the game.** Every deposit, cheque, deposit and loan moves the player's own dollars, and the server works out every number.
-4. **Game rates, real ideas.** Rates are far faster than a real bank's so the player can see results in days. **1 bank month = 1 real day.** Rosa says this once, at the start.
+4. **Game rates, real ideas.** Rates are far higher than a real bank's, so the player can see results within the story. **Months pass when a chapter is finished, never by real time**: going away changes nothing.
 5. **Dollars, and ideas found in most countries.** No country-specific systems.
 
 **Level A / Level B.** Where a chapter is easier on Level A (helper text, auto-totals, fewer errors to find), the difference is noted under the chapter.
@@ -40,8 +40,8 @@ Every chapter has the same parts:
 | 1   | Welcome to Meridian                | Welcome desk, ticket machine | Rosa         | What a bank is for; tickets and windows                 | —                 | ✅     |
 | 2   | Your first account                 | New Accounts                 | Daniel       | ID check, account types, account number, signature, PIN | First Account     | ✅     |
 | 3   | Cash in, cash out                  | Window 1, passbook printer   | Mei          | Deposit and withdrawal slips; reading a statement       | Money in the Bank | ✅     |
-| 4   | Cheques                            | Window 2, drop box           | Omar, Marcus | Paying in, clearing, writing, spotting a bad cheque     | Cleared!          | ✅     |
-| 5   | The ATM and your card              | The ATMs, the shop           | Ben          | PIN safety, ATM limits, debit card                      | —                 | ✅     |
+| 4   | The ATM and your card              | The ATMs, the shop           | Ben          | PIN safety, ATM limits, debit card                      | —                 | ✅     |
+| 5   | Cheques                            | Window 2, drop box           | Omar, Marcus | Paying in, clearing, writing, spotting a bad cheque     | Cleared!          | ✅     |
 | 6   | Moving money                       | New Accounts                 | Daniel       | Transfers, checking the payee, salary into the account  | —                 | ✅     |
 | 7   | Making money grow                  | Savings & Deposits           | Farah        | Interest, compound interest, FD, RD, the trade-off      | Saver             | ✅     |
 | 8   | Borrowing                          | Loans                        | Sofia        | Credit score, loan cost, instalments, good and bad debt | Debt-Free         | ✅     |
@@ -49,7 +49,15 @@ Every chapter has the same parts:
 | 10  | The manager's review               | The manager's office         | Mr Hale      | Putting it all together                                 | Banking Basics    | ✅     |
 | —   | Epilogue: the bank is yours        | Everywhere                   | Everyone     | —                                                       | —                 | ✅     |
 
-Chapters 1–4 come first in that order. After chapter 4, chapters 5–8 can be done in any order (the "Next" card suggests the order above). Chapter 8 waits until the account is one bank month old. Chapter 9 arrives on its own, a day or so later. Chapter 10 opens once chapters 2–8 are done.
+The chapters come in this order, and each desk opens with its chapter. Chapter 9 arrives on the phone, out in the city, once chapter 8 is done. Chapter 10 opens once chapters 2–8 are done.
+
+**Time.** The café is the first year (each level, up to its review, is four months). The bank is the second. Finishing a chapter moves the calendar on, and a "3 months later…" card shows what the bank did in those months:
+
+| Chapter finished | 1–3 | 4   | 5   | 6   | 7   | 8   | 9   |
+| ---------------- | --- | --- | --- | --- | --- | --- | --- |
+| Months that pass | 0   | 1   | 1   | 2   | 3   | 3   | 2   |
+
+So a 3-month deposit opened in chapter 7 matures in the same sitting. Each chapter counts once. After Mr Hale's review, a **Close the month** button moves time on for as long as a deposit or a loan is still running.
 
 ---
 
@@ -72,7 +80,7 @@ Chapters 1–4 come first in that order. After chapter 4, chapters 5–8 can be 
 
 **You'll learn:** what a bank is for; how the ticket queue and the windows work; that the rates are game rates.
 **Where:** the welcome desk and the ticket machine by the door. **Who:** Rosa Calder, welcome desk.
-**Status:** ✅ Rosa, the ticket machine, the queue, the guided tour ("Show me around" at her desk; the camera moves to each place) and the quick check are built.
+**Status:** ✅ Rosa, the ticket machine, the queue, the optional walking tour ("Show me around" or "Skip the tour" at her desk) and the quick check are built.
 
 **Scene**
 
@@ -82,7 +90,7 @@ Chapters 1–4 come first in that order. After chapter 4, chapters 5–8 can be 
 >
 > **Rosa:** "Here's how we work. Take a ticket from the machine by the door. **A** is for cash, at window 1. **B** is for cheques and passbooks, at window 2. When the screen over the counter shows your number, go to that window."
 >
-> **Rosa (the tour; the camera pans to each place as she names it):** "Daniel opens accounts, at the desk on the right. Mei at window 1 takes money in and pays it out. Omar at window 2 does cheques and passbooks. Farah helps your money grow, and Sofia handles loans. The ATMs, the passbook printer and the cheque drop box are along the left wall. They need no ticket. Mr Hale, the manager, is in the glass office."
+> **Rosa (the tour, which can be skipped; the camera pans to each place as she names it):** "Daniel opens accounts, at the desk on the right. Mei at window 1 takes money in and pays it out. Omar at window 2 does cheques and passbooks. Farah helps your money grow, and Sofia handles loans. The ATMs, the passbook printer and the cheque drop box are along the left wall. They need no ticket. Mr Hale, the manager, is in the glass office."
 >
 > **Rosa:** "One more thing. The interest rates in this city are game rates, much faster than a real bank's, so you can watch money grow in days instead of years. The ideas are real; the numbers are for play."
 
@@ -205,7 +213,44 @@ Chapters 1–4 come first in that order. After chapter 4, chapters 5–8 can be 
 
 ---
 
-## Chapter 4 — Cheques
+## Chapter 4 — The ATM and your card
+
+**You'll learn:**
+
+- Using an **ATM**: card in, **PIN**, choose, take your cash **and your card**.
+- **Cover the keypad.** Three wrong PINs in a row and the card is locked for a few minutes.
+- ATM limits: **$10 notes, up to $500 at a time**.
+- A **debit card** spends money that is already in your account.
+
+**Where:** the ATMs on the left wall; the shop in the city. **Who:** Ben (security). **Status:** ✅ (Daniel's debit-vs-credit line is an "Ask" button in his conversation).
+
+**Scene**
+
+> **Ben:** "Morning. Ben. I keep an eye on the place. Two things I tell everyone. Keep your PIN to yourself: cover the keypad at the ATM. And nobody from a real bank will ever phone you asking for your password or PIN."
+
+▶ **Do it:** insert the card, type the PIN with the keypad covered, **check the balance**, then **withdraw cash**. Take the cash, the receipt **and the card**.
+
+> **ATM screen (asking for $255, or for $600):** "MULTIPLES OF $10, UP TO $500"
+>
+> **ATM screen (asking for more than the balance):** "INSUFFICIENT FUNDS · AVAILABLE $X"
+>
+> **ATM screen (third wrong PIN in a row):** "TOO MANY INCORRECT PINS. For your safety your card is locked for a few minutes. Nothing is charged."
+
+▶ **Do it — pay by card:** at the shop, pay with the card instead of cash. The passbook shows a "Card payment" line.
+
+> **Daniel (if asked about cards):** "A **debit** card spends money that's already in your account. A **credit** card is the bank lending you money to pay back later, with interest if you don't pay it all back in time. Meridian only issues debit cards."
+
+**Quick check**
+
+| Question                                                                            | Options                                                                                | Explanation                                                            |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Someone phones saying they're from your bank and asks for your PIN. What do you do? | ✓ Refuse and hang up · Give it, they're from the bank · Give only the first two digits | A real bank never asks for your PIN. Anyone who does is not your bank. |
+| What does a debit card spend?                                                       | ✓ Money already in your account · Money the bank lends you · Your cash                 | Debit cards take the money straight from your account.                 |
+| You ask the ATM for $255. What happens?                                             | ✓ It asks for a multiple of $10 · It pays $255 · It pays $260                          | This ATM only has $10 notes.                                           |
+
+---
+
+## Chapter 5 — Cheques
 
 **You'll learn:**
 
@@ -270,43 +315,6 @@ Chapters 1–4 come first in that order. After chapter 4, chapters 5–8 can be 
 
 ---
 
-## Chapter 5 — The ATM and your card
-
-**You'll learn:**
-
-- Using an **ATM**: card in, **PIN**, choose, take your cash **and your card**.
-- **Cover the keypad.** Three wrong PINs in a row and the card is locked for a few minutes.
-- ATM limits: **$10 notes, up to $500 at a time**.
-- A **debit card** spends money that is already in your account.
-
-**Where:** the ATMs on the left wall; the shop in the city. **Who:** Ben (security). **Status:** ✅ (Daniel's debit-vs-credit line is an "Ask" button in his conversation).
-
-**Scene**
-
-> **Ben:** "Morning. Ben. I keep an eye on the place. Two things I tell everyone. Keep your PIN to yourself: cover the keypad at the ATM. And nobody from a real bank will ever phone you asking for your password or PIN."
-
-▶ **Do it:** insert the card, type the PIN with the keypad covered, **check the balance**, then **withdraw cash**. Take the cash, the receipt **and the card**.
-
-> **ATM screen (asking for $255, or for $600):** "MULTIPLES OF $10, UP TO $500"
->
-> **ATM screen (asking for more than the balance):** "INSUFFICIENT FUNDS · AVAILABLE $X"
->
-> **ATM screen (third wrong PIN in a row):** "TOO MANY INCORRECT PINS. For your safety your card is locked for a few minutes. Nothing is charged."
-
-▶ **Do it — pay by card:** at the shop, pay with the card instead of cash. The passbook shows a "Card payment" line.
-
-> **Daniel (if asked about cards):** "A **debit** card spends money that's already in your account. A **credit** card is the bank lending you money to pay back later, with interest if you don't pay it all back in time. Meridian only issues debit cards."
-
-**Quick check**
-
-| Question                                                                            | Options                                                                                | Explanation                                                            |
-| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Someone phones saying they're from your bank and asks for your PIN. What do you do? | ✓ Refuse and hang up · Give it, they're from the bank · Give only the first two digits | A real bank never asks for your PIN. Anyone who does is not your bank. |
-| What does a debit card spend?                                                       | ✓ Money already in your account · Money the bank lends you · Your cash                 | Debit cards take the money straight from your account.                 |
-| You ask the ATM for $255. What happens?                                             | ✓ It asks for a multiple of $10 · It pays $255 · It pays $260                          | This ATM only has $10 notes.                                           |
-
----
-
 ## Chapter 6 — Moving money
 
 **You'll learn:**
@@ -352,9 +360,9 @@ Chapters 1–4 come first in that order. After chapter 4, chapters 5–8 can be 
 
 **The game's rates**
 
-| Product           | Rate (per bank month)                        | Rules                                                                                                                                                         |
+| Product           | Rate (per month)                             | Rules                                                                                                                                                         |
 | ----------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Savings account   | 1%                                           | Paid at the end of each bank month on the balance. No minimum.                                                                                                |
+| Savings account   | 1%                                           | Paid at the end of each month on the balance. No minimum.                                                                                                     |
 | Current account   | 0%                                           | For many payments.                                                                                                                                            |
 | Fixed deposit     | 3 months 1.5% · 6 months 2% · 12 months 2.5% | Minimum $100. Compounded monthly, paid at the end. Break it early and you get only the savings rate (1%).                                                     |
 | Recurring deposit | 2%                                           | $20–$200 a month for 6 or 12 months, taken from the account. A month the balance is short is **skipped**, with no charge, and the payout is a little smaller. |
@@ -403,7 +411,7 @@ Chapters 1–4 come first in that order. After chapter 4, chapters 5–8 can be 
 - **Good debt and bad debt.**
 
 **Where:** Loans. **Who:** Sofia Reyes, loans officer. **Status:** ✅
-**Opens:** once the account is at least one bank month (one real day) old.
+**Opens:** once the account is at least one month old, which finishing chapter 4 always sees to.
 
 **The credit score (300–900)**
 
@@ -444,7 +452,7 @@ Loans run for 3, 6 or 12 months, from $100.
 >
 > **Sofia (on good and bad debt):** "People often talk about **good debt**, borrowing for something that earns or lasts longer than the loan, and **bad debt**, borrowing for something that's gone before you've paid for it. Only you know which this is."
 
-▶ **Do it — borrow or don't** (not graded). If they borrow, the money lands in the account, and an instalment is taken each bank month.
+▶ **Do it — borrow or don't** (not graded). If they borrow, the money lands in the account, and an instalment is taken each month.
 
 > **Sofia (on missing a payment):** "If your balance is short when an instalment is due, it's missed. We never charge a fee. But that month's interest is added to what you owe, and your score drops."
 
@@ -468,8 +476,8 @@ Loans run for 3, 6 or 12 months, from $100.
 - The bank **never** asks for your PIN or password.
 - **Report it**; don't answer it.
 
-**Where:** a message arrives on the player's phone in the city a day or so after chapter 5. **Who:** Ben and Daniel.
-**Status:** ✅ Built. The text arrives on the street one bank month after your card is issued. Report it and show Daniel: **Scam Spotter**. Ignore it: Ben has a word at the door, and you can still report it. Reply: the game sends nothing (there is no box to type in), Meridian blocks the sender and your card, and Daniel gives you a new card with a new number. Also built: blocking a lost card, and switching account type once for free, both at Daniel's desk.
+**Where:** a message arrives on the player's phone in the city once chapter 8 is done. **Who:** Ben and Daniel.
+**Status:** ✅ Built. The text arrives the next time you are on the street after chapter 8. Report it and show Daniel: **Scam Spotter**. Ignore it: Ben has a word at the door, and you can still report it. Reply: the game sends nothing (there is no box to type in), Meridian blocks the sender and your card, and Daniel gives you a new card with a new number. Also built: blocking a lost card, and switching account type once for free, both at Daniel's desk.
 
 **Scene**
 
@@ -530,7 +538,7 @@ Results use friendly bands: **Getting there · Solid · Sharp**. No money depend
 
 The guided journey ends, but the bank keeps working:
 
-- Interest lands every bank month, highlighted in the passbook.
+- Interest lands at the end of every month, highlighted in the passbook. "Close the month" lets a running deposit or loan be seen through.
 - FDs and RDs mature, loans are paid down, and the credit score moves with every on-time payment.
 - The "Next" card goes quiet. The player comes back whenever they need cash, a cheque, a loan or a better rate.
 
@@ -548,17 +556,17 @@ The guided journey ends, but the bank keeps working:
 | Account number        | 2, 3    | Copy it from your passbook. One wrong digit sends money astray. |
 | Signature             | 2       | How the bank checks a slip or cheque is really yours.           |
 | Nominee               | 2       | Who receives your money if something happens to you.            |
-| Safe PIN              | 2, 5    | No patterns, never shared, keypad covered.                      |
+| Safe PIN              | 2, 4    | No patterns, never shared, keypad covered.                      |
 | Deposit / withdrawal  | 3       | Money in, money out, each with a slip.                          |
-| Words and figures     | 3, 4    | Writing an amount both ways makes it hard to change.            |
+| Words and figures     | 3, 5    | Writing an amount both ways makes it hard to change.            |
 | Reading a statement   | 3       | Balance after = balance before + in − out.                      |
-| Cheque                | 4       | A written order to your bank to pay someone.                    |
-| Clearing              | 4       | A cheque's money arrives once the other bank confirms it.       |
-| "Or bearer", crossing | 4       | Ways to make a cheque safe if it's lost.                        |
-| Post-dated, stale     | 4       | Too early or too old to be paid.                                |
-| Bounced cheque        | 4       | Refused for lack of money; it hurts your record.                |
-| ATM                   | 5       | Card, PIN, cash in $10 notes, up to $500; take your card.       |
-| Debit vs credit card  | 5       | Debit spends your money; credit borrows the bank's.             |
+| Cheque                | 5       | A written order to your bank to pay someone.                    |
+| Clearing              | 5       | A cheque's money arrives once the other bank confirms it.       |
+| "Or bearer", crossing | 5       | Ways to make a cheque safe if it's lost.                        |
+| Post-dated, stale     | 5       | Too early or too old to be paid.                                |
+| Bounced cheque        | 5       | Refused for lack of money; it hurts your record.                |
+| ATM                   | 4       | Card, PIN, cash in $10 notes, up to $500; take your card.       |
+| Debit vs credit card  | 4       | Debit spends your money; credit borrows the bank's.             |
 | Transfer, payee check | 6       | Pay account to account; check the name before money moves.      |
 | Salary to account     | 6       | Pay that lands in the bank is safe and starts earning.          |
 | Compound interest     | 7       | Interest earns interest.                                        |
@@ -575,7 +583,7 @@ The guided journey ends, but the bank keeps working:
 | ----------------- | -------------------------------------- | ------- |
 | First Account     | The account opens                      | 2       |
 | Money in the Bank | The first deposit                      | 3       |
-| Cleared!          | A paid-in cheque clears                | 4       |
+| Cleared!          | A paid-in cheque clears                | 5       |
 | Saver             | An FD or RD runs to the end            | 7       |
 | Debt-Free         | A loan is repaid in full               | 8       |
 | Scam Spotter      | A scam message is reported to the bank | 9       |
@@ -587,8 +595,8 @@ The guided journey ends, but the bank keeps working:
 | --------------------------------------------------------------------------------------------- | ------- | ------- |
 | Quick checks after each chapter (shared component, 2–3 questions each)                        | 1–9     | ✅ Done |
 | Rosa's guided tour, with the camera panning to each desk                                      | 1       | Small   |
-| Marcus walking in with his cheque                                                             | 4       | ✅ Done |
-| Daniel's "bounced cheque" moment                                                              | 4       | ✅ Done |
+| Marcus walking in with his cheque                                                             | 5       | ✅ Done |
+| Daniel's "bounced cheque" moment                                                              | 5       | ✅ Done |
 | The scam message, the three choices, and the Scam Spotter award                               | 9       | ✅ Done |
 | Mr Hale's typed review, grading and the summary card                                          | 10      | Medium  |
 | Chapter tracking (which chapters are done), so the "Next" card can follow this script exactly | All     | ✅ Done |

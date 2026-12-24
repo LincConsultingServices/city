@@ -3,12 +3,12 @@
 //
 //   - waiting while a stage settles, in the voice of whoever ran it;
 //   - a promotion;
-//   - the end of a month on a level, and what the business did over it;
+//   - the end of four months on a level, and what the business did over it;
 //   - coming back to a career left part-way.
 //
 // What none of these may do is the rule every screen in this building keeps:
 // say how a decision went. The waiting lines describe what is happening and
-// never hint at a verdict. The month's figures are the stage totals ADR-007
+// never hint at a verdict. Those figures are the stage totals ADR-007
 // §11 allows at a boundary — never one decision's worth, and never coloured
 // as good or bad. And the room's state is described, not judged.
 import { STAGES, ROLE_LABEL, stageById, type Role, type Stage } from "./journey";
@@ -35,12 +35,12 @@ export function readingLines(stage: Stage): string[] | null {
   if (stage.kind === "scenarios") {
     return stage.hostNpc === "priya"
       ? [
-          "That's the shift. Let me cash up the till and see how the month went.",
+          "That's four months at the counter. Let me cash up the till and see how they went.",
           "Counting the drawer.",
           "Nearly there.",
         ]
       : [
-          "That's the month. Let me pull the numbers together.",
+          "That's another four months. Let me pull the numbers together.",
           "Still adding it up.",
           "Nearly there.",
         ];
@@ -90,14 +90,15 @@ export function promotionFor(role: Role): Promotion | null {
   return p ? { role, ...p } : null;
 }
 
-// ── The end of a month ───────────────────────────────────────────────────────
+// ── Four months on ───────────────────────────────────────────────────────────
 
 /**
  * The room as it stands, in plain sentences: who is coming in, how the team is,
  * what is across the road. Only what differs from a quiet opening week is said,
- * so a month where nothing moved says so in one line.
+ * so a stretch where nothing moved says so in one line. `change` is how much more
+ * a month leaves over than when you were hired.
  */
-export function roomLines(world: World, overall?: number): string[] {
+export function roomLines(world: World, change?: number): string[] {
   const out: string[] = [];
   const regulars: Record<World["regulars"], string | null> = {
     full: "The regulars are all still coming in.",
@@ -114,7 +115,7 @@ export function roomLines(world: World, overall?: number): string[] {
     // "The way it was when you arrived" is only true while the books are where
     // they were; next to a figure that says they are up, it would contradict it.
     tight:
-      typeof overall === "number" && overall > 0
+      typeof change === "number" && change > 0
         ? "The books are up, but day to day the till still feels tight."
         : "Money is tight, the way it was when you arrived.",
     healthy: "The till is healthy.",
@@ -132,29 +133,29 @@ export function roomLines(world: World, overall?: number): string[] {
   return out.filter(Boolean);
 }
 
-/** One point on the business's line: where it stood after a level. */
+/** One bar of the year so far: what a level's four months left over. */
 export interface TrailPoint {
   stageId: string;
   title: string;
-  revenue: number;
+  left: number;
 }
 
 /**
- * Where the business stood at the end of each level played, oldest first. A
- * level played twice counts once, at its latest close.
+ * What each level's four months left over, oldest first. A level played twice
+ * counts once, at its latest close.
  */
-export function revenueTrail(history: readonly StageRecord[]): TrailPoint[] {
+export function leftTrail(history: readonly StageRecord[]): TrailPoint[] {
   const latest = new Map<string, number>();
   for (const r of history) {
     const stage = stageById(r.stageId);
     if (stage?.kind !== "scenarios") continue;
-    if (typeof r.revenue !== "number" || !Number.isFinite(r.revenue)) continue;
-    latest.set(r.stageId, r.revenue);
+    if (typeof r.left !== "number" || !Number.isFinite(r.left)) continue;
+    latest.set(r.stageId, r.left);
   }
   return STAGES.filter((s) => latest.has(s.id)).map((s) => ({
     stageId: s.id,
     title: s.title,
-    revenue: latest.get(s.id)!,
+    left: latest.get(s.id)!,
   }));
 }
 
@@ -183,6 +184,8 @@ export function recapFor(j: {
   index: number;
   role: Role;
   history: readonly StageRecord[];
+  /** The food truck level is under way, which carries straight on (Interior.tsx). */
+  truck?: unknown;
 }): Recap | null {
   const stage = stageById(j.stageId);
   if (!stage) return null;
@@ -191,7 +194,10 @@ export function recapFor(j: {
 
   const posting = ROLE_LABEL[j.role];
   const items =
-    (stage.questions?.length ?? 0) + (stage.scenes?.length ?? 0) + (stage.trees?.length ?? 0);
+    (stage.questions?.length ?? 0) +
+    (stage.scenes?.length ?? 0) +
+    (stage.trees?.length ?? 0) +
+    (stage.pickUnitId ? 1 : 0);
 
   let last: string | null = null;
   if (j.index > 0 && items > 0) {
@@ -203,17 +209,22 @@ export function recapFor(j: {
 
   const host = stage.hostNpc ? castById(stage.hostNpc as CastId) : null;
   const place = STATIONS.find((s) => s.id === stage.station)?.label ?? null;
+  // Where to go, as the room itself will say it. A shift's host is not at the
+  // station: they are at their own spot, and want a word before you start.
+  const where = !host
+    ? `Go to ${place ?? "your station"} when you're ready.`
+    : stage.kind === "scenarios"
+      ? `${host.name} wants a word before you start.`
+      : `${host.name} is waiting for you${place ? ` at ${place}` : ""}.`;
   let next: string;
   if (stage.kind === "gate") {
     next = `${host?.name ?? "Owen"} has news for you about what comes next.`;
   } else if (stage.kind === "exit") {
     next = "The door — and a look back at your year.";
   } else if (j.index > 0) {
-    next = `Pick up ${stage.title} where you left off.`;
-  } else if (host) {
-    next = `${stage.title}: ${host.name} is waiting for you${place ? ` at ${place}` : ""}.`;
+    next = `Pick up ${stage.title} where you left off.${j.truck ? "" : ` ${where}`}`;
   } else {
-    next = stage.title;
+    next = `${stage.title}: ${where}`;
   }
   return { posting, last, next };
 }

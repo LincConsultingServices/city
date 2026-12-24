@@ -22,6 +22,7 @@ import type {
   Credit,
   LoanQuote,
   ScamAction,
+  TimePassed,
 } from "@/framework/api";
 import { useEconomyStore } from "@/framework/economy/economyStore";
 
@@ -39,7 +40,7 @@ interface BankState {
   busy: boolean;
 }
 
-export const useBankStore = create<BankState>(() => ({
+const UNREAD: BankState = {
   loaded: false,
   account: null,
   statement: [],
@@ -49,7 +50,12 @@ export const useBankStore = create<BankState>(() => ({
   credit: null,
   rules: null,
   busy: false,
-}));
+};
+
+export const useBankStore = create<BankState>(() => ({ ...UNREAD }));
+
+/** On signing out: the next player's chapters must not be read off this account. */
+export const forgetBank = (): void => useBankStore.setState({ ...UNREAD });
 
 function apply(view: BankView): void {
   useBankStore.setState({
@@ -65,14 +71,26 @@ function apply(view: BankView): void {
   useEconomyStore.getState().applyBank(view);
 }
 
-/** Read the bank (which also settles any bank months that have ended). */
+/** Read the bank (which also pays in any cheque that has cleared). */
 export async function loadBank(): Promise<void> {
   apply(await api.getBank());
 }
 
-/** Whether the player has ever paid money in — the end of the first visit. */
+/** How many passbook lines the server sends, newest first (bank_service.go). */
+const STATEMENT_PAGE = 50;
+
+/**
+ * Whether the player has ever paid money in — the end of the first visit. Only
+ * the newest lines are here, so on a full page the first deposit may simply
+ * have dropped off the end: somebody with that much history is past it.
+ */
 export function hasDeposited(statement: readonly StatementLine[]): boolean {
-  return statement.some((l) => l.kind === "deposit");
+  return statement.length >= STATEMENT_PAGE || statement.some((l) => l.kind === "deposit");
+}
+
+/** Whether Mr Hale's review is passed: the end of the bank's story. */
+export function bankFinished(account: BankAccount | null): boolean {
+  return (account?.reviews ?? []).some((r) => r.band !== "Getting there");
 }
 
 /** A problem with one box on a bank form, as the server reported it. */
@@ -295,21 +313,6 @@ export function inDeposits(deposits: readonly TermDeposit[]): number {
   return deposits.filter((d) => d.status === "active").reduce((sum, d) => sum + d.value, 0);
 }
 
-/** When the next deposit month ends (interest, an instalment or a maturity). */
-export function nextDepositMonth(
-  deposits: readonly TermDeposit[],
-  monthHours: number | undefined,
-): Date | null {
-  if (!monthHours) return null;
-  let best: number | null = null;
-  for (const d of deposits) {
-    if (d.status !== "active") continue;
-    const t = Date.parse(d.openedAt) + (d.monthsDone + 1) * monthHours * 3_600_000;
-    if (best === null || t < best) best = t;
-  }
-  return best === null ? null : new Date(best);
-}
-
 /** Send money to a business by account number. */
 export function transfer(accountNumber: string, amount: number, reference: string, key: string) {
   return busy(async () => {
@@ -356,13 +359,6 @@ export function activeLoan(loans: readonly Loan[]): Loan | null {
   return loans.find((l) => l.status === "active") ?? null;
 }
 
-/** When the next loan instalment is due. */
-export function nextLoanMonth(loans: readonly Loan[], monthHours: number | undefined): Date | null {
-  const l = activeLoan(loans);
-  if (!l || !monthHours) return null;
-  return new Date(Date.parse(l.openedAt) + (l.monthsDone + 1) * monthHours * 3_600_000);
-}
-
 /** When the next paid-in cheque clears, if one is clearing. */
 export function nextClearing(cheques: readonly Cheque[]): Date | null {
   let best: number | null = null;
@@ -372,6 +368,29 @@ export function nextClearing(cheques: readonly Cheque[]): Date | null {
     if (best === null || t < best) best = t;
   }
   return best === null ? null : new Date(best);
+}
+
+/** Let the months pass for stages just finished. Resolves to what they did. */
+export function passStages(stages: string[]): Promise<TimePassed> {
+  return busy(async () => {
+    const res = await api.bankPassStages(stages);
+    await loadBank();
+    return res;
+  });
+}
+
+/** Whether a deposit or a loan is still waiting on another month. */
+export function somethingRunning(deposits: readonly TermDeposit[], loans: readonly Loan[]) {
+  return activeLoan(loans) !== null || deposits.some((d) => d.status === "active");
+}
+
+/** Close the month that is under way. */
+export function closeMonth(account: BankAccount): Promise<TimePassed> {
+  return busy(async () => {
+    const res = await api.bankCloseMonth(account.monthsSettled + 1);
+    await loadBank();
+    return res;
+  });
 }
 
 /** Close the account; the balance comes back as cash. */

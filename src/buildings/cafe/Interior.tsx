@@ -15,6 +15,7 @@ import { armBeacon, hydrateSession, setSessionTrack } from "@/framework/session/
 import { trackOrDefault } from "@/framework/city/track";
 import {
   acceptStage,
+  takeYourPlace,
   awaitsHost,
   briefStage,
   invitationFor,
@@ -35,6 +36,7 @@ import { START_STAGE, outranks, type Role } from "./journey";
 import { currentIdentity, useIdentity } from "@/framework/player/identity";
 import { HostReading } from "./HostReading";
 import { PromotionCard } from "./PromotionCard";
+import { cafeCalendar } from "@/framework/city/calendar";
 import { MonthReview, type MonthReviewData } from "./MonthReview";
 import { WelcomeBack } from "./WelcomeBack";
 import { lookAt, readingFor, type LookId } from "./lookSpots";
@@ -42,29 +44,40 @@ import {
   promotionFor,
   readingLines,
   recapFor,
-  revenueTrail,
+  leftTrail,
   type Promotion,
   type Recap,
 } from "./moments";
 import { Decision } from "./Decision";
+import { ArgumentSheet } from "./ArgumentSheet";
+import { disputeNote, openTalk, placesFor, promptFor, talkAt, useDispute } from "./dispute";
 import { PhaseHistory } from "./PhaseHistory";
 import { StageChip } from "./StageChip";
 import { QA } from "./QA";
 import { Gate } from "./Gate";
 import { Report } from "./Report";
 import { Waiting } from "@/ui/Waiting";
-import { walkInCast, walkInNow } from "./counterShift";
+import { speakerOf, walkInCast, walkInNow } from "./counterShift";
+import { Errand, Pitch } from "./TruckTalk";
+import { CANDIDATES_HERE } from "./candidates";
+import { PRIYA_FROM, indoorNote, nearPriya } from "./truckLevel";
+import { stepWith, useTruck } from "@/framework/city/foodTruck";
 import {
+  backInside,
   closeStage,
   currentUnit,
   currentStage,
+  disputeIsOn,
   goToNextStage,
   leave as flushJourneyNow,
+  pitchIsDue,
+  resumeJourney,
   retryUnsent,
   stageIsDone,
+  truckNow,
   useJourneyStore,
 } from "./journeyStore";
-import { BUILDING_ID, freshJourney, loadJourney } from "./journeySession";
+import { BUILDING_ID } from "./journeySession";
 
 /** Within a step of a station's cell. */
 function atStationOf(cell: { x: number; y: number }, stationId: string): boolean {
@@ -96,6 +109,24 @@ function startableAt(
   );
 }
 
+/** The conversation of the argument you could start from here, on live state. */
+function disputeTalkAt(cell: { x: number; y: number }, acceptedStageId: string | null) {
+  const { stageId } = useJourneyStore.getState();
+  if (awaitsHost(stageId, acceptedStageId) || !disputeIsOn()) return null;
+  return talkAt(useDispute.getState(), cell);
+}
+
+/** Priya is the next step of the food truck level, on live state. */
+function priyaIsDue(acceptedStageId: string | null): boolean {
+  const s = useJourneyStore.getState();
+  return (
+    !awaitsHost(s.stageId, acceptedStageId) &&
+    truckNow() !== null &&
+    s.consequence === null &&
+    stepWith(s) === "priya"
+  );
+}
+
 /** True when the host should open with their invitation or briefing, not small talk. */
 function hostInvites(
   stageId: string,
@@ -107,6 +138,9 @@ function hostInvites(
     !readyAtStation(stageId, acceptedStageId, briefedStageId)
   );
 }
+
+/** The career last opened since the page loaded: nobody needs a recap of it twice. */
+let lastRun: string | null | undefined;
 
 export default function CafeInterior({ manifest, onExit }: InteriorProps) {
   const [ready, setReady] = useState(false);
@@ -137,7 +171,7 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
   const closing = useJourneyStore((s) => s.closing);
   const [reportOpen, setReportOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  /** The in-between moments: coming back, a promotion, the end of a month. */
+  /** The in-between moments: coming back, a promotion, four months on. */
   const [recap, setRecap] = useState<Recap | null>(null);
   const [promotion, setPromotion] = useState<Promotion | null>(null);
   const [monthReview, setMonthReview] = useState<MonthReviewData | null>(null);
@@ -166,18 +200,22 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
       if (!live) return;
       // The career is whatever was left behind; the room always restarts at the
       // door with the flap down, because the canvas boots with no gates open.
-      const saved = loadJourney() ?? freshJourney();
-      useJourneyStore.setState({
-        ...saved,
-        consequence: null,
-        outcome: null,
-        closing: false,
-        transferBeat: null,
-      });
+      const saved = resumeJourney();
       resetRoomState(saved.world);
+      useTruck.setState({ open: null });
+      // The food truck level goes in and out of the door. Coming back in is
+      // carrying on, not starting the stage over with Tomas.
+      if (saved.truck) {
+        useRoomStore.getState().briefStage(saved.stageId);
+        useRoomStore.getState().acceptStage(saved.stageId);
+        backInside();
+        // Nothing left to do at the truck: the next person comes to your table.
+        if (truckNow() === null) takeYourPlace(saved.stageId);
+      }
       // Somebody walking back into a career left part-way is told where they
       // got to. A first visit has the room's own opening instead.
-      setRecap(recapFor(saved));
+      if (!(saved.truck && lastRun === saved.runId)) setRecap(recapFor(saved));
+      lastRun = saved.runId;
       setSeasonIn(true);
       // Sittings that never reached the server are owed a score and the coins
       // that come with it. The door opening is when a connection is most likely
@@ -225,7 +263,35 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
     !waitingForHost && consequence === null && sceneBeat === null
       ? walkInNow(currentStage(), currentUnit())
       : null;
-  const customerComing = dueAtTill !== null && customerAtTill !== dueAtTill.key;
+  /** The interviews you give start once all three are standing at the table. */
+  const candidatesComing =
+    seasonIn &&
+    stageKind === "succession" &&
+    !waitingForHost &&
+    !stageIsDone() &&
+    customerAtTill !== CANDIDATES_HERE;
+  const customerComing =
+    candidatesComing || (dueAtTill !== null && customerAtTill !== dueAtTill.key);
+  /**
+   * The argument is the one scene that is not brought to you: the room stays
+   * yours to walk, and only a conversation you have started holds it still.
+   */
+  const dispute = useDispute();
+  const disputing = seasonIn && !waitingForHost && disputeIsOn();
+  /** The food truck: its step, when that step is not a question on screen here. */
+  const truck = useJourneyStore((s) => s.truck);
+  const taken = useJourneyStore((s) => s.taken);
+  const truckTalk = useTruck((s) => s.open);
+  const truckSaved = { truck, taken, world: journeyWorld };
+  const truckStepNow = truckNow();
+  const away =
+    seasonIn &&
+    !waitingForHost &&
+    truckStepNow !== null &&
+    consequence === null &&
+    sceneBeat === null;
+  /** Priya has the coffees, or something to say about the truck. */
+  const priyaDue = away && stepWith(truckSaved) === "priya";
   const readyToClose = seasonIn && stageIsDone() && consequence === null;
   useEffect(() => {
     if (!readyToClose || stageKind === "gate") return;
@@ -237,16 +303,17 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
         setReportOpen(true);
         return;
       }
-      // The end of a level is the month's boundary, and the one place its
-      // takings are shown (ADR-007 §11). The career moves on underneath at
+      // The end of a level is four months gone, and the one place their
+      // money is shown (ADR-007 §11). The career moves on underneath at
       // once — a review that waited to move it would close the stage twice if
       // the player left with it open.
       if (stageKind === "scenarios") {
         const s = useJourneyStore.getState();
         setMonthReview({
           stage: closingStage,
-          figures: outcome ? { month: outcome.revenueDelta, overall: outcome.revenue } : null,
-          trail: revenueTrail(s.history),
+          books: outcome?.books ?? null,
+          payslip: outcome?.payslip ?? null,
+          trail: leftTrail(s.history),
           world: s.world,
         });
       }
@@ -300,7 +367,11 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
     (ready &&
       seasonIn &&
       !waitingForHost &&
-      (consequence !== null || sceneBeat !== null || stageKind === "gate" || !stageIsDone()));
+      (disputing
+        ? dispute.talk !== null
+        : away
+          ? truckTalk !== null
+          : consequence !== null || sceneBeat !== null || stageKind === "gate" || !stageIsDone()));
   useEffect(() => {
     useRoomStore.getState().setInputLocked(panelOpen);
   }, [panelOpen]);
@@ -345,10 +416,44 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
   // the room without a mouse.
   // Regulars who walk up to the till on a shift are not at their usual places.
   const walkingIn = walkInCast(currentStage());
-  const nav = guideWithCast(
-    atAnchors(castFor(role).filter((id) => !walkingIn.has(id))),
-    guideFor(role),
-  );
+  // While the argument is on, the list is the people to go to and the room; the
+  // rest of the cast are not who you are here for, and the row stays short.
+  const nav = disputing
+    ? [
+        ...placesFor(dispute).map((p) => ({
+          id: `dispute_${p.talk}`,
+          label: p.label,
+          cell: p.cell,
+        })),
+        ...guideFor(role),
+      ]
+    : [
+        ...(priyaDue ? [{ id: "truck_priya", label: "Priya", cell: PRIYA_FROM }] : []),
+        ...guideWithCast(
+          atAnchors(
+            castFor(role).filter((id) => !walkingIn.has(id) && !(priyaDue && id === "priya")),
+          ),
+          guideFor(role),
+        ),
+      ];
+
+  /**
+   * The entry in that list the marker is pointing at, so somebody crossing the
+   * room by the list is shown the same next place as somebody looking at it.
+   */
+  const wantedAt = panelOpen
+    ? null
+    : disputing
+      ? `dispute_${placesFor(dispute)[0]?.talk}`
+      : away
+        ? priyaDue
+          ? "truck_priya"
+          : "st_door"
+        : waitingForHost
+          ? shiftReady
+            ? currentStage().station
+            : stageHost
+          : null;
 
   /**
    * Leaving flushes the season first. "Leaving the building" and "closing the
@@ -379,10 +484,19 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
       leaveNow();
     } else if (s.nearGateId) {
       toggleFlap();
+    } else if (disputeTalkAt(s.charCell, s.acceptedStageId)) {
+      audio.play("ui_open");
+      openTalk(disputeTalkAt(s.charCell, s.acceptedStageId)!);
+    } else if (nearPriya(s.charCell) && priyaIsDue(s.acceptedStageId)) {
+      audio.play("ui_open");
+      useTruck.setState({ open: "beat" });
     } else if (startableAt(s.charCell, s.acceptedStageId, s.briefedStageId)) {
       // Briefed, and at the shift's station: clock on.
       const { stageId: id } = useJourneyStore.getState();
       acceptStage(id);
+      // Onto the spot itself: close enough to start is not always clear of
+      // where the people coming to you will stand.
+      takeYourPlace(id);
     } else if (
       waitingHostAt(s.charCell, s.acceptedStageId) &&
       hostInvites(useJourneyStore.getState().stageId, s.acceptedStageId, s.briefedStageId)
@@ -400,7 +514,7 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
       ) {
         invite(s.nearCastId, id);
       } else {
-        speakTo(s.nearCastId);
+        speakTo(s.nearCastId, useJourneyStore.getState().role === "candidate");
       }
     } else {
       // Nobody to talk to: something to read, if you are standing at it.
@@ -453,6 +567,8 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
         else if (reading) setReading(null);
         else if (historyOpen) setHistoryOpen(false);
         else if (s.speakingToId) stopSpeaking();
+        else if (useDispute.getState().talk) useDispute.setState({ talk: null });
+        else if (useTruck.getState().open) useTruck.setState({ open: null });
         else leave();
         return;
       }
@@ -475,21 +591,28 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
   }, [leaveNow, act, historyOpen, recap, promotion, monthReview, reading, ready, seasonIn]);
 
   const lookSpot = lookAt(charCell);
+  const disputeTalk = disputing ? talkAt(dispute, charCell) : null;
   const prompt = nearExit
     ? "leave the café"
     : gate
       ? flapOpen
         ? gate.closePrompt
         : gate.openPrompt
-      : atShiftStart
-        ? invitationFor(stageId).accept
-        : atStagePlace && hostMember && !shiftReady
-          ? `talk to ${hostMember.name}`
-          : person
-            ? person.name
-            : lookSpot
-              ? lookSpot.prompt
-              : null;
+      : disputeTalk
+        ? promptFor(disputeTalk)
+        : priyaDue && nearPriya(charCell)
+          ? "talk to Priya"
+          : atShiftStart
+            ? invitationFor(stageId).accept
+            : atStagePlace && hostMember && !shiftReady
+              ? `talk to ${hostMember.name}`
+              : person
+                ? waitingForHost && !shiftReady && person.id === stageHost
+                  ? `talk to ${person.name}`
+                  : person.name
+                : lookSpot
+                  ? lookSpot.prompt
+                  : null;
 
   return (
     // Transparent, and click-through by default. The room is drawn into the
@@ -508,27 +631,50 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
       {ready && seasonIn && (
         <StageChip
           note={
-            waitingForHost && shiftReady && !hostMember
-              ? `Go to ${hostPlace ?? "your station"} when you're ready.`
-              : waitingForHost && hostMember
-                ? stageId === START_STAGE
-                  ? `${hostMember.name} is ready for you whenever you are. Look around first — read the menu, or have a word with the staff.`
-                  : shiftReady
-                    ? `Go to ${hostPlace ?? "your station"} and start when you're ready.`
-                    : needsBriefing(stageId, briefedStageId)
-                      ? `${hostMember.name} wants a word before you start.`
-                      : `Go to ${hostMember.name}${hostPlace ? ` at ${hostPlace}` : ""} when you're ready to start.`
-                : null
+            disputing
+              ? disputeNote(dispute)
+              : away
+                ? indoorNote(truckSaved)
+                : waitingForHost && shiftReady && !hostMember
+                  ? `Go to ${hostPlace ?? "your station"} when you're ready.`
+                  : waitingForHost && hostMember
+                    ? stageId === START_STAGE
+                      ? `${hostMember.name} is ready for you whenever you are. Look around first — read the menu, or have a word with the staff.`
+                      : shiftReady
+                        ? `Go to ${hostPlace ?? "your station"} and start when you're ready.`
+                        : needsBriefing(stageId, briefedStageId)
+                          ? `${hostMember.name} wants a word before you start.`
+                          : `Go to ${hostMember.name}${hostPlace ? ` at ${hostPlace}` : ""} when you're ready to start.`
+                    : null
           }
         />
       )}
-      {ready && seasonIn && !momentOpen && !waitingForHost && !customerComing && <Decision />}
+      {ready &&
+        seasonIn &&
+        !momentOpen &&
+        !waitingForHost &&
+        !customerComing &&
+        (disputing ? (
+          <ArgumentSheet />
+        ) : away ? (
+          truckTalk === null ? null : truckStepNow === "tray" ? (
+            <Errand task="tray" onDone={() => useTruck.setState({ open: null })} />
+          ) : (
+            <Decision speaker={speakerOf("priya")} />
+          )
+        ) : pitchIsDue() ? (
+          <Pitch />
+        ) : (
+          <Decision />
+        ))}
       {ready && seasonIn && customerComing && (
         <div className="pointer-events-none absolute bottom-24 left-1/2 z-10 -translate-x-1/2 animate-slide-up rounded-full border border-gold/50 bg-surface/90 px-5 py-2 text-sm text-text shadow-lg backdrop-blur">
           <span className="text-gold">●</span>{" "}
-          {dueAtTill?.who
-            ? `${dueAtTill?.speaker.name} is coming over…`
-            : "A customer is coming up to the till…"}
+          {candidatesComing
+            ? "The three candidates are coming in…"
+            : dueAtTill?.who
+              ? `${dueAtTill?.speaker.name} is coming over…`
+              : "A customer is coming up to the till…"}
         </div>
       )}
       {ready &&
@@ -567,6 +713,9 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
       <div className="pointer-events-none absolute left-5 top-5 z-10">
         <p className="font-display text-lg font-semibold text-gold">{manifest.displayName}</p>
         <p className="text-xs uppercase tracking-widest text-muted">{zoneAt(charCell).label}</p>
+        {ready && seasonIn && (
+          <p className="mt-0.5 text-xs tabular-nums text-muted">{cafeCalendar(stageId, role)}</p>
+        )}
       </div>
 
       {/* The door is never blocked — you can always go, from anywhere. */}
@@ -600,7 +749,7 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
         </button>
       )}
 
-      {prompt && !speaking && !customerComing && (
+      {prompt && !speaking && !customerComing && dispute.talk === null && !panelOpen && (
         <div className="pointer-events-none absolute bottom-24 left-1/2 z-10 -translate-x-1/2 animate-slide-up">
           <button
             onClick={act}
@@ -616,21 +765,26 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
           room's own words, never "object_04". */}
       <nav
         aria-label="Places in the café"
-        className="pointer-events-auto absolute bottom-4 left-5 z-10 flex flex-wrap items-center gap-1.5"
+        className="pointer-events-none absolute bottom-4 left-5 right-5 z-10 flex flex-wrap items-center gap-1.5 md:right-64"
       >
         <span className="mr-1 text-xs uppercase tracking-widest text-muted">go to</span>
         {nav.map((s) => (
           <button
             key={s.id}
             onClick={() => useRoomStore.getState().setWalkTo(s.cell)}
-            className="rounded-full border border-line/70 bg-surface/70 px-2.5 py-1 text-xs text-muted backdrop-blur hover:border-gold/60 hover:text-text"
+            aria-current={s.id === wantedAt ? "step" : undefined}
+            className={`pointer-events-auto rounded-full border px-2.5 py-1 text-xs backdrop-blur hover:border-gold/60 hover:text-text ${
+              s.id === wantedAt
+                ? "border-gold/70 bg-gold/15 text-gold"
+                : "border-line/70 bg-surface/70 text-muted"
+            }`}
           >
             {s.label}
           </button>
         ))}
       </nav>
 
-      <p className="pointer-events-none absolute bottom-4 right-5 z-10 text-xs text-muted">
+      <p className="pointer-events-none absolute bottom-4 right-5 z-10 hidden text-xs text-muted md:block">
         WASD or click to move · E to interact
       </p>
 

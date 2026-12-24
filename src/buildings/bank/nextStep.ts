@@ -72,7 +72,7 @@ export function bankNextStep(st: TourState): NextStep | null {
   if (!st.hasAccount && !st.explored.has("tour")) {
     return {
       heading: "First visit",
-      line: "Start with Rosa at the welcome desk by the door. She'll walk you round the bank and show you what everything is for.",
+      line: "Rosa at the welcome desk by the door can walk you round the bank. You can skip the tour if you'd rather get started.",
       station: "st_welcome",
       chapter: 1,
     };

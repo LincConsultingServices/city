@@ -16,6 +16,7 @@ import { CAFE_CREW, CROWD, paletteOf } from "@/ui/characters";
 import { ORDER_AT, DOOR } from "./customers";
 import { castById, speakerFor, type CastId } from "./cast";
 import { CREW } from "./crew";
+import { DISPUTE_UNIT } from "./dispute";
 import type { Scene, Stage } from "./journey";
 import type { Speaker } from "./Sheet";
 
@@ -37,6 +38,8 @@ export interface WalkUpPlan {
    * all (a tree). Unit id → cast or crew id.
    */
   who?: Readonly<Record<string, string>>;
+  /** Units nobody comes to you for: you go to them (dispute.ts). */
+  inPerson?: ReadonlySet<string>;
 }
 
 const PLANS: Readonly<Record<string, WalkUpPlan>> = {
@@ -50,6 +53,7 @@ const PLANS: Readonly<Record<string, WalkUpPlan>> = {
     face: "E",
     staffToo: true,
     who: { "cafe.l2.s1": "crew_till", "cafe.l2.s3": "crew_till" },
+    inPerson: new Set([DISPUTE_UNIT]),
   },
   // The table that is yours now: whoever has the business decision brings it.
   // A product that is not selling is Priya's to report, the food truck is Ray,
@@ -85,6 +89,8 @@ export interface Unit {
   unitId: string;
   /** The scene's own speaker; trees have none. */
   speaker?: string;
+  /** It has gone outside (truckLevel.ts), so nobody is coming to your table for it. */
+  outside?: boolean;
 }
 
 /** The units of a stage people come to you for, in play order. */
@@ -110,8 +116,13 @@ export interface WalkIn {
   face: Cardinal;
 }
 
+/** Who somebody is to the talking box, cast or crew. */
+export const speakerOf = (id: string): Speaker | null => person(id)?.speaker ?? null;
+
 /** A named person's palette, speaker and own spot, cast or crew. */
-function person(id: string): { palette: PersonPalette; speaker: Speaker; home: Cell } | null {
+export function person(
+  id: string,
+): { palette: PersonPalette; speaker: Speaker; home: Cell } | null {
   const member = castById(id as CastId);
   if (member) {
     return {
@@ -139,7 +150,7 @@ function person(id: string): { palette: PersonPalette; speaker: Speaker; home: C
  */
 export function walkInFor(stage: Stage | undefined, unit: Unit, n: number): WalkIn | null {
   const plan = planFor(stage);
-  if (!plan) return null;
+  if (!plan || plan.inPerson?.has(unit.unitId)) return null;
   const id = plan.who?.[unit.unitId] ?? unit.speaker ?? "room";
   if (STAFF.has(id) && !plan.staffToo) return null;
   const base = { key: unit.unitId, serveAt: plan.serveAt, face: plan.face };
@@ -165,7 +176,7 @@ export function walkInFor(stage: Stage | undefined, unit: Unit, n: number): Walk
 
 /** Who is due right now, for the unit on screen. */
 export function walkInNow(stage: Stage | undefined, unit: Unit | undefined): WalkIn | null {
-  if (!unit) return null;
+  if (!unit || unit.outside) return null;
   const n = unitsFor(stage).findIndex((u) => u.unitId === unit.unitId);
   return walkInFor(stage, unit, Math.max(0, n));
 }

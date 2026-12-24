@@ -22,17 +22,19 @@ import { Modal } from "@/ui/Modal";
 import { Evaluation } from "@/ui/Evaluation";
 import { ROLE_LABEL, STAGES, stageById } from "./journey";
 import { useJourneyStore, type StageOutcome } from "./journeyStore";
+import { YearBooks } from "./YearBooks";
 
 export function Report({ onClose }: { onClose: () => void }) {
   const [showAssessment, setShowAssessment] = useState(false);
   const role = useJourneyStore((s) => s.role);
-  const revenue = useJourneyStore((s) => s.revenue);
   const decided = useJourneyStore((s) => s.decided);
   const qaDone = useJourneyStore((s) => s.qaDone);
   const unsent = useJourneyStore((s) => s.unsent);
   const outcome = useJourneyStore((s) => s.outcome);
 
-  const salary = outcome?.stageId === "cafe.exit" ? (outcome.salary ?? null) : null;
+  const atDoor = outcome?.stageId === "cafe.exit" ? outcome : null;
+  const salary = atDoor?.salary ?? null;
+  const books = atDoor?.books ?? null;
 
   if (showAssessment) {
     return (
@@ -62,12 +64,7 @@ export function Report({ onClose }: { onClose: () => void }) {
         <h2 className="font-display text-xl font-semibold text-gold">The year at the corner</h2>
 
         <p className="mt-3 text-sm leading-relaxed text-text">
-          You walked in as a candidate and left as {article(ROLE_LABEL[role])}.{" "}
-          {revenue === 0
-            ? "The books close roughly where you found them."
-            : revenue > 0
-              ? `The café is $${revenue.toLocaleString("en-US")} better off than the one you were hired into.`
-              : `The café is $${Math.abs(revenue).toLocaleString("en-US")} down on the one you were hired into.`}
+          You walked in as a candidate and left as {article(ROLE_LABEL[role])}.
         </p>
 
         <p className="mt-3 text-sm leading-relaxed text-muted">
@@ -82,6 +79,7 @@ export function Report({ onClose }: { onClose: () => void }) {
         </dl>
 
         {salary && <SalarySummary salary={salary} />}
+        {books && <YearBooks books={books} />}
 
         <h3 className="mt-6 text-xs uppercase tracking-widest text-muted">Where you worked</h3>
         <ol className="mt-3 space-y-2.5">
@@ -123,8 +121,8 @@ export function Report({ onClose }: { onClose: () => void }) {
           role={role}
           decisions={decided.length}
           answers={qaDone.length}
-          revenue={revenue}
-          salary={salary?.handedOver ? salary.total : null}
+          left={books?.yearLeft ?? null}
+          salary={salary && salary.total > 0 ? salary.total : null}
         />
 
         {unsent.length > 0 && (
@@ -183,10 +181,20 @@ const CATEGORY: Record<Salary["lines"][number]["category"], { label: string; ton
 };
 
 /**
- * The career's pay: the total, whether it is in the wallet, and what each
- * decision added. Shown once, here, at the door — the first moment a tier can
+ * The career's pay: the total, how much of it you were given, and what each
+ * month's decision added. Shown once, here, at the door — the first moment a tier can
  * be read without changing a decision still to come.
  */
+function salaryNote(s: Salary): string {
+  const paid = s.paid ?? (s.credited ? s.total : 0);
+  if (s.total === 0) return "You left before your first four months were up, so there is no pay.";
+  const bonus = s.handedOver ? " The last line is your bonus for handing the café on." : "";
+  if (paid >= s.total) return `Each decision was one month's pay, paid at every review.${bonus}`;
+  if (paid === 0)
+    return `You were paid for these months in an earlier career, so not again.${bonus}`;
+  return `$${paid.toLocaleString("en-US")} of this was paid in this career. The rest was paid in an earlier one.${bonus}`;
+}
+
 function SalarySummary({ salary }: { salary: Salary }) {
   const byStage = new Map<string, Salary["lines"]>();
   for (const line of salary.lines) {
@@ -205,13 +213,7 @@ function SalarySummary({ salary }: { salary: Salary }) {
         </h3>
         <span className="font-display text-2xl tabular-nums text-text">{money(salary.total)}</span>
       </div>
-      <p className="mt-1 text-xs leading-relaxed text-muted">
-        {!salary.handedOver
-          ? "You left before handing the café on, so no salary is paid. This is what your decisions were worth."
-          : salary.credited
-            ? "Added to your wallet."
-            : "Your first career here was already paid, so this one is not paid again."}
-      </p>
+      <p className="mt-1 text-xs leading-relaxed text-muted">{salaryNote(salary)}</p>
 
       {[...byStage.entries()].map(([stageId, lines]) => {
         const stage = stageById(stageId);
@@ -269,17 +271,17 @@ function CareerCard(props: {
   role: Parameters<typeof careerFacts>[0]["role"];
   decisions: number;
   answers: number;
-  revenue: number;
+  left: number | null;
   salary: number | null;
 }) {
   const name = (useIdentity((s) => s.identity) ?? currentIdentity()).name;
   const [card, setCard] = useState<{ blob: Blob; url: string } | null>(null);
-  const { role, decisions, answers, revenue, salary } = props;
+  const { role, decisions, answers, left, salary } = props;
 
   useEffect(() => {
     let live = true;
     let url: string | null = null;
-    void cardBlob(careerFacts({ name, role, decisions, answers, revenue, salary })).then((blob) => {
+    void cardBlob(careerFacts({ name, role, decisions, answers, left, salary })).then((blob) => {
       if (!live || !blob) return;
       url = URL.createObjectURL(blob);
       setCard({ blob, url });
@@ -288,7 +290,7 @@ function CareerCard(props: {
       live = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [name, role, decisions, answers, revenue, salary]);
+  }, [name, role, decisions, answers, left, salary]);
 
   if (!card) return null;
   const file = new File([card.blob], "ceo-city-cafe-career.png", { type: "image/png" });

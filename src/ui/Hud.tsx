@@ -6,7 +6,10 @@ import { useBankStore } from "@/framework/bank/bankStore";
 import { useIdentity } from "@/framework/player/identity";
 import { events } from "@/framework/events";
 import { useWorldStore } from "@/world/worldStore";
-import { currentObjective } from "@/framework/city/firstMission";
+import { VENUES } from "@/world/cityMap";
+import { isBeside, venueDestination, type Destination } from "@/world/navigation";
+import { currentObjective, useStory } from "@/framework/city/firstMission";
+import { useTruck } from "@/framework/city/foodTruck";
 import { formatHour } from "@/lib/daycycle";
 import { useCountUp } from "./useCountUp";
 import { audio } from "@/framework/audio/audioManager";
@@ -31,25 +34,42 @@ export function Hud({
   // Select the hour, not the minute, so the HUD re-renders once per game hour.
   const hour = useWorldStore((s) => Math.floor(s.clockMinutes / 60));
   const clock = formatHour(hour * 60);
-  // `currentObjective()` reads the session mirror rather than React state, so
-  // nothing re-renders this on its own. Nothing has to: the objective only
-  // changes inside the Café, CityScreen unmounts the HUD while an interior is
-  // open, and coming back out to the street mounts it again — which is the only
-  // place the line is ever on screen anyway.
-  // The bank's answer can arrive after the HUD mounts, and opening an account
-  // or paying in moves the objective on, so the line re-reads when it changes.
+  // `currentObjective()` reads the saves rather than React state, so it is
+  // re-read when either half of the story arrives or moves on: the Café's save,
+  // fetched once on the way in, and the bank's answer. Coming back out of a
+  // building mounts the HUD again, which re-reads it too.
+  const storyRead = useStory((s) => s.read);
   const bankAccount = useBankStore((s) => s.account);
   const bankStatement = useBankStore((s) => s.statement);
   const bankLoaded = useBankStore((s) => s.loaded);
+  const truckAt = useTruck((s) => `${s.step}:${s.with}`);
+  const nearVenueId = useWorldStore((s) => s.nearVenueId);
   const objective = useMemo(
     () => currentObjective(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bankAccount, bankStatement, bankLoaded],
+    [storyRead, bankAccount, bankStatement, bankLoaded, truckAt],
   );
+  // Point the way as soon as there is somewhere to be: a new player has no idea
+  // where Market Street is, or that there is a map. Once per errand, so clearing
+  // the marker clears it, and never over a marker they set themselves.
+  const [way, setWay] = useState<Destination | null>(null);
+  const line = objective?.line;
+  const goal = objective?.venueId;
+  useEffect(() => {
+    const venue = VENUES.find((v) => v.id === goal);
+    const to = venue ? venueDestination(venue) : null;
+    setWay(to);
+    const w = useWorldStore.getState();
+    if (to && !w.destination && !isBeside(w.charCell, to)) w.setDestination(to);
+  }, [goal, line]);
+
   // The name they gave their character; the account's name only before there is one.
   const characterName = useIdentity((s) => s.identity?.name);
   const shownName = characterName || user?.displayName || user?.email || "Player";
   const initial = shownName.charAt(0).toUpperCase();
+
+  // At the door already: the "Enter" button says the rest.
+  const thereAlready = nearVenueId !== null && nearVenueId === goal;
 
   // "+N" floater on real earnings (server's coinsEarned, not a client guess).
   useEffect(
@@ -98,6 +118,19 @@ export function Hud({
           <div className="rounded-2xl border border-gold/40 bg-surface/85 px-4 py-2.5 backdrop-blur">
             <p className="text-[11px] uppercase tracking-widest text-muted">{objective.label}</p>
             <p className="mt-0.5 text-sm leading-relaxed text-text">{objective.line}</p>
+            {way && !thereAlready && (
+              <button
+                onClick={() => {
+                  const w = useWorldStore.getState();
+                  audio.play("ui_click");
+                  w.setDestination(way);
+                  w.requestWalk(true);
+                }}
+                className="pointer-events-auto mt-1 text-sm font-medium text-gold hover:brightness-110"
+              >
+                Walk me there
+              </button>
+            )}
           </div>
         </div>
       )}

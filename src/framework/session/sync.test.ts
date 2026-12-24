@@ -224,6 +224,60 @@ describe("the write schedule", () => {
   });
 });
 
+// A save slot loaded, or the game restarted, in one browser while another still
+// held the later game. The second used to push it back, and the player got
+// chapters from one game with no bank account from the other.
+describe("a game loaded or restarted in another browser", () => {
+  const envelope = (rev: number, blob: unknown, updatedAt: string) => ({
+    rev,
+    blob,
+    updatedAt,
+    buildingId: CAFE,
+  });
+  const playTo = async (rev: number) => {
+    const put = vi
+      .spyOn(api, "putBuildingState")
+      .mockResolvedValue({ ok: true, rev, updatedAt: "2026-12-22T09:00:00Z" });
+    vi.spyOn(api, "getBeaconToken").mockResolvedValue({ beaconToken: "t", expiresAt: "" });
+    writeSessionNow(CAFE, { chapters: [1, 2, 3, 4] });
+    await vi.advanceTimersByTimeAsync(0);
+    resetSessionSync(); // the page is opened again, days later
+    put.mockClear();
+    return put;
+  };
+
+  it("takes the loaded save, although what we hold is newer by the clock", async () => {
+    const put = await playTo(9);
+    vi.spyOn(api, "getBuildingState").mockResolvedValue(
+      envelope(3, { chapters: [1] }, "2026-12-20T09:00:00Z"),
+    );
+    await hydrateSession(CAFE);
+    expect(readSession(CAFE)).toEqual({ chapters: [1] });
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("starts clean after a restart, and sends nothing old back up", async () => {
+    const put = await playTo(9);
+    vi.spyOn(api, "getBuildingState").mockResolvedValue(envelope(0, null, ""));
+    await hydrateSession(CAFE);
+    expect(readSession(CAFE)).toBeNull();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("still sends up play the server has never seen", async () => {
+    const put = vi.spyOn(api, "putBuildingState").mockRejectedValue(new Error("offline"));
+    vi.spyOn(api, "getBeaconToken").mockResolvedValue({ beaconToken: "t", expiresAt: "" });
+    writeSessionNow(CAFE, { chapters: [1] });
+    await vi.advanceTimersByTimeAsync(0);
+    resetSessionSync();
+    put.mockClear();
+    vi.spyOn(api, "getBuildingState").mockResolvedValue(envelope(0, null, ""));
+    await hydrateSession(CAFE);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(readSession(CAFE)).toEqual({ chapters: [1] });
+  });
+});
+
 describe("the way out", () => {
   it("goes by sendBeacon, carrying the token in the body", async () => {
     vi.spyOn(api, "getBuildingState").mockResolvedValue({
@@ -262,6 +316,30 @@ describe("the way out", () => {
     expect(sent[0].url).toContain("/api/v1/city/buildings/cafe/state");
     const body = JSON.parse(sent[0].body);
     expect(body).toMatchObject({ rev: 2, beaconToken: "beacon-1", blob: { missionOrder: 4 } });
+  });
+
+  it("uses each token once, and saves the next exit the ordinary way", async () => {
+    vi.spyOn(api, "getBuildingState").mockResolvedValue({
+      rev: 2,
+      blob: null,
+      updatedAt: "",
+      buildingId: CAFE,
+    });
+    vi.spyOn(api, "getBeaconToken").mockResolvedValue({ beaconToken: "beacon-1", expiresAt: "" });
+    const put = vi
+      .spyOn(api, "putBuildingState")
+      .mockResolvedValue({ ok: true, rev: 3, updatedAt: "" } as never);
+    await hydrateSession(CAFE);
+    const beacon = vi.fn(() => true);
+    vi.stubGlobal("navigator", { sendBeacon: beacon });
+
+    flushSession(CAFE, { step: 1 });
+    flushSession(CAFE, { step: 2 });
+
+    // The server would refuse the same token twice, and nobody would hear about it.
+    expect(beacon).toHaveBeenCalledTimes(1);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put.mock.calls[0][2]).toEqual({ step: 2 });
   });
 
   // No token, or a browser that refuses the beacon: the season still has to

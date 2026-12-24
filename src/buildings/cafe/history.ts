@@ -23,6 +23,7 @@
 
 import { ROLE_LABEL, stageById, type Scene, type Stage } from "./journey";
 import { treeFor } from "./trees";
+import { whoSaid } from "./candidates";
 import type { Answer, Decision, StageRecord, TranscriptEntry } from "./journeySession";
 
 /** One question as the history panel shows it. */
@@ -74,12 +75,24 @@ export function transcriptFor(
     }
     const choice = units.find((u) => u.unitId === sc.unitId)?.choice;
     const text = choice ? sceneChoiceText(sc, choice) : "";
-    if (text) out.push({ unitId: sc.unitId, answer: text });
+    // An interview you gave: the words are theirs, and what you did was back them.
+    const said = choice ? whoSaid(stage, sc.unitId, choice) : null;
+    if (text) {
+      out.push({
+        unitId: sc.unitId,
+        answer: said ? `You backed ${said.name}: “${text}”` : text,
+      });
+    }
   }
   for (const t of stage.trees ?? []) {
     const choice = units.find((u) => u.unitId === t.unitId)?.choice;
     const text = choice ? treeChoiceText(t.activityId, choice) : "";
     if (text) out.push({ unitId: t.unitId, answer: text });
+  }
+  const picked = units.find((u) => u.unitId === stage.pickUnitId)?.choice;
+  const successor = stage.successors?.find((c) => c.key === picked);
+  if (stage.pickUnitId && successor) {
+    out.push({ unitId: stage.pickUnitId, answer: successor.name });
   }
   return out;
 }
@@ -146,6 +159,7 @@ export function historyPhases(records: readonly StageRecord[]): HistoryPhase[] {
 }
 
 function promptFor(stage: Stage, unitId: string): { title?: string; prompt: string } | null {
+  if (unitId === stage.pickUnitId) return { title: stage.title, prompt: "Who did you hand it to?" };
   for (const q of stage.questions ?? []) {
     if (q.unitId === unitId) return { prompt: q.prompt };
   }

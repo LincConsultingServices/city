@@ -18,8 +18,10 @@ import { create } from "zustand";
 import { audio } from "@/framework/audio/audioManager";
 import { firstName } from "@/framework/player/identity";
 import type { Cell } from "@/lib/pathfinding";
-import { GATES, SPAWN, zoneAt, type GateId, type ZoneId } from "./room";
+import { GATES, SPAWN, STATIONS, zoneAt, type GateId, type ZoneId } from "./room";
 import { castById, type CastId } from "./cast";
+import { resetDispute } from "./dispute";
+import { resetInterview } from "./candidates";
 import { START_STAGE, stageById, type Stage } from "./journey";
 import {
   announcementFor,
@@ -66,6 +68,11 @@ interface RoomState {
    */
   acceptedStageId: string | null;
   /**
+   * Where the player should be standing, asked for by the room and taken up by
+   * the canvas on its next frame. For arriving somewhere without the walk.
+   */
+  placeAt: Cell | null;
+  /**
    * The shift the player has been briefed on by its host. A shift is not
    * started by talking to Priya: she tells you what the shift is, and you start
    * it yourself at the counter (see `startsAtStation`).
@@ -104,6 +111,7 @@ export const useRoomStore = create<RoomState>((set) => ({
   flapOpen: false,
   walkTo: null,
   inputLocked: false,
+  placeAt: null,
   acceptedStageId: null,
   briefedStageId: null,
   customerAtTill: null,
@@ -167,6 +175,8 @@ export function toggleFlap(): boolean {
  */
 export function resetRoomState(world: World): void {
   resetSpoken();
+  resetDispute();
+  resetInterview();
   useRoomStore.setState({
     charCell: { ...SPAWN },
     zoneId: zoneAt(SPAWN).id,
@@ -179,6 +189,7 @@ export function resetRoomState(world: World): void {
     walkTo: null,
     inputLocked: false,
     acceptedStageId: null,
+    placeAt: null,
     briefedStageId: null,
     customerAtTill: null,
     world,
@@ -336,6 +347,16 @@ export function acceptStage(stageId: string): void {
 }
 
 /**
+ * Carry on with a stage you had already started, from where it is worked: the
+ * table when you run the place. People come to you there, so somebody coming
+ * back in from the street must not be left holding meetings on the doormat.
+ */
+export function takeYourPlace(stageId: string): void {
+  const station = STATIONS.find((s) => s.id === stageById(stageId)?.station);
+  if (station) useRoomStore.setState({ placeAt: { ...station.cell } });
+}
+
+/**
  * The briefing is heard: the shift now waits for you at its station. The till
  * and the pass are behind the counter, so the flap is lifted for you on the way.
  */
@@ -381,12 +402,13 @@ export function writeWorld(patch: WorldPatch): void {
  */
 const spokenCount = new Map<CastId, number>();
 
-export function speakTo(id: CastId): void {
+export function speakTo(id: CastId, candidate = false): void {
   const member = castById(id);
-  if (!member || member.ambientLines.length === 0) return;
+  const lines = (candidate && member?.candidateLines) || member?.ambientLines;
+  if (!member || !lines?.length) return;
   const n = spokenCount.get(id) ?? 0;
   spokenCount.set(id, n + 1);
-  const line = member.ambientLines[n % member.ambientLines.length];
+  const line = lines[n % lines.length];
   const s = useRoomStore.getState();
   audio.play("ui_open");
   s.setSpeaking(id, line);

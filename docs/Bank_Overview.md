@@ -34,7 +34,7 @@ It is built as **ten chapters**, a prologue and an epilogue. Each chapter is spe
 1. **The bank explains; it never advises.** Staff say how things work and what they cost, never "you should". Choices are never marked right or wrong.
 2. **The bank never charges a fee.** No account fees, minimum balances, penalties or bounce fees. Loans charge interest, because that is the lesson.
 3. **The money is real in the game.** The server calculates every figure.
-4. **Game rates, real ideas.** Rates are much faster than a real bank's so results show quickly. Today **1 bank month = 1 real day** (see "What's left").
+4. **Game rates, real ideas.** Rates are much higher than a real bank's so results show quickly. **Months pass when a chapter is finished, never by real time** (12 in all: chapter 4 one, 5 one, 6 two, 7 three, 8 three, 9 two). A "3 months later…" card shows what they did. After the review, a **Close the month** button carries on for as long as a deposit or loan is running.
 5. **Dollars, and ideas found in most countries.** No country-specific systems.
 
 Two safety rules sit on top: **the game never asks for a PIN outside the bank's own keypad**, and the scam text has **no box to type anything into**.
@@ -46,11 +46,11 @@ Two safety rules sit on top: **the game never asks for a PIN outside the bank's 
 | #   | Chapter               | Where                        | Who                  | The player does                                                                                | It counts as done when…                                                            | Badge                                  |
 | --- | --------------------- | ---------------------------- | -------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------- |
 | —   | Prologue              | The street                   | City guide           | Walks to the bank with café pay                                                                | —                                                                                  | —                                      |
-| 1   | Welcome to Meridian   | Welcome desk, ticket machine | Rosa                 | Hears what a bank is for, takes the guided tour, takes a ticket                                | The account is open                                                                | —                                      |
+| 1   | Welcome to Meridian   | Welcome desk, ticket machine | Rosa                 | Walks round the bank with Rosa, or skips the tour                                              | The tour is finished, ended or skipped                                             | —                                      |
 | 2   | Your first account    | New Accounts                 | Daniel               | Shows the right ID, fills in the form, picks savings or current, sets a PIN, collects the card | The card is issued                                                                 | First Account                          |
 | 3   | Cash in, cash out     | Window 1, passbook printer   | Mei                  | Fills in a deposit slip, pays in, takes some out, prints the passbook                          | A deposit **and** a printed passbook                                               | Money in the Bank                      |
-| 4   | Cheques               | Window 2, drop box           | Omar, Marcus, Daniel | Pays in Marcus's $150 cheque, writes a cheque, spots the bad ones                              | A cheque has cleared **and** Omar's "spot the bad cheque" is done                  | Cleared!                               |
-| 5   | The ATM and your card | The ATMs                     | Ben                  | Card, PIN (keypad covered), balance, cash out                                                  | The ATM has been used                                                              | —                                      |
+| 4   | The ATM and your card | The ATMs                     | Ben                  | Card, PIN (keypad covered), balance, cash out                                                  | Cash has been taken out                                                            | —                                      |
+| 5   | Cheques               | Window 2, drop box           | Omar, Marcus, Daniel | Pays in Marcus's $150 cheque, writes a cheque, spots the bad ones                              | A cheque has cleared **and** Omar's "spot the bad cheque" is done                  | Cleared!                               |
 | 6   | Moving money          | New Accounts                 | Daniel               | Sends a transfer (with the name check), or turns on salary into the account                    | A transfer, or salary to the account                                               | —                                      |
 | 7   | Making money grow     | Savings & Deposits           | Farah                | Uses the calculator with their own numbers; may open a fixed or recurring deposit              | A deposit of their own, **or** the calculator used with their own amount or length | Saver (when a deposit runs to the end) |
 | 8   | Borrowing             | Loans                        | Sofia                | Reads their credit score, sees what a loan would cost; may borrow                              | A loan of their own, **or** the score **and** a loan's full cost seen              | Debt-Free (when a loan is repaid)      |
@@ -60,7 +60,7 @@ Two safety rules sit on top: **the game never asks for a PIN outside the bank's 
 
 **Order.** Chapters 1–3 come first. The "Next" card then leads through 4 → 5 → 6 → 7 → 8, then a heads-up that the phone will buzz, then Mr Hale. Mr Hale's review opens once **chapters 2–8** are done.
 
-**When the scam text arrives.** The next time the player is out on the street after finishing chapter 8, or one bank month after the card was issued, whichever comes first.
+**When the scam text arrives.** The next time the player is out on the street after finishing chapter 8.
 
 **Nobody has to save or borrow.** Chapters 7 and 8 can be finished just by understanding the product (the calculator, the loan cost). Opening a deposit or taking a loan is always the player's choice.
 
@@ -70,7 +70,7 @@ Two safety rules sit on top: **the game never asks for a PIN outside the bank's 
 - **"Bank journey 7 / 10 · see what's left"** opens the chapter list: ticks for done chapters, an **Up next** tag, and one line on how to finish each remaining chapter.
 - **Quick checks**: after each chapter, its staff member offers 2–3 questions ("Take the quick check" or "Later"). Only the first result is kept; no money depends on it.
 - **Desk introductions**: walking up to a desk shows who sits there and what they do; pressing E opens their options.
-- **Rosa's tour**: "Show me around" at the welcome desk pans the camera to each place as she names it.
+- **Rosa's tour** is optional. "Skip the tour" is on the first card, at her desk, and "End the tour" is there all the way round. Skipping it finishes chapter 1 and opens Daniel's desk; "Show me around" gives it again on any visit.
 
 ---
 
@@ -105,7 +105,7 @@ The full script, with every line and every quick-check question, is in **Bank_Jo
 | **Sofia Reyes**    | Loans officer    | Loans                         | 8       | Straight-talking. Credit score, loan cost, instalments, good and bad debt                                                |
 | **Gregory Hale**   | Branch manager   | The glass office              | 10      | Steady, "a bank runs on trust". The review, the summary card, your year in money                                         |
 | **Ben Carter**     | Security guard   | The entrance                  | 5, 9    | Has seen every trick. PIN safety, the ATM, a word if you ignored the scam                                                |
-| **Marcus Ofori**   | The café regular | Walks in                      | 4       | Brings the $150 cheque for the pastries: the link back to the café                                                       |
+| **Marcus Ofori**   | The café regular | Walks in                      | 5       | Brings the $150 cheque for the pastries: the link back to the café                                                       |
 | **Customers**      | —                | All over the hall             | —       | Three who stay put (one at an ATM, two waiting) and others who walk in, take a ticket, wait, go to the counter and leave |
 
 The staff are the same art style as the café's people, in Meridian's blue uniform. Each has a portrait, a few spoken lines when you walk up, and their own desk options.
@@ -166,17 +166,18 @@ Every piece of logic has tests next to it (`*.test.ts`).
 
 ### On the server (`academy-backend`)
 
-| File                                                           | What it does                                                                                      |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `internal/bank/rules.go`                                       | Rates, limits, terms, the credit score rules                                                      |
-| `internal/bank/deposits.go`, `loans.go`, `payees.go`           | How deposits and loans grow month by month; the city's payee directory                            |
-| `services/bank_service.go`                                     | Accounts, deposits, withdrawals, statements, monthly settling (interest, instalments, maturities) |
-| `services/bank_card.go`, `bank_safety.go`                      | Card and PIN, ATM, lost card, the scam answers                                                    |
-| `services/bank_cheque.go`                                      | Marcus's cheque, cheque books, writing, clearing (about 2 minutes)                                |
-| `services/bank_deposit.go`, `bank_loan.go`, `bank_payments.go` | Fixed and recurring deposits, loans, transfers and salary                                         |
-| `services/bank_review.go`                                      | Mr Hale's review, graded by AI or by rules                                                        |
-| `services/bank_badges.go`                                      | The seven bank badges                                                                             |
-| `handlers/bank_handler.go`                                     | The bank's web routes (about 28: `/api/v1/bank/...`)                                              |
+| File                                                           | What it does                                                                                       |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `internal/bank/rules.go`                                       | Rates, limits, terms, the credit score rules                                                       |
+| `internal/bank/deposits.go`, `loans.go`, `payees.go`           | How deposits and loans grow month by month; the city's payee directory                             |
+| `services/bank_service.go`                                     | Accounts, deposits, withdrawals, statements, cheque clearing                                       |
+| `services/bank_time.go`                                        | Which chapter passes how many months, and what each month does (interest, maturities, instalments) |
+| `services/bank_card.go`, `bank_safety.go`                      | Card and PIN, ATM, lost card, the scam answers                                                     |
+| `services/bank_cheque.go`                                      | Marcus's cheque, cheque books, writing, clearing (about 2 minutes)                                 |
+| `services/bank_deposit.go`, `bank_loan.go`, `bank_payments.go` | Fixed and recurring deposits, loans, transfers and salary                                          |
+| `services/bank_review.go`                                      | Mr Hale's review, graded by AI or by rules                                                         |
+| `services/bank_badges.go`                                      | The seven bank badges                                                                              |
+| `handlers/bank_handler.go`                                     | The bank's web routes (about 28: `/api/v1/bank/...`)                                               |
 
 ---
 
@@ -184,11 +185,11 @@ Every piece of logic has tests next to it (`*.test.ts`).
 
 | Product               | Rule                                                                                            |
 | --------------------- | ----------------------------------------------------------------------------------------------- |
-| **Savings account**   | 1% a month, compounding, paid at the end of each bank month. No minimum                         |
+| **Savings account**   | 1% a month, compounding, paid at the end of each month. No minimum                              |
 | **Current account**   | No interest. One free switch of account type                                                    |
 | **Fixed deposit**     | 3 months 1.5% · 6 months 2% · 12 months 2.5% a month. From $100. Break early: savings rate only |
 | **Recurring deposit** | 2% a month, $20–$200 a month for 6 or 12 months. A short month is skipped, no charge            |
-| **Loans**             | 3, 6 or 12 months, from $100. Opens once the account is one bank month old                      |
+| **Loans**             | 3, 6 or 12 months, from $100. Opens once the account is one month old                           |
 | **ATM**               | $10 notes, up to $500 at a time. Three wrong PINs lock the card for a few minutes               |
 | **Cheques**           | Clear in about 2 minutes. Stale after about 6 months                                            |
 
@@ -210,7 +211,7 @@ Every piece of logic has tests next to it (`*.test.ts`).
 | ----------------- | -------------------------------------------- | ------- |
 | First Account     | The account opens                            | 2       |
 | Money in the Bank | The first deposit                            | 3       |
-| Cleared!          | A paid-in cheque clears                      | 4       |
+| Cleared!          | A paid-in cheque clears                      | 5       |
 | Saver             | A fixed or recurring deposit runs to the end | 7       |
 | Debt-Free         | A loan is repaid in full                     | 8       |
 | Scam Spotter      | The scam text is reported to the bank        | 9       |
@@ -222,11 +223,9 @@ Each bank badge also pays **$25** into the player's cash.
 
 ## 10. What's left
 
-| Item                 | Why it matters                                                                                                                                         | Status                                                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| **The time problem** | 1 bank month = 1 real day, so fixed deposits, recurring deposits and loans take 3–12 real days, and the Saver and Debt-Free badges with them           | 🔴 Needs a decision (options: a "Close the month" button, city day = bank month, each visit = a month, a time-lapse preview) |
-| **Test with Gemini** | Mr Hale's review has only been graded by the built-in rules so far                                                                                     | 🟡 To do                                                                                                                     |
-| **Ship**             | The newest work (review, guidance to the end, chapters 7–8 rules, scam timing, fixes) is only on this computer                                         | 🟡 Commit, deploy the server, then the game                                                                                  |
-| **Parked ideas**     | Bank clock, leaving summary, passbook milestone notes, badge pop-up covering Mr Hale's card                                                            | 🟡 Your call                                                                                                                 |
-| **Script v2**        | A personal goal from chapter 1, real-life money moments (payday, a bill, an emergency), mistakes you recover from, more scam types, fees and inflation | 💡 Proposed                                                                                                                  |
-| **Script note**      | Bank_Journey_Script.md still says the scam text comes "one bank month after your card"; it now also comes as soon as chapter 8 is done                 | 🟡 Small doc update                                                                                                          |
+| Item                 | Why it matters                                                                                                                                         | Status                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| **Test with Gemini** | Mr Hale's review has only been graded by the built-in rules so far                                                                                     | 🟡 To do                                    |
+| **Ship**             | The newest work (review, guidance to the end, chapters 7–8 rules, scam timing, fixes) is only on this computer                                         | 🟡 Commit, deploy the server, then the game |
+| **Parked ideas**     | Bank clock, leaving summary, passbook milestone notes, badge pop-up covering Mr Hale's card                                                            | 🟡 Your call                                |
+| **Script v2**        | A personal goal from chapter 1, real-life money moments (payday, a bill, an emergency), mistakes you recover from, more scam types, fees and inflation | 💡 Proposed                                 |

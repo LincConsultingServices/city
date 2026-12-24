@@ -5,6 +5,7 @@ import { events } from "@/framework/events";
 import { useEconomyStore } from "@/framework/economy/economyStore";
 import type { LevelActivity, ResultPayload, SubmitResponse } from "@/framework/api/schemas";
 import { ACTIVITY_CONTENT } from "./content";
+import { kindOf } from "./kinds";
 import { McqRenderer } from "./renderers/McqRenderer";
 import { MiniSimRenderer } from "./renderers/MiniSimRenderer";
 import { DragMatchRenderer } from "./renderers/DragMatchRenderer";
@@ -121,7 +122,7 @@ export function PlayerShell({
         <div>
           <h2 className="font-display text-xl font-semibold text-text">{activity.title}</h2>
           <p className="text-xs text-muted">
-            {venueName} · {activity.competencyCode} · {activity.level} · {activity.activityType}
+            {venueName} · {kindOf(activity.activityType)}
           </p>
         </div>
         <button

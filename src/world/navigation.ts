@@ -99,6 +99,11 @@ export function hasArrived(at: Cell, dest: Destination): boolean {
   return manhattan(at, dest.cell) <= ARRIVE_CELLS;
 }
 
+/** Close enough that pointing the way would be pointing at your feet. */
+export function isBeside(at: Cell, dest: Destination): boolean {
+  return manhattan(at, dest.cell) <= 4;
+}
+
 /** The walking route from `from` to the destination, start cell included. Empty if none. */
 export function routeTo(from: Cell, dest: Destination): Cell[] {
   return findPath(cityGrid, from, dest.cell);

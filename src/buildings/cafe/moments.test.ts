@@ -1,14 +1,7 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import { STAGES, stageById } from "./journey";
 import { OPENING_WORLD } from "./world";
-import {
-  promotionFor,
-  readingLines,
-  recapFor,
-  revenueTrail,
-  roomLines,
-  signedMoney,
-} from "./moments";
+import { promotionFor, readingLines, recapFor, leftTrail, roomLines, signedMoney } from "./moments";
 import { lookAt, readingFor } from "./lookSpots";
 import { clearDraft, loadDraft, saveDraft } from "./drafts";
 import { isSendKey } from "./answerKeys";
@@ -65,15 +58,15 @@ describe("the end of a month", () => {
   });
 
   it("draws the line from the levels only, latest close of each, in play order", () => {
-    const trail = revenueTrail([
-      { stageId: "cafe.interview", attemptNo: 1, revenue: 0, entries: [] },
-      { stageId: "cafe.l2", attemptNo: 1, revenue: 900, entries: [] },
-      { stageId: "cafe.l1", attemptNo: 1, revenue: 400, entries: [] },
-      { stageId: "cafe.l1", attemptNo: 2, revenue: 500, entries: [] },
+    const trail = leftTrail([
+      { stageId: "cafe.interview", attemptNo: 1, left: 0, entries: [] },
+      { stageId: "cafe.l2", attemptNo: 1, left: 900, entries: [] },
+      { stageId: "cafe.l1", attemptNo: 1, left: 400, entries: [] },
+      { stageId: "cafe.l1", attemptNo: 2, left: 500, entries: [] },
       // An offline close has no figure, and is left off rather than drawn as zero.
       { stageId: "cafe.l3", attemptNo: 1, entries: [] },
     ]);
-    expect(trail.map((p) => [p.stageId, p.revenue])).toEqual([
+    expect(trail.map((p) => [p.stageId, p.left])).toEqual([
       ["cafe.l1", 500],
       ["cafe.l2", 900],
     ]);
@@ -103,6 +96,22 @@ describe("coming back", () => {
     expect(r?.posting).toBe("Employee");
     expect(r?.last).toBe("You finished The Counter.");
     expect(r?.next).toBe("Your First Review: Owen is waiting for you at the table.");
+  });
+
+  it("sends you where the room does: the host's word first, or the table", () => {
+    const at = (stageId: string, index: number, extra = {}) =>
+      recapFor({ stageId, index, role: "ceo", history: [], ...extra })?.next;
+    // Tomas is behind the counter, not at the table the stage is worked from.
+    expect(at("cafe.l3", 0)).toBe("Running It: Tomas wants a word before you start.");
+    expect(at("cafe.l3", 2)).toMatch(/where you left off\. Tomas wants a word before you start\.$/);
+    // Coming back from the truck carries straight on, with nobody to see first.
+    expect(at("cafe.l3", 2, { truck: { done: [] } })).toMatch(/where you left off\.$/);
+    expect(at("cafe.succession", 0)).toBe("Who Gets It: Go to the table when you're ready.");
+  });
+
+  it("counts choosing the successor as part of the chapter", () => {
+    const r = recapFor({ stageId: "cafe.succession", index: 2, role: "ceo", history: [] });
+    expect(r?.last).toMatch(/2 of 3 done/);
   });
 
   it("tells somebody at a gate that there is news", () => {
@@ -167,7 +176,7 @@ describe("the career card", () => {
       role: "branch_manager",
       decisions: 9,
       answers: 8,
-      revenue: -150,
+      left: -150,
       salary: null,
       when: new Date(2026, 11, 16),
     });

@@ -9,6 +9,7 @@
 // second tab having already answered is a resolution, not a conflict.
 import { api } from "@/framework/api";
 import { loadJson, saveJson } from "@/lib/persist";
+import { ownKey } from "@/framework/auth/owner";
 import { activeTrack, setTrack, type Track } from "./track";
 
 export interface CityBlob {
@@ -20,7 +21,8 @@ export interface CityBlob {
   character?: unknown;
 }
 
-const MIRROR = "city.state";
+/** This browser's copy, under the player's own key. */
+export const cityMirrorKey = (): string => ownKey("city.state");
 
 interface Mirror {
   rev: number;
@@ -34,13 +36,13 @@ let rev = 0;
 let blob: CityBlob = {};
 /**
  * What the SERVER held on hydrate, before this browser's mirror was merged in.
- * The mirror is not scoped to an account, so anything that must belong to this
- * player — their character — is read from here, never from the merged blob.
+ * Anything that must belong to this player — their character — is read from
+ * here, never from the merged blob.
  */
 let serverBlob: CityBlob | null = null;
 
 function readMirror(): void {
-  const m = loadJson<Mirror>(MIRROR, isMirror);
+  const m = loadJson<Mirror>(cityMirrorKey(), isMirror);
   if (m) {
     rev = m.rev;
     blob = m.blob ?? {};
@@ -48,7 +50,7 @@ function readMirror(): void {
 }
 
 function writeMirror(): void {
-  saveJson(MIRROR, { rev, blob });
+  saveJson(cityMirrorKey(), { rev, blob });
 }
 
 const isTrack = (v: unknown): v is Track => v === "SCA" || v === "SCB";
@@ -83,8 +85,8 @@ async function doHydrate(): Promise<void> {
     const server = (envelope.blob ?? {}) as CityBlob;
     serverBlob = server;
     blob = { ...blob, ...server };
-    // A character in the mirror but not on the account is another account's
-    // (the mirror is per browser): never let it ride along on the next write.
+    // A character in the mirror but not on the account did not come from this
+    // account: never let it ride along on the next write.
     if (server.character === undefined) delete blob.character;
     writeMirror();
 

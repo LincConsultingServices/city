@@ -20,21 +20,11 @@ const primary =
 const secondary =
   "rounded-full border border-line/70 px-4 py-2 text-sm text-muted hover:border-gold/60 hover:text-text disabled:opacity-60";
 
-/** How often the street checks whether the text has arrived. */
-const CHECK_EVERY_MS = 20_000;
-
 export function ScamText() {
   const account = useBankStore((s) => s.account);
-  const monthHours = useBankStore((s) => s.rules?.monthHours);
-  const [now, setNow] = useState(() => Date.now());
   const [open, setOpen] = useState(false);
   const [answered, setAnswered] = useState<ScamAction | null>(null);
   const buzzed = useRef(false);
-
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), CHECK_EVERY_MS);
-    return () => window.clearInterval(t);
-  }, []);
 
   // The chapters you have done in the bank decide when it comes, so read them
   // here too: a player who reloads on the street has not been inside yet.
@@ -52,9 +42,9 @@ export function ScamText() {
     };
   }, [stillComing]);
 
-  const waiting = scamWaiting(account, monthHours, now, borrowingDone);
+  const waiting = scamWaiting(account, borrowingDone);
 
-  // One buzz when it arrives, not one per check.
+  // One buzz when it arrives.
   useEffect(() => {
     if (waiting && !buzzed.current) {
       buzzed.current = true;

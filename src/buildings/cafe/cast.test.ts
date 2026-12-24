@@ -223,7 +223,7 @@ describe("what the cast says", () => {
     const verdicts =
       /\b(well done|good (call|job|choice)|nice one|mistake|you should have|the better|the right (call|choice)|wisely|unfortunately|correct)\b/i;
     for (const m of CAST) {
-      for (const line of m.ambientLines) {
+      for (const line of [...m.ambientLines, ...(m.candidateLines ?? [])]) {
         expect(verdicts.test(line), `${m.id} passes judgement: "${line}"`).toBe(false);
       }
     }

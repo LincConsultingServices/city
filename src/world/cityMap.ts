@@ -386,10 +386,23 @@ const blocked = new Set<string>([
   ...PROPS.filter((p) => p.blocking).map((p) => `${p.cell.x},${p.cell.y}`),
 ]);
 
+/** Cells under something parked for now, rather than built: Ray's truck. */
+const parked = new Set<string>();
+export function setParked(cells: readonly Cell[]): void {
+  parked.clear();
+  for (const c of cells) parked.add(`${c.x},${c.y}`);
+}
+
 export const cityGrid: Grid = {
   width: GRID_W,
   height: GRID_H,
-  isWalkable: (x, y) => x >= 0 && y >= 0 && x < GRID_W && y < GRID_H && !blocked.has(`${x},${y}`),
+  isWalkable: (x, y) =>
+    x >= 0 &&
+    y >= 0 &&
+    x < GRID_W &&
+    y < GRID_H &&
+    !blocked.has(`${x},${y}`) &&
+    !parked.has(`${x},${y}`),
 };
 
 /** Road cells that get a crosswalk texture: the road cell straight out from each

@@ -33,7 +33,16 @@ import {
   towards,
   type Figure,
 } from "./scene";
-import { ROOM_H, ROOM_W, SPAWN, exitNear, makeRoomGrid, stationById, stationNear } from "./room";
+import {
+  ROOM_H,
+  ROOM_W,
+  SEAT,
+  SPAWN,
+  exitNear,
+  makeRoomGrid,
+  stationById,
+  stationNear,
+} from "./room";
 import { actHere, ticketLabel, useRoomStore } from "./roomStore";
 import { STAFF, STILL_CUSTOMERS, WALKING_CUSTOMERS, type StaffMember } from "./cast";
 
@@ -66,6 +75,8 @@ const ROOM_BOUNDS = (() => {
 const NOTICE_RANGE = 2; // cells — how close before staff turn to you
 /** How high over the floor the "go here" chevron floats, in world pixels: just above a head. */
 const GUIDE_ARROW_Y = 46;
+/** Where a sitting player's feet hang, over the bench's cell, in world pixels. */
+const SEAT_HEIGHT = 9;
 const MOVE_KEYS = new Set(["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright"]);
 
 /** A customer walking their loop of errands. */
@@ -369,6 +380,11 @@ export function BankCanvas({ onReady }: { onReady?: () => void }) {
       let stepClock = 0;
       let lastStepFrame = 0;
       let elapsed = 0;
+      /** How far down onto the bench you are: 0 standing, 1 sitting. */
+      let sit = 0;
+      const seatCell = mapToWorld(SEAT.x, SEAT.y);
+      const seatAt = { x: seatCell.x, y: seatCell.y - SEAT_HEIGHT };
+      const usesWheelchair = paletteFor(currentIdentity(), "casual").wheelchair === true;
       let lastW = 0;
       let lastH = 0;
       let zoom = 1;
@@ -449,6 +465,12 @@ export function BankCanvas({ onReady }: { onReady?: () => void }) {
           if (keys.has("w") || keys.has("arrowup")) dy -= 1;
         }
 
+        // Setting off in any direction gets you up off the bench.
+        const wasSeated = useRoomStore.getState().seated;
+        if (wasSeated && !locked && (dx !== 0 || dy !== 0 || pathTargets.length > 0))
+          useRoomStore.getState().setSeated(false);
+        const seated = useRoomStore.getState().seated;
+
         if (dx !== 0 || dy !== 0) {
           pathTargets = [];
           pathLine.clear();
@@ -499,12 +521,26 @@ export function BankCanvas({ onReady }: { onReady?: () => void }) {
           stepClock = 0;
           charBody.texture = playerTex.idle[facing];
           charBody.position.y = 0;
-          if (!reduced) charBody.scale.y = 1 + 0.012 * Math.sin(elapsed * 2);
+          charBody.scale.y = reduced ? 1 : 1 + 0.012 * Math.sin(elapsed * 2);
         }
         charBody.scale.x = facing === "W" ? -1 : 1;
 
+        // Down onto the bench, or up off it. The cell you stand on never changes:
+        // only the figure moves, so everything about where you are still holds.
+        const toSeat = seated && !usesWheelchair ? 1 : 0;
+        sit = reduced ? toSeat : sit + (toSeat - sit) * Math.min(1, dt * 12);
+        if (Math.abs(toSeat - sit) < 0.01) sit = toSeat;
+        if (seated) facing = "S";
+        if (sit > 0) {
+          charBody.scale.y *= 1 - 0.18 * sit;
+          charShadow.alpha = 1 - sit;
+        } else charShadow.alpha = 1;
+
         const cell = roundCell(worldToMap(charPixel.x, charPixel.y));
-        char.position.set(charPixel.x, charPixel.y);
+        char.position.set(
+          charPixel.x + (seatAt.x - charPixel.x) * sit,
+          charPixel.y + (seatAt.y - charPixel.y) * sit,
+        );
         char.zIndex = cell.x + cell.y + Z_PLAYER;
 
         if (cell.x !== curCell.x || cell.y !== curCell.y) {

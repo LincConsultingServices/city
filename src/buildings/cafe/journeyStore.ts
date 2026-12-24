@@ -20,6 +20,7 @@
 import { create } from "zustand";
 import { api, type JourneyStageResult } from "@/framework/api";
 import { useEconomyStore } from "@/framework/economy/economyStore";
+import { loadBank } from "@/framework/bank/bankStore";
 import { events } from "@/framework/events";
 import { CLIENT_VERSION } from "@/framework/config/appConfig";
 import { activityIdFor, trackOrDefault } from "@/framework/city/track";
@@ -59,6 +60,16 @@ import {
 import { transcriptFor } from "./history";
 import { followupFor } from "./followups";
 import { applyPatch, type World, type WorldPatch } from "./world";
+import { DISPUTE_UNIT } from "./dispute";
+import { TRUCK_UNIT } from "./truckLevel";
+import { isInterview } from "./candidates";
+import {
+  refreshTruck,
+  truckStep,
+  useTruck,
+  type TruckStep,
+  type TruckTask,
+} from "@/framework/city/foodTruck";
 import { treeFor } from "./trees";
 
 /** What a gate offers. Leaving is one of the three, not a failure state. */
@@ -79,6 +90,9 @@ export interface StageOutcome {
   coinsBanked: number;
   /** The career's salary, on the way out of the door. */
   salary?: JourneyStageResult["salary"] | null;
+  /** The pay for the level just closed, and what the café made of it. */
+  payslip?: JourneyStageResult["payslip"];
+  books?: JourneyStageResult["books"];
 }
 
 /**
@@ -167,11 +181,11 @@ export type StageItem =
 /** Everything a stage asks, in the order it asks it. */
 export function itemsOf(stage: Stage): StageItem[] {
   const out: StageItem[] = [];
-  // The pick comes first: you choose who to hand it to, then you interview them.
-  if (stage.pickUnitId) out.push({ kind: "pick", unitId: stage.pickUnitId });
   for (const question of stage.questions ?? []) out.push({ kind: "question", question });
   for (const scene of stage.scenes ?? []) out.push({ kind: "scene", scene });
   for (const tree of stage.trees ?? []) out.push({ kind: "tree", tree });
+  // The pick comes last: you interview them, and then you choose who gets it.
+  if (stage.pickUnitId) out.push({ kind: "pick", unitId: stage.pickUnitId });
   return out;
 }
 
@@ -194,11 +208,106 @@ export function currentScene(): Scene | undefined {
  * The scene or tree on screen, as somebody might walk up for it
  * (counterShift.ts): its unit id, and the scene's own speaker if it has one.
  */
-export function currentUnit(): { unitId: string; speaker?: string } | undefined {
+export function currentUnit(): { unitId: string; speaker?: string; outside?: boolean } | undefined {
   const item = currentItem();
   if (item?.kind === "scene") return { unitId: item.scene.unitId, speaker: item.scene.speaker };
-  if (item?.kind === "tree") return { unitId: item.tree.unitId };
+  if (item?.kind === "tree") return { unitId: item.tree.unitId, outside: truckNow() !== null };
   return undefined;
+}
+
+/**
+ * True while the scene on screen is the argument you go to in person
+ * (dispute.ts), from it starting until it is decided.
+ */
+export function disputeIsOn(): boolean {
+  const s = useJourneyStore.getState();
+  return (
+    currentUnit()?.unitId === DISPUTE_UNIT &&
+    s.consequence === null &&
+    s.sceneBeat === null &&
+    !s.decided.some((d) => d.unitId === DISPUTE_UNIT)
+  );
+}
+
+// ── The food truck, which is outside ─────────────────────────────────────────
+
+const onTruckUnit = (): boolean => {
+  const item = currentItem();
+  return item?.kind === "tree" && item.tree.unitId === TRUCK_UNIT;
+};
+
+/** Ray is due at your table with his request, and has not made it yet. */
+export function pitchIsDue(): boolean {
+  return onTruckUnit() && !useJourneyStore.getState().truck;
+}
+
+/** The step of the food truck level you are on, once Ray has made his pitch. */
+export function truckNow(): TruckStep | null {
+  return onTruckUnit() ? truckStep(useJourneyStore.getState()) : null;
+}
+
+/** You have heard him out. From here the level is outside. */
+export function hearPitch(): void {
+  if (!pitchIsDue()) return;
+  useJourneyStore.setState({ truck: { done: [] } });
+  saveNow();
+}
+
+/** One of the first Saturday's errands is done. */
+export function finishTruckTask(task: TruckTask): void {
+  const { truck } = useJourneyStore.getState();
+  if (!truck || truck.done.includes(task)) return;
+  useJourneyStore.setState({ truck: { ...truck, done: [...truck.done, task] } });
+  saveNow();
+}
+
+/** Whether the player is out on the street, so the level knows where it ended. */
+let outside = false;
+export function setOutside(on: boolean): void {
+  outside = on;
+}
+
+/** Back indoors after the level ended outside: the guide box can stop asking. */
+export function backInside(): void {
+  const { truck } = useJourneyStore.getState();
+  if (truck?.over !== "street") return;
+  useJourneyStore.setState({ truck: { ...truck, over: "inside" } });
+  saveNow();
+}
+
+/**
+ * Pick the career up from its save, on either side of the café's door.
+ *
+ * A scene with a third beat is the case that needs care. Both of its letters
+ * are already decided, so losing its place would ask the whole decision again
+ * and count it twice: the third beat goes back on screen if it is still owed,
+ * and the career moves on if it has been answered.
+ */
+export function resumeJourney(): Journey {
+  const saved = loadJourney() ?? freshJourney();
+  const held = useJourneyStore.getState().transferBeat;
+  useJourneyStore.setState({
+    ...saved,
+    truck: saved.truck,
+    consequence: null,
+    outcome: null,
+    closing: false,
+    transferBeat: null,
+  });
+  if (saved.taken.seed && saved.taken.follow) {
+    const item = currentItem();
+    const activityId = item?.kind === "tree" ? item.tree.activityId : null;
+    const beat =
+      !activityId || saved.taken.transfer
+        ? null
+        : held?.activityId === activityId
+          ? held
+          : fallbackTransferBeat(activityId);
+    useJourneyStore.setState({ transferBeat: beat, sceneBeat: null });
+    if (!beat) advance();
+  }
+  refreshTruck();
+  return saved;
 }
 
 /** The typed question on screen, if the current item is one. */
@@ -223,11 +332,19 @@ function snapshot(): Journey {
     unsent: s.unsent,
     history: s.history,
     beats: s.beats,
+    truck: s.truck,
   };
 }
 
-const saveNow = () => saveJourneyNow(snapshot());
-const saveSoon = () => saveJourney(snapshot());
+// The street reads the save, so it is told whenever the save moves.
+const saveNow = () => {
+  saveJourneyNow(snapshot());
+  refreshTruck();
+};
+const saveSoon = () => {
+  saveJourney(snapshot());
+  refreshTruck();
+};
 
 /** The way out. Immediate, and by beacon — the door is the last chance to write. */
 export function leave(): void {
@@ -265,6 +382,11 @@ export async function choose(letter: string): Promise<void> {
     consequence: scene.consequences?.[letter] ?? null,
   });
   saveNow();
+
+  // An answer you backed, not a thing you did: the writer is told a letter is
+  // what the player decided to do, and would narrate somebody else's words as
+  // yours. These keep their authored line, and ask no follow-up.
+  if (isInterview(scene.unitId)) return;
 
   // The generated question is asked for HERE rather than when the player
   // reaches it, so it is written while the consequence is still on screen being
@@ -743,6 +865,8 @@ export function answer(unitId: string, text: string): void {
  */
 export function advance(): void {
   const s = useJourneyStore.getState();
+  // Whatever conversation this was at the truck or with Priya, it is finished.
+  useTruck.setState({ open: null });
   if (s.taken.seed && !s.taken.follow) {
     useJourneyStore.setState({ consequence: null });
     saveSoon();
@@ -763,6 +887,9 @@ export function advance(): void {
   useJourneyStore.setState({
     index: s.index + 1,
     consequence: null,
+    ...(onTruckUnit() && s.truck
+      ? { truck: { ...s.truck, over: outside ? ("street" as const) : ("inside" as const) } }
+      : {}),
     taken: {},
     transferBeat: null,
     sceneBeat: null,
@@ -843,10 +970,10 @@ export async function closeStage(): Promise<StageOutcome | null> {
       revenueDelta: res.revenueDelta,
       coinsBanked: res.coinsBanked,
       salary: res.salary ?? null,
+      payslip: res.payslip ?? null,
+      books: res.books ?? null,
     };
-    // The wallet moves the moment the salary lands, so the balance is right
-    // when the player steps back out onto the street.
-    if (res.salary) useEconomyStore.getState().applyCoinBalance(res.salary.balance);
+    payArrived(res);
     useJourneyStore.setState({
       runId: res.runId,
       revenue: res.revenue,
@@ -864,6 +991,7 @@ export async function closeStage(): Promise<StageOutcome | null> {
           band: outcome.band,
           feedback: outcome.feedback,
           revenue: outcome.revenue,
+          left: outcome.books?.months ? outcome.books.left : undefined,
         }),
       ],
     });
@@ -887,6 +1015,17 @@ export async function closeStage(): Promise<StageOutcome | null> {
   saveNow();
   void settle();
   return outcome;
+}
+
+/**
+ * The wallet moves the moment the pay lands, so the balance is right when the
+ * player steps back out onto the street. Pay that went straight into the bank
+ * changes the account too, so that is read again.
+ */
+function payArrived(res: JourneyStageResult): void {
+  const balance = res.payslip?.balance ?? res.salary?.balance;
+  if (typeof balance === "number") useEconomyStore.getState().applyCoinBalance(balance);
+  if (res.payslip?.inBank) void loadBank().catch(() => undefined);
 }
 
 /** The decisions taken in one stage, in play order. */
@@ -957,6 +1096,7 @@ export async function retryUnsent(): Promise<void> {
         units: item.units.length ? item.units : undefined,
       });
       useJourneyStore.setState({ runId: res.runId, revenue: res.revenue });
+      payArrived(res);
     } catch {
       stuck.push(item);
     }
@@ -987,6 +1127,7 @@ export function takeRoad(road: Road): void {
     stageId: next,
     index: 0,
     taken: {},
+    truck: undefined,
     answers: road === "retry" ? [] : s.answers,
     outcome: null,
     consequence: null,
@@ -1009,6 +1150,7 @@ export function goToNextStage(): void {
     stageId: stage.next!,
     index: 0,
     taken: {},
+    truck: undefined,
     outcome: null,
     consequence: null,
     // Same reason as `takeRoad`: a beat still owed on the stage being left would
@@ -1047,6 +1189,7 @@ function roleOnEntering(stage: Stage | undefined, current: Role): Role {
 export function resetJourney(): void {
   useJourneyStore.setState({
     ...freshJourney(),
+    truck: undefined,
     consequence: null,
     outcome: null,
     closing: false,

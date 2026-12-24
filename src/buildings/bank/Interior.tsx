@@ -13,7 +13,7 @@ import { Portrait } from "@/ui/Portrait";
 import { BankCanvas } from "./BankCanvas";
 import { stationById, zoneAt } from "./room";
 import { bankNextStep, markExplored, useExplored } from "./nextStep";
-import { interestLine, useCountUp } from "./money";
+import { useCountUp } from "./money";
 import { BankMapPanel, BankMinimap } from "./BankMap";
 import { STAFF_ASKS, staffById, type StaffId } from "./cast";
 import {
@@ -34,12 +34,14 @@ import { MyDeposits, OpenDeposit, SavingsCalculator } from "./FarahDesk";
 import { SalarySetting, TransferMoney } from "./Payments";
 import { BorrowMoney, CreditReport, MyLoan } from "./SofiaDesk";
 import {
+  bankFinished,
   cardBlocked,
   hasDeposited,
+  closeMonth,
   loadBank,
+  passStages,
+  somethingRunning,
   nextClearing,
-  nextDepositMonth,
-  nextLoanMonth,
   usableCard,
   useBankStore,
 } from "@/framework/bank/bankStore";
@@ -56,18 +58,24 @@ import {
   checkDue,
   introDue,
   recordIntro,
+  forgetAccountProgress,
   loadBankProgress,
   recordChapters,
   useBankProgress,
+  withoutAccount,
 } from "./chapters";
 import { ChaptersPanel, ChaptersPill, QuickCheck, QuickCheckOffer } from "./QuickCheck";
+import { WaitingSeat } from "./WaitingSeat";
 import { WalkingTour } from "./WalkingTour";
 import { StageCompleteCard } from "@/ui/StageCompleteCard";
+import { TimePassedCard } from "./TimePassedCard";
+import { stagesDue } from "./bankTime";
+import { bankCalendar } from "@/framework/city/calendar";
 import { STATION_OPENS, stageTasks, stationOpen, type TaskInput } from "./stages";
 import { BankStageIntro } from "./BankStageIntro";
 import { HaleReview, QueryTransaction, SummaryCard, YearInMoneyPanel } from "./HaleOffice";
 import { reviewMissing, reviewOpen } from "./hale";
-import { startTour, TOUR } from "./tour";
+import { skipTour, startTour, TOUR } from "./tour";
 
 /** How often the queue moves while you hold a ticket. */
 const QUEUE_STEP_MS = 3000;
@@ -101,7 +109,7 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
 
   useEffect(() => {
     resetRoomState();
-    // Read the account on the way in. That also pays any interest that came due
+    // Read the account on the way in. That also pays in any cheque that cleared
     // while the player was away, so the passbook is up to date before they ask.
     loadBank().catch(() =>
       useRoomStore
@@ -127,8 +135,7 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
       live = false;
     };
   }, []);
-  // A quick check put off with "Later" stays put off until the next visit.
-  const [later, setLater] = useState<ReadonlySet<number>>(new Set());
+  const later = useRoomStore((s) => s.checksLater);
 
   const account = useBankStore((s) => s.account);
   const statement = useBankStore((s) => s.statement);
@@ -138,12 +145,15 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
     ? cheques.find((c) => c.direction === "in" && c.status === "held")
     : undefined;
   const clearsAt = nextClearing(cheques);
+  const seated = useRoomStore((s) => s.seated);
   const deposits = useBankStore((s) => s.deposits);
-  const monthHours = useBankStore((s) => s.rules?.monthHours);
+  const rules = useBankStore((s) => s.rules);
   const loans = useBankStore((s) => s.loans);
+  const bankBusy = useBankStore((s) => s.busy);
   const explored = useExplored();
   const seenMoments = useSeenMoments();
-  const progress = useBankProgress();
+  const saved = useBankProgress();
+  const progress = bankLoaded && account === null ? withoutAccount(saved) : saved;
   // A scripted scene (chapter 5): played once, when nothing else is open.
   const moment =
     ready && bankLoaded
@@ -153,7 +163,7 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
         )
       : null;
   const reviewIsOpen = reviewOpen(progress);
-  const passedReview = (account?.reviews ?? []).some((r) => r.band !== "Getting there");
+  const passedReview = bankFinished(account);
   const guide = bankLoaded
     ? bankNextStep({
         hasAccount: account !== null,
@@ -172,7 +182,9 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
         scamComing: Boolean(account?.cardIssuedAt) && !account?.scam,
         reviewReady: reviewIsOpen && !passedReview,
         reviewRetry: (account?.reviews.length ?? 0) > 0 && !passedReview,
-        explored,
+        // Cash out of the ATM counts however it was noticed, as it does for the
+        // chapter: the card must not send you back to a stage you finished.
+        explored: progress.chapters.has(4) ? new Set([...explored, "atmcash" as const]) : explored,
       })
     : null;
 
@@ -198,6 +210,7 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
   const doneCard = useRoomStore((s) => s.doneCard);
   useEffect(() => {
     if (!progressIn || !bankLoaded) return;
+    if (account === null) forgetAccountProgress();
     const before = useBankProgress.getState().chapters;
     const now = chaptersDoneNow({
       account,
@@ -216,7 +229,8 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
     recordChapters(now);
     primed.current = true;
   }, [progressIn, bankLoaded, account, statement, cheques, explored, deposits, loans]); // eslint-disable-line react-hooks/exhaustive-deps
-  const due = checkDue(progress);
+  // Not before both have answered: until then this may be an old game's list.
+  const due = progressIn && bankLoaded ? checkDue(progress, later) : null;
 
   // The "Next stage" card: once per chapter, when the Next card first leads to
   // a chapter you haven't started, and only when nothing else is on screen.
@@ -236,15 +250,37 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
       loans: loans.length,
     }).some((c) => !progress.chapters.has(c));
   const showDone = doneCard !== null && !panel && !tour;
+
+  // Finishing a chapter moves the calendar on (bankTime.ts). It happens after
+  // the Stage complete card, and every other card waits for it. If the bank
+  // can't be reached it is left for the next visit: nothing is lost by waiting.
+  const [timeStuck, setTimeStuck] = useState(false);
+  const timeDue =
+    progressIn && bankLoaded && !timeStuck ? stagesDue(account, rules, progress.chapters) : null;
+  const passTimeNow =
+    timeDue !== null && ready && doneCard === null && !unrecorded && !panel && !tour;
+  // Held from the asking until the card is up. The bank is read again before the
+  // card opens, and without this the next stage's card would slip in between
+  // and be counted as seen.
+  const [passing, setPassing] = useState(false);
+  useEffect(() => {
+    if (!passTimeNow || !timeDue || passing) return;
+    setPassing(true);
+    passStages(timeDue)
+      .then((passed) => {
+        if (passed.months > 0) useRoomStore.getState().setPanel({ kind: "time_passed", passed });
+      })
+      .catch(() => setTimeStuck(true))
+      .finally(() => setPassing(false));
+  }, [passTimeNow]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!showDone || doneCard === null) return;
     useRoomStore.setState({ panel: { kind: "stage_done", chapter: doneCard }, doneCard: null });
   }, [showDone, doneCard]);
-  // The order, when several are due at once: Stage complete, then the scene
-  // (Marcus), then the quick check, then the next stage's card.
-  const doneWaiting = doneCard !== null || unrecorded;
-  const offer =
-    due !== null && !later.has(due) && !moment && !panel && !tour && !doneWaiting ? due : null;
+  // The order, when several are due at once: Stage complete, then the months
+  // that pass, then the scene (Marcus), then the quick check, then the next stage's card.
+  const doneWaiting = doneCard !== null || unrecorded || timeDue !== null || passing;
+  const offer = due !== null && !moment && !panel && !tour && !doneWaiting ? due : null;
   const introFor =
     progressIn &&
     ready &&
@@ -266,52 +302,41 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
     if (tour) return; // the tour puts the marker on its own stops
     useRoomStore.getState().setGuideStation(guide?.station ?? null);
   }, [guide?.station, tour === null]); // eslint-disable-line react-hooks/exhaustive-deps
-  const loanAt = nextLoanMonth(loans, monthHours);
-  const depositAt0 = nextDepositMonth(deposits, monthHours);
-  // The sooner of a deposit month and a loan instalment.
-  const depositAt =
-    depositAt0 && loanAt ? (depositAt0 < loanAt ? depositAt0 : loanAt) : (depositAt0 ?? loanAt);
-  // The next thing that will change the account on its own: a cheque clearing,
-  // or a deposit month (an instalment, interest, a maturity).
-  const nextEvent =
-    clearsAt && depositAt ? (clearsAt < depositAt ? clearsAt : depositAt) : (clearsAt ?? depositAt);
-
-  // When it is due, read the bank again, so the change shows up without the
+  // The one thing that changes the account on its own is a cheque clearing.
+  // When it is due, read the bank again, so the money shows up without the
   // player having to leave and come back.
   useEffect(() => {
-    if (!nextEvent) return;
-    const wait = Math.max(1000, nextEvent.getTime() - Date.now() + 1500);
+    if (!clearsAt) return;
+    const wait = Math.max(1000, clearsAt.getTime() - Date.now() + 1500);
     const t = window.setTimeout(() => {
       const before = useBankStore.getState().statement[0]?.id;
       void loadBank()
         .then(() => {
           const latest = useBankStore.getState().statement[0];
           if (latest && latest.id !== before)
-            useRoomStore
-              .getState()
-              .say(
-                latest.kind === "interest" && latest.amount > 0
-                  ? `${interestLine(latest.amount)}.`
-                  : `Your account: ${latest.note || latest.kind}.`,
-              );
+            useRoomStore.getState().say(`Your account: ${latest.note || latest.kind}.`);
         })
         .catch(() => undefined);
     }, wait);
     return () => window.clearTimeout(t);
-  }, [nextEvent?.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clearsAt?.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A panel over the room freezes the room.
   const tourCard = tour?.card ?? false;
   useEffect(() => {
     // "Show me around" at Rosa's desk starts her walking tour.
     if (panel?.kind === "tour") {
-      startTour(progress.chapters.has(1));
+      startTour();
+      return;
+    }
+    if (panel?.kind === "skip_tour") {
+      skipTour();
       return;
     }
     useRoomStore.getState().setInputLocked(panel !== null || tourCard);
     // Trying something counts towards the "Next" card's tour.
     if (panel) markExplored(panel);
-  }, [panel, tourCard]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [panel, tourCard]);
 
   // The queue moves while you hold a ticket that has not been called.
   const waiting = queue.ticket !== null && queue.calledTo === null;
@@ -320,6 +345,16 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
     const t = window.setInterval(tickQueue, QUEUE_STEP_MS);
     return () => window.clearInterval(t);
   }, [waiting]);
+
+  // The cheque you sat down to wait for has landed: up you get.
+  const clearing = clearsAt?.getTime() ?? null;
+  const waitedFor = useRef<number | null>(null);
+  useEffect(() => {
+    const was = waitedFor.current;
+    waitedFor.current = clearing;
+    if (was !== null && was !== clearing && was <= Date.now())
+      useRoomStore.getState().setSeated(false);
+  }, [clearing]);
 
   // A station's note fades after a few seconds.
   const [shownNote, setShownNote] = useState<string | null>(null);
@@ -399,6 +434,11 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
             {manifest.displayName}
           </p>
           <p className="text-xs uppercase tracking-widest text-muted">{zoneAt(charCell).label}</p>
+          {account?.stageTime && (
+            <p className="mt-0.5 text-xs tabular-nums text-muted">
+              {bankCalendar(account.monthsSettled)}
+            </p>
+          )}
         </div>
         {guide && !tour && (
           <div
@@ -417,7 +457,17 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
             </p>
             {!(nearStationId === guide.station) && (
               <p className="mt-1 text-[10px] text-muted">
-                Follow the orange marker, or press M for the map.
+                Follow the orange marker, or{" "}
+                <button
+                  onClick={() => {
+                    const to = stationById(guide.station);
+                    if (to) useRoomStore.getState().setWalkTo(to.cell);
+                  }}
+                  className="pointer-events-auto font-semibold text-[#b86200] underline underline-offset-2 hover:brightness-110"
+                >
+                  walk me there
+                </button>
+                .
               </p>
             )}
           </div>
@@ -432,12 +482,34 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
           <QuickCheckOffer
             chapter={offer}
             onTake={() => useRoomStore.getState().setPanel({ kind: "quick_check", chapter: offer })}
-            onLater={() => setLater(new Set([...later, offer]))}
+            onLater={() =>
+              useRoomStore.getState().putOffChecks(Math.max(offer, ...progress.chapters))
+            }
           />
         )}
         {account && <PassbookPill balance={account.balance} />}
         {account && (
           <ChaptersPill onOpen={() => useRoomStore.getState().setPanel({ kind: "chapters" })} />
+        )}
+        {account && passedReview && somethingRunning(deposits, loans) && rules?.stageMonths && (
+          <button
+            disabled={bankBusy}
+            title="Let a month pass, so your deposits and your loan move on"
+            onClick={() => {
+              audio.play("ui_click");
+              closeMonth(account)
+                .then((passed) => {
+                  if (passed.months > 0)
+                    useRoomStore.getState().setPanel({ kind: "time_passed", passed });
+                })
+                .catch(() =>
+                  useRoomStore.getState().say("The bank couldn't close the month. Try again."),
+                );
+            }}
+            className="pointer-events-auto mt-2 block rounded-full border border-line/70 bg-surface/90 px-3 py-1.5 text-xs text-text shadow-sm backdrop-blur hover:border-gold/60 disabled:opacity-60"
+          >
+            Close the month
+          </button>
         )}
         {queue.ticket !== null && (
           <p className="mt-1 text-xs tabular-nums text-text">
@@ -464,14 +536,23 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
       </button>
 
       {shownNote && !panel && (
-        <div className="pointer-events-none absolute bottom-40 left-1/2 z-10 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 animate-slide-up">
+        <div
+          className={`pointer-events-none absolute left-1/2 z-10 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 animate-slide-up ${
+            // Clear of the waiting-area card while you are sitting down.
+            seated ? "bottom-72" : "bottom-40"
+          }`}
+        >
           <p className="rounded-2xl border border-line/70 bg-surface/90 px-4 py-3 text-sm leading-relaxed text-text shadow-lg backdrop-blur">
             {shownNote}
           </p>
         </div>
       )}
 
-      {prompt && !panel && !tour && (
+      {seated && !panel && !tour && (
+        <WaitingSeat queue={queue} clearsAt={clearsAt} onStand={() => void actHere()} />
+      )}
+
+      {prompt && !panel && !tour && !seated && (
         <div
           key={nearStationId ?? "exit"}
           className="pointer-events-none absolute bottom-24 left-1/2 z-10 -translate-x-1/2 animate-slide-up"
@@ -583,7 +664,10 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
               onGo={close}
             />
           )}
-          {panel.kind === "stage_intro" && <BankStageIntro chapter={panel.chapter} onGo={close} />}
+          {panel.kind === "time_passed" && <TimePassedCard passed={panel.passed} onGo={close} />}
+          {panel.kind === "stage_intro" && (
+            <BankStageIntro chapter={panel.chapter} onGo={close} onSkip={skipTour} />
+          )}
           {panel.kind === "hale_review" && <HaleReview onClose={close} />}
           {panel.kind === "hale_summary" && <SummaryCard onClose={close} />}
           {panel.kind === "hale_year" && <YearInMoneyPanel onClose={close} />}
@@ -689,7 +773,7 @@ function Conversation({ staff, onClose }: { staff: StaffId; onClose: () => void 
     toured,
     reviewMissing: reviewMissing(progress),
     reviewed: (account?.reviews.length ?? 0) > 0,
-    reviewPassed: (account?.reviews ?? []).some((r) => r.band !== "Getting there"),
+    reviewPassed: bankFinished(account),
   });
   const asks = STAFF_ASKS[staff] ?? [];
   const last = i >= member.lines.length - 1;
@@ -791,7 +875,7 @@ function RatesBoard({ onClose }: { onClose: () => void }) {
     <Modal onClose={onClose} width="md">
       <h2 className="font-display text-xl font-semibold text-gold">Today's rates</h2>
       <p className="mt-1 text-xs text-muted">
-        Game rates: much faster than a real bank, so you can watch money grow in days, not years.
+        Game rates: much higher than a real bank's, so you can watch money grow within the story.
       </p>
       <table className="mt-4 w-full text-sm">
         <thead>
@@ -889,7 +973,7 @@ interface DeskState {
   heldCheques: number;
   hasLoan: boolean;
   chequeLeaves: number;
-  /** Rosa has shown you round already (this device). */
+  /** Rosa has shown you round already, or you skipped it. */
   toured: boolean;
   /** Chapters still to do before Mr Hale's review opens (2–8). */
   reviewMissing: number[];
@@ -941,7 +1025,12 @@ function deskServices(staff: StaffId, st: DeskState): { services: Service[]; not
     }
     case "rosa":
       return {
-        services: [{ label: "Show me around", open: { kind: "tour" }, primary: !st.toured }],
+        services: [
+          { label: "Show me around", open: { kind: "tour" }, primary: !st.toured },
+          ...(st.toured
+            ? []
+            : [{ label: "Skip the tour", open: { kind: "skip_tour" } } satisfies Service]),
+        ],
       };
     case "daniel": {
       if (!st.hasAccount)

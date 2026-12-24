@@ -15,6 +15,7 @@ import {
 } from "@/framework/bank/bankStore";
 import type { StatementLine } from "@/framework/api";
 import { BankCardArt } from "./AccountOpening";
+import { lineWhen } from "./bankTime";
 import { useState } from "react";
 
 const KIND: Record<string, string> = {
@@ -42,16 +43,6 @@ const CHANNEL: Record<string, string> = {
   bank: "",
 };
 
-function when(at: string): string {
-  const d = new Date(at);
-  if (Number.isNaN(d.getTime())) return "";
-  return (
-    d.toLocaleDateString(undefined, { day: "numeric", month: "short" }) +
-    " " +
-    d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
-  );
-}
-
 function describe(l: StatementLine): string {
   if (l.kind !== "deposit" && l.kind !== "withdrawal" && l.kind !== "open")
     return l.note || KIND[l.kind] || l.kind;
@@ -76,7 +67,6 @@ export function Passbook({ onClose }: { onClose: () => void }) {
   const waiting = unprinted(account, statement);
   const waitingIds = new Set(waiting.map((l) => l.id));
   const inBook = statement.filter((l) => !waitingIds.has(l.id));
-  const next = rules?.nextMonthAt ? new Date(rules.nextMonthAt) : null;
 
   return (
     <Modal onClose={onClose} width="lg">
@@ -90,8 +80,8 @@ export function Passbook({ onClose }: { onClose: () => void }) {
             <dt className="opacity-70">Account no.</dt>
             <dd className="font-mono tabular-nums">{account.accountNumber}</dd>
             <dt className="opacity-70">Type</dt>
-            <dd className="capitalize">
-              {account.type}
+            <dd>
+              {account.type === "savings" ? "Savings" : "Current"}
               {interestBp > 0 ? ` · ${interestBp / 100}% a month` : " · no interest"}
             </dd>
             <dt className="opacity-70">Balance</dt>
@@ -117,9 +107,9 @@ export function Passbook({ onClose }: { onClose: () => void }) {
               </>
             )}
           </dl>
-          {interestBp > 0 && next && (
+          {interestBp > 0 && (
             <p className="mt-3 text-xs opacity-75">
-              Next interest: {when(next.toISOString())}
+              Interest is paid at the end of every month
               {account.balance < 100
                 ? " · balances under $100 earn less than a dollar, which rounds to nothing"
                 : ""}
@@ -142,7 +132,7 @@ export function Passbook({ onClose }: { onClose: () => void }) {
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-surface text-left text-xs uppercase tracking-widest text-muted">
             <tr>
-              <th className="px-3 py-2 font-medium">Date</th>
+              <th className="px-3 py-2 font-medium">When</th>
               <th className="px-3 py-2 font-medium">Details</th>
               <th className="px-3 py-2 text-right font-medium">In</th>
               <th className="px-3 py-2 text-right font-medium">Out</th>
@@ -162,7 +152,7 @@ export function Passbook({ onClose }: { onClose: () => void }) {
                 key={l.id}
                 className={`border-t border-line/50 ${l.kind === "interest" ? "bg-gold/10" : ""}`}
               >
-                <td className="whitespace-nowrap px-3 py-2 text-xs text-muted">{when(l.at)}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-xs text-muted">{lineWhen(l)}</td>
                 {l.kind === "interest" && l.amount > 0 ? (
                   <td className="px-3 py-2 text-gold">
                     <span className="font-semibold">★ {describe(l)}</span>

@@ -8,6 +8,10 @@
 //
 // The stops go round the hall in walking order, door to door, so you are never
 // sent back across the room. Every line explains; none advises.
+//
+// Nobody has to take it. It can be skipped before it starts (skipTour) or ended
+// at any stop, and Rosa will give it again whenever she is asked.
+import { recordChapters, useBankProgress } from "./chapters";
 import { markTried } from "./nextStep";
 import { useRoomStore } from "./roomStore";
 
@@ -256,18 +260,40 @@ export const TOUR_HOME = "st_welcome";
 // ── Running it ───────────────────────────────────────────────────────────────
 
 /** Begin the tour: Rosa sets off for the first stop. */
-export function startTour(replay: boolean): void {
+export function startTour(): void {
   const s = useRoomStore.getState();
   s.setPanel(null);
-  s.setTour({ stop: 0, card: false, replay });
+  s.setTour({ stop: 0, card: false });
   s.setRosaGoal(TOUR[0].station);
   s.setGuideStation(TOUR[0].station);
 }
 
-/** End it: Rosa goes back to her desk, and the room is yours again. */
+/**
+ * End it: Rosa goes back to her desk, and the room is yours again. Ending it
+ * part-way the first time is skipping the rest.
+ */
 export function endTour(finished: boolean): void {
   const s = useRoomStore.getState();
   s.setTour(null);
   s.setRosaGoal(null);
   if (finished) markTried("tour");
+  else if (!useBankProgress.getState().chapters.has(1)) skipTour();
+}
+
+/**
+ * Skip the tour: chapter 1 is behind you, and Daniel's desk opens.
+ *
+ * The chapter is recorded here and not left for the room to notice, so nobody
+ * gets a "Stage complete" card for something they skipped. Its quick check
+ * waits for the next visit, as it does after "Later".
+ */
+export function skipTour(): void {
+  const s = useRoomStore.getState();
+  s.setPanel(null);
+  s.putOffChecks(1);
+  recordChapters([1]);
+  markTried("tour");
+  s.say(
+    "Rosa: \u201cNo problem. Daniel at New Accounts will set up your account, and I've marked his desk. If you'd like the tour later, just ask me.\u201d",
+  );
 }

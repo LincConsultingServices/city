@@ -1,8 +1,8 @@
 // The scam text (docs/Bank_Journey_Script.md, chapter 9).
 //
-// Once the player has done chapter 8 (or a bank month after the card arrives,
-// if that comes first), a text message turns up on their phone, out in the city. It claims to be the bank, says the account
-// is frozen, and asks for the card number and PIN. The player can reply, ignore
+// Once the player has done chapter 8, a text message turns up on their phone,
+// out in the city. It claims to be the bank, says the account is frozen, and
+// asks for the card number and PIN. The player can reply, ignore
 // it, or take it to the bank, and only the last earns Scam Spotter.
 //
 // Replying never asks for anything: there is no box to type a card number or a
@@ -50,34 +50,13 @@ export const FLAGGED_NOTE =
   "Good call. Don't ring any number or tap any link in the message: go to Meridian Bank yourself. Daniel, at New Accounts, will look at it.";
 
 /**
- * When the text arrives. Once you have done chapter 8 (borrowing), so the
- * story runs on into chapter 9 in the same sitting: the next time you are out
- * on the street, the phone buzzes. Failing that, one bank month after the card
- * was issued, the way the script first put it. Null once the player has
- * answered it, or before there is a card.
+ * Whether the text is on the phone, waiting for an answer. It comes once you
+ * have done chapter 8 (borrowing), so the story runs on into chapter 9 in the
+ * same sitting: the next time you are out on the street, the phone buzzes. It
+ * asks for a card number, so there has to be a card.
  */
-export function scamDueAt(
-  account: BankAccount | null,
-  monthHours: number | undefined,
-  borrowingDone = false,
-): Date | null {
-  if (!account?.cardIssuedAt || account.scam) return null;
-  const issued = Date.parse(account.cardIssuedAt);
-  if (Number.isNaN(issued)) return null;
-  if (borrowingDone) return new Date(issued);
-  const hours = monthHours && monthHours > 0 ? monthHours : 24;
-  return new Date(issued + hours * 3_600_000);
-}
-
-/** Whether the text is on the phone, waiting for an answer. */
-export function scamWaiting(
-  account: BankAccount | null,
-  monthHours: number | undefined,
-  now: number = Date.now(),
-  borrowingDone = false,
-): boolean {
-  const at = scamDueAt(account, monthHours, borrowingDone);
-  return at !== null && now >= at.getTime();
+export function scamWaiting(account: BankAccount | null, borrowingDone: boolean): boolean {
+  return Boolean(account?.cardIssuedAt) && !account?.scam && borrowingDone;
 }
 
 /** Whether the player chose to report it, or deleted it, and can still bring it in. */

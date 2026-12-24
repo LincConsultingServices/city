@@ -120,8 +120,8 @@ export function CreditReport({ onClose }: { onClose: () => void }) {
       <p className="mt-3 text-xs leading-relaxed text-muted">
         Paying instalments on time and repaying loans in full raise it. Missed instalments and
         bounced cheques lower it. A better score means you can borrow more, and it costs you less.
-        Each loan application is a credit check that stays on your record for 6 bank months and
-        lowers the score a little, so apply only when you mean it.
+        Each loan application is a credit check that stays on your record for 6 months and lowers
+        the score a little, so apply only when you mean it.
       </p>
       <div className="mt-5 flex justify-end">
         <button autoFocus className={primary} onClick={onClose}>
@@ -189,7 +189,7 @@ export function BorrowMoney({ onClose }: { onClose: () => void }) {
       <Modal onClose={onClose} width="md">
         <SofiaSays>
           "${done.principal} is in your account now. ${done.instalment} will come out at the end of
-          every bank month for {done.termMonths} months. If your balance is short one month, the
+          every month for {done.termMonths} months. If your balance is short one month, the
           instalment is missed: there's no fee, but that month's interest is added to what you owe,
           and it shows on your credit score."
         </SofiaSays>
@@ -347,7 +347,6 @@ function Stat({ label, value, gold }: { label: string; value: string; gold?: boo
 export function MyLoan({ onClose }: { onClose: () => void }) {
   const loans = useBankStore((s) => s.loans);
   const account = useBankStore((s) => s.account);
-  const monthHours = useBankStore((s) => s.rules?.monthHours);
   const busy = useBankStore((s) => s.busy);
   const [extra, setExtra] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -393,13 +392,8 @@ export function MyLoan({ onClose }: { onClose: () => void }) {
             <Stat label="Paid so far" value={`$${l.paid}`} />
           </div>
           <p className="mt-3 text-xs text-muted">
-            {l.onTime} paid on time{l.missed ? `, ${l.missed} missed` : ""}. Next instalment:{" "}
-            {monthHours
-              ? new Date(
-                  Date.parse(l.openedAt) + (l.monthsDone + 1) * monthHours * 3_600_000,
-                ).toLocaleString()
-              : "soon"}
-            .
+            {l.onTime} paid on time{l.missed ? `, ${l.missed} missed` : ""}. The next instalment is
+            taken at the end of this month.
             {account && account.balance < Math.min(l.instalment, l.outstanding) && (
               <span className="text-gold">
                 {" "}

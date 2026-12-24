@@ -150,7 +150,7 @@ function EmptyShelf() {
         ))}
       </div>
       <p className="mt-3 text-center text-sm text-muted">
-        No badges yet. Complete a level at any venue — the Ice Cream Cart is a good first stop.
+        No badges yet. The bank gives them out as you learn your way round it.
       </p>
     </div>
   );

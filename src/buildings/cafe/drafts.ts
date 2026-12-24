@@ -8,8 +8,10 @@
 // Local only, on purpose. A draft is not an answer, nothing grades it, and it
 // has no business on the server — it is the player's scratch paper.
 import { loadJson, saveJson } from "@/lib/persist";
+import { ownKey } from "@/framework/auth/owner";
 
-const STORAGE_KEY = "city.cafe.drafts.v1";
+/** Under the player's own key: a half-written answer is nobody else's to read. */
+const storageKey = () => ownKey("city.cafe.drafts.v1");
 /** Drafts nobody came back to are dropped after a month, so the store never grows forever. */
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -27,7 +29,7 @@ function isStored(v: unknown): v is Stored {
 }
 
 function read(): Stored {
-  return loadJson(STORAGE_KEY, isStored) ?? {};
+  return loadJson(storageKey(), isStored) ?? {};
 }
 
 /** The unsent text for one box, or "" if there is none. */
@@ -41,7 +43,7 @@ export function saveDraft(key: string, text: string, now = Date.now()): void {
   for (const [k, d] of Object.entries(all)) if (now - d.at > KEEP_MS) delete all[k];
   if (text.trim()) all[key] = { text, at: now };
   else delete all[key];
-  saveJson(STORAGE_KEY, all);
+  saveJson(storageKey(), all);
 }
 
 /** The answer was sent: its draft is no longer needed. */
@@ -49,5 +51,5 @@ export function clearDraft(key: string): void {
   const all = read();
   if (!(key in all)) return;
   delete all[key];
-  saveJson(STORAGE_KEY, all);
+  saveJson(storageKey(), all);
 }

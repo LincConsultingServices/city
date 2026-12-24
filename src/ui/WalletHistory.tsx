@@ -16,7 +16,7 @@ import type { CoinTransaction } from "@/framework/api";
 
 /** The ledger's machine codes, in the city's words. */
 const REASONS: Record<string, string> = {
-  ACTIVITY_COMPLETE: "A week's work",
+  ACTIVITY_COMPLETE: "Pay for your work",
   BADGE_AWARD: "Award",
   SHOP_PURCHASE: "Bought at The Shop",
   STARTER_GRANT: "Starting money",
@@ -102,7 +102,6 @@ export function WalletHistory({ onClose }: { onClose: () => void }) {
     if (r.reason === "SHOP_PURCHASE") return { what: base, detail: names[r.refId] ?? r.refId };
     if (r.reason === "BANK_WITHDRAWAL" && r.refType === "CHEQUE")
       return { what: "Cheque cashed at the bank", detail: `No. ${r.refId}` };
-    if (r.reason === "ACTIVITY_COMPLETE") return { what: base, detail: r.refId };
     return { what: base, detail: "" };
   };
 

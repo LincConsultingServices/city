@@ -99,7 +99,9 @@ export function WorldFigurePreview({
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (f) {
         const face = facingRef.current;
-        const cycle = ((now - started) / 1000) % 3.2;
+        // A frame can be stamped a moment before `started`. Below zero there is no
+        // such step, and drawing it would throw and stop the figure for good.
+        const cycle = (Math.max(0, now - started) / 1000) % 3.2;
         const img =
           !reduced && cycle < 2 ? f.walk[face][Math.floor(cycle / STEP_S) % 2] : f.idle[face];
         const w = f.w * SCALE * dpr;

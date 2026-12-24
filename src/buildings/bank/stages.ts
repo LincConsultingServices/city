@@ -79,7 +79,7 @@ export function stageTasks(chapter: ChapterId, s: TaskInput): StageTask[] {
     case 1:
       return [
         t("Talk to Rosa at the welcome desk", s.touring || tried("tour") || a !== null),
-        t("Walk round the bank with her, stop by stop", tried("tour") || a !== null),
+        t("Walk round the bank with her, or skip the tour", tried("tour") || a !== null),
       ];
     case 2:
       return [

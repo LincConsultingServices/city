@@ -40,6 +40,7 @@ import {
   ROOM_W,
   SPAWN,
   STATIONS,
+  EXIT,
   exitNear,
   gateNear,
   makeRoomGrid,
@@ -49,14 +50,33 @@ import { awaitsHost, readyAtStation, toggleFlap, useRoomStore } from "./roomStor
 import { createHostMarker } from "./hostMarker";
 import { outranks, stageById } from "./journey";
 import { createTeardown } from "./teardown";
-import { CAST, castById, castFor, castNear, type CastId } from "./cast";
-import { currentUnit, useJourneyStore } from "./journeyStore";
+import { CAST, castById, castFor, castNear, facingFrom, type CastId } from "./cast";
+import {
+  currentItem,
+  currentScene,
+  currentStage,
+  currentUnit,
+  disputeIsOn,
+  truckNow,
+  useJourneyStore,
+} from "./journeyStore";
+import { stepWith } from "@/framework/city/foodTruck";
+import { PRIYA_WAITS } from "./truckLevel";
 import { createCast } from "./castView";
 import { CREW, CREW_IDS, CREW_OFF_TILL } from "./crew";
 import { interviewLight, type Light } from "./light";
 import { createCustomers } from "./customersView";
 import { createWalkIn } from "./walkInView";
-import { planFor, servesAtTill, stillFor, walkInCast, walkInNow } from "./counterShift";
+import { person, planFor, servesAtTill, stillFor, walkInCast, walkInNow } from "./counterShift";
+import { createPosted } from "./postedView";
+import {
+  CANDIDATES_HERE,
+  CANDIDATE_COUNT,
+  candidatePerson,
+  candidatePosts,
+  speakingNow,
+} from "./candidates";
+import { markerName, placesFor, postsFor, useDispute } from "./dispute";
 import { createSchedule } from "./ambient";
 import { createPigeon } from "./pigeon";
 
@@ -253,6 +273,16 @@ export function CafeCanvas({
       // so its textures are freed on their own.
       const walkIn = createWalkIn(app.renderer, reduced, actors);
       borrowed.onUndo(() => destroyTextures(walkIn.textures));
+      // Tomas and Dev, while they are having it out (dispute.ts).
+      const posted = createPosted(
+        app.renderer,
+        reduced,
+        actors,
+        (id) => person(id) ?? candidatePerson(id),
+      );
+      /** Seconds since you asked the candidates in, while they are wanted. */
+      let interviewing = 0;
+      borrowed.onUndo(() => destroyTextures(posted.textures));
       // The bell, and the street coming in with it for a moment. `ui_open` is a
       // stand-in: the Café's own sound names are a closed union in the framework
       // and are filed to the maintainer (PRD §20.7), so the beat ships on a
@@ -370,6 +400,20 @@ export function CafeCanvas({
                 : GATES[0].closedSays,
             );
           }
+        }
+
+        // Put somewhere outright. Only the pixels move here: the cell, and all
+        // that hangs off it, follow below exactly as they do for a step.
+        const put = useRoomStore.getState().placeAt;
+        if (put) {
+          useRoomStore.setState({ placeAt: null });
+          pathTargets = [];
+          pathLine.clear();
+          charPixel = mapToWorld(put.x, put.y);
+          const at = stageById(useJourneyStore.getState().stageId);
+          const visitor = planFor(at)?.serveAt;
+          if (visitor) facing = facingFrom(put, visitor);
+          else if (at?.kind === "succession") facing = "N";
         }
 
         const prevX = charPixel.x;
@@ -544,15 +588,55 @@ export function CafeCanvas({
               tillShift &&
               (room.briefedStageId === journey.stageId || room.acceptedStageId === journey.stageId),
             // Nobody new comes in off the street while customers come to you.
-            doorShut: tillShift && on,
+            // …nor while you are interviewing: the floor by your table is theirs.
+            doorShut:
+              (tillShift && on) ||
+              (stage?.kind === "succession" && room.acceptedStageId === journey.stageId),
             due: on ? walkInNow(stage, currentUnit()) : null,
             still: on ? stillFor(stage) : NOBODY,
+            dispute: on && disputeIsOn() ? useDispute.getState() : null,
+            // The food truck: Priya if she is next, or the way out to it.
+            truck: on && truckNow() !== null ? stepWith(journey) : null,
+            // The interviews you give: the three of them, until you have chosen.
+            candidates:
+              stage?.kind === "succession" &&
+              room.acceptedStageId === journey.stageId &&
+              currentItem() !== null,
           };
         })();
-        const busy = walkIn.busy();
+        interviewing = shift.candidates ? interviewing + dt : 0;
+        posted.update(
+          dt,
+          shift.dispute
+            ? postsFor(shift.dispute.step)
+            : shift.truck === "priya"
+              ? [PRIYA_WAITS]
+              : shift.candidates
+                ? candidatePosts(
+                    interviewing,
+                    // Between questions nobody has the floor but you.
+                    useJourneyStore.getState().consequence === null
+                      ? speakingNow(currentStage(), currentScene())
+                      : null,
+                  )
+                : [],
+        );
+        if (shift.candidates && posted.settled() === CANDIDATE_COUNT)
+          useRoomStore.getState().setCustomerAtTill(CANDIDATES_HERE);
+        // Priya keeps to the machine while the two of them fill the bar. So does
+        // whoever you have been sent to: Tomas walks further than his voice
+        // carries, and you would arrive beside somebody else.
+        const wantedHost = waitingHost();
+        const still =
+          shift.dispute?.step === "row"
+            ? new Set([...shift.still, "priya"])
+            : wantedHost
+              ? new Set([...shift.still, wantedHost])
+              : shift.still;
+        const busy = new Set([...walkIn.busy(), ...posted.busy()]);
         const without = (ids: ReadonlySet<string>) =>
           busy.size === 0 ? ids : new Set([...ids].filter((id) => !busy.has(id)));
-        cast.update(dt, curCell, without(presentNow()), shift.still);
+        cast.update(dt, curCell, without(presentNow()), still);
 
         // The marker: only while a stage is waiting for you to go to its host,
         // and only when nothing else is on screen.
@@ -569,7 +653,17 @@ export function CafeCanvas({
               : undefined;
           const hostId = waiting && !station ? stage?.hostNpc : null;
           const host = hostId && !room.inputLocked ? castById(hostId as CastId) : null;
-          if (station) {
+          // The argument: over whoever is still to be gone to.
+          const next = shift.dispute && !room.inputLocked ? placesFor(shift.dispute)[0] : null;
+          if (next) {
+            const who =
+              next.talk === "row" || next.talk === "together" ? "crew_kitchen" : next.talk;
+            marker.update(elapsed, posted.pixelOf(who), markerName(next));
+          } else if (shift.truck && !room.inputLocked) {
+            const door = mapToWorld(EXIT.x, EXIT.y);
+            if (shift.truck === "priya") marker.update(elapsed, posted.pixelOf("priya"), "Priya");
+            else marker.update(elapsed, { ...door, seated: false }, "Go outside");
+          } else if (station) {
             const p = mapToWorld(station.cell.x, station.cell.y);
             marker.update(elapsed, { x: p.x, y: p.y, seated: false }, "Start here");
           } else {

@@ -30,7 +30,7 @@ import type { WalkIn } from "./counterShift";
 const BUBBLE_Y = 44;
 
 /** The speech bubble: a small white pill with three dots that take turns. */
-function makeBubble(): { bubble: Container; dots: Graphics[] } {
+export function makeBubble(): { bubble: Container; dots: Graphics[] } {
   const bubble = new Container();
   const pill = new Graphics()
     .roundRect(-9, -6, 18, 11, 5.5)
