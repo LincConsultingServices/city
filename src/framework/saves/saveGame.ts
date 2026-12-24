@@ -12,6 +12,7 @@
 import { api } from "@/framework/api";
 import type { SaveSlot, SaveState } from "@/framework/api";
 import { readSession, sessionOwner } from "@/framework/session/sync";
+import { cityMirrorKey } from "@/framework/city/cityState";
 import { STORAGE_KEY as MAISON_KEY } from "@/buildings/fashion_brand/maisonStore";
 import { ROLE_LABEL, stageById } from "@/buildings/cafe/journey";
 import { useBankStore } from "@/framework/bank/bankStore";
@@ -76,10 +77,12 @@ function browserExtra(): string {
 function forgetLocalGame(extra: string): void {
   try {
     const prefix = `city.${sessionOwner()}.`;
+    const mirror = cityMirrorKey();
     const doomed: string[] = [];
     for (let i = 0; i < window.localStorage.length; i++) {
       const k = window.localStorage.key(i);
-      if (k && (k.startsWith(prefix) || k === "city.state" || k === MAISON_KEY)) doomed.push(k);
+      if (k && (k.startsWith(prefix) || k === "city.state" || k === mirror || k === MAISON_KEY))
+        doomed.push(k);
     }
     for (const k of doomed) window.localStorage.removeItem(k);
     if (extra) window.localStorage.setItem(MAISON_KEY, extra);

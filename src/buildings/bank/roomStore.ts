@@ -4,6 +4,7 @@
 // because the ticker calls them every frame.
 import { create } from "zustand";
 import type { Cell } from "@/lib/pathfinding";
+import type { TimePassed } from "@/framework/api";
 import { audio } from "@/framework/audio/audioManager";
 import { SPAWN, stationById, zoneAt, type ZoneId } from "./room";
 import { staffAtStation, type StaffId } from "./cast";
@@ -41,11 +42,13 @@ export type Panel =
   | { kind: "report_scam" }
   | { kind: "chapters" }
   | { kind: "tour" }
+  | { kind: "skip_tour" }
   | { kind: "hale_review" }
   | { kind: "hale_summary" }
   | { kind: "hale_year" }
   | { kind: "hale_query" }
   | { kind: "quick_check"; chapter: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 }
+  | { kind: "time_passed"; passed: TimePassed }
   | { kind: "stage_intro"; chapter: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 }
   | { kind: "stage_done"; chapter: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 };
 
@@ -82,8 +85,6 @@ export interface TourRun {
   stop: number;
   /** You've reached the stop's marker and its picture card is open. */
   card: boolean;
-  /** A second walk round, after chapter 1: it can be ended at any time. */
-  replay: boolean;
 }
 
 interface RoomState {
@@ -92,6 +93,8 @@ interface RoomState {
   nearExit: boolean;
   nearStationId: string | null;
   inputLocked: boolean;
+  /** Sitting on a bench in the waiting area. Any step, or E, gets you up. */
+  seated: boolean;
   panel: Panel | null;
   /** A request from the DOM for the room to walk somewhere. */
   walkTo: Cell | null;
@@ -112,12 +115,18 @@ interface RoomState {
    * render as the chapter being recorded and nothing can slip in between.
    */
   doneCard: ChapterId | null;
+  /**
+   * Quick checks up to this chapter are put off until the next visit. The next
+   * chapter finished still offers its own.
+   */
+  checksLater: number;
   announcement: Announcement;
 
   setCharCell: (cell: Cell) => void;
   setNearExit: (near: boolean) => void;
   setNearStation: (id: string | null) => void;
   setInputLocked: (locked: boolean) => void;
+  setSeated: (seated: boolean) => void;
   setPanel: (panel: Panel | null) => void;
   setWalkTo: (cell: Cell | null) => void;
   setQueue: (queue: Queue) => void;
@@ -125,6 +134,7 @@ interface RoomState {
   setTourFocus: (cell: Cell | null) => void;
   setTour: (tour: TourRun | null) => void;
   setRosaGoal: (station: string | null) => void;
+  putOffChecks: (upTo: number) => void;
   announce: (text: string) => void;
   /** Say something on screen AND to a screen reader. */
   say: (text: string) => void;
@@ -136,6 +146,7 @@ const fresh = () => ({
   nearExit: false,
   nearStationId: null,
   inputLocked: false,
+  seated: false,
   panel: null,
   walkTo: null,
   queue: { serving: FIRST_SERVING, ticket: null, service: null, calledTo: null },
@@ -145,6 +156,7 @@ const fresh = () => ({
   tour: null,
   rosaGoal: null,
   doneCard: null,
+  checksLater: 0,
   announcement: { text: "", seq: 0 },
 });
 
@@ -162,6 +174,7 @@ export const useRoomStore = create<RoomState>((set) => ({
     set((s) => (s.nearStationId === nearStationId ? s : { nearStationId })),
   setInputLocked: (inputLocked) =>
     set((s) => (s.inputLocked === inputLocked ? s : { inputLocked })),
+  setSeated: (seated) => set((s) => (s.seated === seated ? s : { seated })),
   setPanel: (panel) => set({ panel }),
   setWalkTo: (walkTo) => set({ walkTo }),
   setQueue: (queue) => set({ queue }),
@@ -170,6 +183,7 @@ export const useRoomStore = create<RoomState>((set) => ({
   setTourFocus: (tourFocus) => set({ tourFocus }),
   setTour: (tour) => set({ tour }),
   setRosaGoal: (rosaGoal) => set((s) => (s.rosaGoal === rosaGoal ? s : { rosaGoal })),
+  putOffChecks: (upTo) => set((s) => ({ checksLater: Math.max(s.checksLater, upTo) })),
   announce: (text) => set((s) => ({ announcement: { text, seq: s.announcement.seq + 1 } })),
   say: (text) =>
     set((s) => ({
@@ -232,6 +246,7 @@ export function tickQueue(): void {
   if (serving >= q.ticket) {
     const window = SERVICE_WINDOW[q.service];
     s.setQueue({ ...q, serving: q.ticket, calledTo: window });
+    s.setSeated(false); // your number: up you get
     // Your number: the full two-note chime.
     audio.play("bank_call", { volume: 0.9 });
     s.say(`Ticket ${ticketLabel(q.ticket, q.service)}, please go to window ${window}.`);
@@ -264,10 +279,10 @@ export function actHere(): boolean {
   if (s.inputLocked) return false;
 
   const id = s.nearStationId;
-  // On Rosa's tour, the bank waits until the tour is over.
+  // On Rosa's tour, the bank waits until the tour is over, or ended.
   if (s.tour) {
     audio.play("ui_error");
-    s.say("Follow Rosa to the orange marker first. Everything here opens after the tour.");
+    s.say("Follow Rosa to the orange marker first, or end the tour to use the bank.");
     return false;
   }
   // A place for a later stage stays closed until you get there.
@@ -329,14 +344,11 @@ export function actHere(): boolean {
       return read(
         "Trays of slips: deposit slips, withdrawal slips, account opening forms. The pens are on little chains, as always.",
       );
-    case "st_waiting": {
-      const q = s.queue;
-      return read(
-        q.ticket === null
-          ? "Padded benches, a table of old magazines. Most people waiting are holding a ticket from the machine by the door."
-          : `You sit for a moment. The screen says ${ticketLabel(q.serving, q.service)}; your ticket is ${ticketLabel(q.ticket, q.service)}.`,
-      );
-    }
+    case "st_waiting":
+      audio.play("ui_click");
+      s.setSeated(!s.seated);
+      s.announce(s.seated ? "You stand up." : "You sit down in the waiting area.");
+      return true;
   }
 
   audio.play("ui_error");

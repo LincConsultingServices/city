@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BankAccount } from "@/framework/api";
 import { bankNextStep, type Explored, type TourState } from "./nextStep";
-import { SCAM_TEXT, scamDueAt, scamToReport, scamWaiting } from "./scam";
+import { SCAM_TEXT, scamToReport, scamWaiting } from "./scam";
 import { cardBlocked, usableCard } from "@/framework/bank/bankStore";
 
 const account = (extra: Partial<BankAccount> = {}): BankAccount => ({
@@ -12,6 +12,8 @@ const account = (extra: Partial<BankAccount> = {}): BankAccount => ({
   balance: 100,
   openedAt: "2026-12-01T10:00:00Z",
   monthsSettled: 0,
+  stageTime: true,
+  timeStages: [],
   typeChanges: 0,
   reviews: [],
   chequeLeaves: 0,
@@ -20,35 +22,21 @@ const account = (extra: Partial<BankAccount> = {}): BankAccount => ({
 });
 
 const issued = "2026-12-10T08:00:00Z";
-const at = (iso: string) => Date.parse(iso);
 
 describe("the scam text", () => {
-  it("arrives one bank month after the card, and not before there is one", () => {
-    expect(scamDueAt(account(), 24)).toBeNull();
+  it("arrives once chapter 8 is done, however long ago the card came", () => {
     const a = account({ cardLast4: "4821", cardIssuedAt: issued });
-    expect(scamDueAt(a, 24)?.toISOString()).toBe("2026-12-11T08:00:00.000Z");
-    // A short dev month brings it sooner; a missing month falls back to a day.
-    expect(scamDueAt(a, 0.5)?.toISOString()).toBe("2026-12-10T08:30:00.000Z");
-    expect(scamDueAt(a, undefined)?.toISOString()).toBe("2026-12-11T08:00:00.000Z");
-    expect(scamWaiting(a, 24, at("2026-12-11T07:59:00Z"))).toBe(false);
-    expect(scamWaiting(a, 24, at("2026-12-11T08:00:00Z"))).toBe(true);
-  });
-
-  it("arrives as soon as chapter 8 is done, without waiting out the month", () => {
-    const a = account({ cardLast4: "4821", cardIssuedAt: issued });
-    expect(scamWaiting(a, 24, at("2026-12-10T09:00:00Z"), true)).toBe(true);
-    expect(scamWaiting(a, 24, at("2026-12-10T09:00:00Z"), false)).toBe(false);
-    // Still never before there is a card, or after it has been answered.
-    expect(scamWaiting(account(), 24, at("2026-12-20T00:00:00Z"), true)).toBe(false);
-    expect(scamWaiting({ ...a, scam: "reported" }, 24, at("2026-12-20T00:00:00Z"), true)).toBe(
-      false,
-    );
+    expect(scamWaiting(a, false)).toBe(false);
+    expect(scamWaiting(a, true)).toBe(true);
+    // Never before there is a card.
+    expect(scamWaiting(account(), true)).toBe(false);
+    expect(scamWaiting(null, true)).toBe(false);
   });
 
   it("is gone from the phone once it has been answered", () => {
     for (const scam of ["replied", "ignored", "flagged", "reported"] as const) {
       const a = account({ cardLast4: "4821", cardIssuedAt: issued, scam });
-      expect(scamWaiting(a, 24, at("2026-12-20T00:00:00Z"))).toBe(false);
+      expect(scamWaiting(a, true)).toBe(false);
     }
   });
 

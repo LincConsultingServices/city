@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BankAccount, Cheque, StatementLine } from "@/framework/api";
+import type { ChapterId } from "./chapters";
+import type { Explored } from "./nextStep";
 
 const writes: unknown[] = [];
 vi.mock("@/framework/session/sync", () => ({
@@ -12,6 +14,8 @@ const {
   CHAPTERS,
   chaptersDoneNow,
   checkDue,
+  withoutAccount,
+  introDue,
   fromBlob,
   recordChapters,
   recordCheck,
@@ -28,6 +32,8 @@ const account = (extra: Partial<BankAccount> = {}): BankAccount => ({
   balance: 100,
   openedAt: "2026-12-16T09:00:00Z",
   monthsSettled: 0,
+  stageTime: true,
+  timeStages: [],
   typeChanges: 0,
   reviews: [],
   salaryToAccount: false,
@@ -210,6 +216,44 @@ describe("saved progress", () => {
     expect(checkDue({ chapters: new Set([1, 2]), checks: { 1: { score: 2, of: 2 } } })).toBe(2);
     expect(checkDue({ chapters: new Set([10]), checks: {} })).toBeNull();
   });
+
+  it("keeps a check put off with Later quiet, and still offers the next chapter's", () => {
+    expect(checkDue({ chapters: new Set([1]), checks: {} }, 1)).toBeNull();
+    expect(checkDue({ chapters: new Set([1, 2]), checks: {} }, 1)).toBe(2);
+  });
+});
+
+describe("a player with no account", () => {
+  it("is never asked about a chapter the bank says they have not reached", () => {
+    const old = {
+      chapters: new Set([1, 2, 3, 4, 7] as const),
+      checks: { 1: { score: 3, of: 3 }, 2: { score: 2, of: 3 }, 3: { score: 3, of: 3 } },
+      intros: new Set([1, 2, 3, 4] as const),
+      tried: new Set(["tour", "printer", "atmcash", "grow"] as const),
+      seen: new Set(["marcus_cheque"]),
+    };
+    expect(checkDue(old)).toBe(4);
+    const now = withoutAccount(old);
+    expect([...now.chapters]).toEqual([1]);
+    expect(now.checks).toEqual({ 1: { score: 3, of: 3 } });
+    expect([...(now.tried ?? [])]).toEqual(["tour"]);
+    expect(checkDue(now)).toBeNull();
+    // The cards come round again, chapter 2's first.
+    expect(introDue(now, 2)).toBe(2);
+  });
+
+  it("leaves a real new customer's progress alone", () => {
+    const fresh = {
+      chapters: new Set([1] as const),
+      checks: {},
+      intros: new Set([1, 2] as const),
+      tried: new Set(["tour"] as const),
+      seen: new Set<string>(),
+    };
+    expect(withoutAccount(fresh)).toBe(fresh);
+    // Chapter 1's own check is still offered.
+    expect(checkDue(withoutAccount(fresh))).toBe(1);
+  });
 });
 
 describe("the quick checks", () => {
@@ -262,17 +306,48 @@ describe("what a player has tried, in their own save", () => {
   });
 
   it("works out an old save's steps from its chapters, not from the browser", () => {
-    const p = fromBlob({ v: 3, chapters: [1, 2, 3, 4, 5, 6, 7], checks: {} });
-    expect(p.tried?.has("tour")).toBe(true);
-    expect(p.tried?.has("atmcash")).toBe(true);
-    expect(p.tried?.has("grow")).toBe(true);
-    // Chapter 8 isn't done, so Sofia's steps aren't counted.
-    expect(p.tried?.has("credit")).toBe(false);
-    expect(p.tried?.has("loancost")).toBe(false);
+    const p = fromBlob({ v: 3, chapters: [1, 2, 3, 4, 5, 6], checks: {} });
+    expect([...(p.tried ?? [])].sort()).toEqual(["atmcash", "printer", "spot", "tour"]);
+  });
+
+  it("gives chapters 7 and 8 back to a save that may have been handed them", () => {
+    const all = ["tour", "printer", "atmcash", "spot", "savings", "credit", "grow", "loancost"];
+    const old = { v: 3, chapters: [1, 2, 3, 4, 5, 6, 7, 8, 9], intros: [6, 7, 8, 9], checks: {} };
+    for (const raw of [old, { ...old, tried: all }]) {
+      const p = fromBlob(raw);
+      expect([...p.chapters]).toEqual([1, 2, 3, 4, 5, 6, 9]);
+      expect([...(p.intros ?? [])]).toEqual([6, 9]);
+      expect(p.tried?.has("grow")).toBe(false);
+      expect(p.tried?.has("loancost")).toBe(false);
+      expect(p.tried?.has("atmcash")).toBe(true);
+    }
+  });
+
+  it("does that once: done again, they stay done", () => {
+    const p = fromBlob({ v: 3, chapters: [1, 2, 3, 4, 5, 6, 7, 8], checks: {} });
+    const redone = {
+      ...p,
+      chapters: new Set<ChapterId>([...p.chapters, 7, 8]),
+      tried: new Set<Explored>([...(p.tried ?? []), "grow", "credit", "loancost"]),
+    };
+    const again = fromBlob(toBlob(redone));
+    expect(again.chapters.has(7) && again.chapters.has(8)).toBe(true);
+    expect(again.tried?.has("grow")).toBe(true);
+  });
+
+  it("leaves a finished journey alone", () => {
+    const p = fromBlob({ v: 3, chapters: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], checks: {} });
+    expect(p.chapters.size).toBe(10);
   });
 
   it("drops anything it doesn't know", () => {
-    const p = fromBlob({ v: 3, chapters: [], checks: {}, tried: ["grow", "nonsense", 4] });
+    const p = fromBlob({
+      v: 3,
+      chapters: [],
+      checks: {},
+      own: true,
+      tried: ["grow", "nonsense", 4],
+    });
     expect([...(p.tried ?? [])]).toEqual(["grow"]);
   });
 });

@@ -26,7 +26,6 @@ const fd = (extra: Partial<TermDeposit>): TermDeposit => ({
   termMonths: 3,
   rateBp: 300,
   openedAt: "2026-12-01T00:00:00Z",
-  maturesAt: "2026-12-04T00:00:00Z",
   monthsDone: 1,
   paid: 200,
   instalments: 0,

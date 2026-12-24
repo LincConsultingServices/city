@@ -5,6 +5,7 @@
 // deposits as they grow. Farah explains how each option works and what it
 // trades; she never says which one to choose (§1, rule 2).
 import { useEffect, useMemo, useState } from "react";
+import { inMonths } from "./bankTime";
 import { Modal } from "@/ui/Modal";
 import { Portrait } from "@/ui/Portrait";
 import { audio } from "@/framework/audio/audioManager";
@@ -329,11 +330,12 @@ export function OpenDeposit({ kind, onClose }: { kind: Kind; onClose: () => void
       <Modal onClose={onClose} width="md">
         <FarahSays>
           {kind === "fd"
-            ? `"Done. $${opened.principal} is in a ${opened.termMonths}-month fixed deposit. It matures on ${new Date(opened.maturesAt).toLocaleString()}, and the whole amount comes back into your account with the interest."`
-            : `"Done. Your recurring deposit has started: $${opened.monthly} went in today, and $${opened.monthly} will be taken from your account at the end of every bank month for ${opened.termMonths} months."`}
+            ? `"Done. $${opened.principal} is in a ${opened.termMonths}-month fixed deposit. It matures ${inMonths(opened.termMonths)}, and then the whole amount comes back into your account with the interest."`
+            : `"Done. Your recurring deposit has started: $${opened.monthly} went in today, and $${opened.monthly} will be taken from your account at the end of every month for ${opened.termMonths} months."`}
         </FarahSays>
         <p className="mt-3 text-xs text-muted">
-          You can see it growing in your passbook, or at this desk under "My deposits".
+          You can see it growing at this desk, under "My deposits". Months pass as you finish the
+          bank's chapters.
         </p>
         <div className="mt-5 flex justify-end">
           <button autoFocus className={primary} onClick={onClose}>
@@ -524,7 +526,7 @@ export function MyDeposits({ onClose }: { onClose: () => void }) {
                 {d.status === "active" ? (
                   <>
                     worth <span className="text-gold">${d.value}</span> now · matures{" "}
-                    {new Date(d.maturesAt).toLocaleString()}
+                    {inMonths(d.termMonths - d.monthsDone)}
                   </>
                 ) : (
                   <>paid out ${d.payout ?? 0}</>

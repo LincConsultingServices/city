@@ -130,7 +130,7 @@ function BackHair({ look }: { look: CharacterLook }) {
     case "long":
       return (
         <path
-          d="M88 140 C 78 210, 82 290, 100 330 L 200 330 C 218 290, 222 210, 212 140 C 200 100, 100 100, 88 140 Z"
+          d="M88 140 C 78 210, 82 290, 100 330 L 200 330 C 218 290, 222 210, 212 140 C 208 42, 92 42, 88 140 Z"
           fill={fill}
           stroke={INK}
           strokeWidth={LINE}
@@ -139,7 +139,7 @@ function BackHair({ look }: { look: CharacterLook }) {
     case "bob":
       return (
         <path
-          d="M86 146 C 80 210, 92 252, 112 258 L 188 258 C 208 252, 220 210, 214 146 C 204 96, 96 96, 86 146 Z"
+          d="M86 146 C 80 210, 92 252, 112 258 L 188 258 C 208 252, 220 210, 214 146 C 210 40, 90 40, 86 146 Z"
           fill={fill}
           stroke={INK}
           strokeWidth={LINE}
@@ -816,10 +816,10 @@ function FrontHair({ look }: { look: CharacterLook }) {
       return (
         <g>
           <path
-            d="M94 150 C 92 86, 208 86, 206 150 C 196 112, 170 98, 150 108 C 130 98, 104 112, 94 150 Z"
+            d="M94 150 C 88 38, 212 38, 206 150 C 200 118, 178 98, 150 96 C 122 98, 100 118, 94 150 Z"
             {...common}
           />
-          <path d="M118 96 Q 134 88 148 96" stroke={shine} strokeWidth="4" fill="none" />
+          <path d="M118 84 Q 134 74 150 76" stroke={shine} strokeWidth="4" fill="none" />
         </g>
       );
     case "bob":
@@ -827,10 +827,10 @@ function FrontHair({ look }: { look: CharacterLook }) {
         <g>
           {/* A straight fringe cut just above the brows. */}
           <path
-            d="M94 150 C 92 84, 208 84, 206 150 C 206 136, 202 126, 196 124 L 104 124 C 98 126, 94 136, 94 150 Z"
+            d="M94 150 C 88 38, 212 38, 206 150 C 206 136, 202 126, 196 124 L 104 124 C 98 126, 94 136, 94 150 Z"
             {...common}
           />
-          <path d="M120 98 Q 150 86 180 98" stroke={shine} strokeWidth="4" fill="none" />
+          <path d="M120 86 Q 150 72 180 86" stroke={shine} strokeWidth="4" fill="none" />
           <path
             d="M130 106 L 128 124 M150 104 L 150 124 M170 106 L 172 124"
             stroke={INK}

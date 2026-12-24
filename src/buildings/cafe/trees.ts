@@ -329,7 +329,7 @@ const HARD_TREES: Readonly<Record<string, Tree>> = {
         id: "b",
         text: "You decline the request — it's too risky to commit to without knowing how it'll affect your own sales, and there isn't really time to work out proper terms before tomorrow anyway, so you tell them you'll pass on it for now.",
         consequence:
-          "Ray takes it well, which is worse. Two Saturdays later the truck is on the opposite kerb, outside the shuttered unit, with a queue down the pavement.",
+          "Ray takes it well, which is worse. Two Saturdays later the truck is on the opposite kerb, by the park, with a queue down the pavement.",
         world: { truck: "gone_rival" },
       },
       {

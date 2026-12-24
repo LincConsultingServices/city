@@ -18,6 +18,7 @@ import { applyPatch, openingWorldFor, type World } from "./world";
 import { trackOrDefault } from "@/framework/city/track";
 import { START_STAGE, stageById, type Role } from "./journey";
 import type { WorldPatch } from "./world";
+import { isTruckProgress, type TruckProgress } from "@/framework/city/foodTruck";
 
 export const BUILDING_ID = "cafe";
 
@@ -83,6 +84,8 @@ export interface StageRecord {
    * from these. Missing on saves made before it was kept, and on offline closes.
    */
   revenue?: number;
+  /** What a level's four months left over (CafeBooks.left). Missing on older saves. */
+  left?: number;
   entries: TranscriptEntry[];
 }
 
@@ -128,6 +131,12 @@ export interface JourneyBlob {
    * because a player who reloads mid-level has still answered them.
    */
   beats?: TranscriptEntry[];
+  /**
+   * The food truck level, from Ray's pitch to the end of the stage it is in
+   * (framework/city/foodTruck.ts). It is saved because the level happens
+   * outside: walking out of the café is part of playing it.
+   */
+  truck?: TruckProgress;
 }
 
 export interface Journey {
@@ -144,6 +153,7 @@ export interface Journey {
   unsent: UnsentStage[];
   history: StageRecord[];
   beats: TranscriptEntry[];
+  truck?: TruckProgress;
 }
 
 // ── Validation ────────────────────────────────────────────────────────────────
@@ -236,28 +246,42 @@ function toBlob(j: Journey): JourneyBlob {
     unsent: j.unsent,
     history: j.history,
     beats: j.beats,
+    ...(j.truck ? { truck: j.truck } : {}),
   };
 }
 
 /**
- * A tab closed between the follow beat and the third beat (ADR-007 §16)
- * resumes past it: the tree unit's real decision is already in `decided`
- * before the third beat is ever asked, so there is nothing to reconstruct on
- * reload — only something safe to skip.
+ * The succession used to ask for the pick first and the interviews after it. A
+ * save left between the two is put where the new order has it: the pick is
+ * asked again once both interviews are done, and the interviews already given
+ * stand. Its place is read off what has been decided, not off the old count.
  */
-function normalizeTaken(taken: Journey["taken"]): Journey["taken"] {
-  return taken.seed && taken.follow ? {} : taken;
+function successionPlace(b: JourneyBlob): Pick<JourneyBlob, "index" | "decided"> {
+  const stage = stageById(b.stageId);
+  if (stage?.kind !== "succession") return { index: b.index, decided: b.decided };
+  const has = (id: string | undefined) => b.decided.some((d) => isDecision(d) && d.unitId === id);
+  const scenes = stage.scenes ?? [];
+  const next = scenes.findIndex((sc) => !has(sc.unitId));
+  if (next >= 0) {
+    return {
+      index: next,
+      decided: b.decided.filter((d) => isDecision(d) && d.unitId !== stage.pickUnitId),
+    };
+  }
+  return { index: scenes.length + (has(stage.pickUnitId) ? 1 : 0), decided: b.decided };
 }
 
 function fromBlob(raw: unknown): Journey | null {
   if (!isBlob(raw)) return null;
-  const b = raw;
+  const b = { ...raw, ...successionPlace(raw) };
   return {
     runId: typeof b.runId === "string" ? b.runId : null,
     stageId: b.stageId,
     role: b.role,
     index: Math.max(0, Math.floor(b.index)),
-    taken: normalizeTaken(typeof b.taken === "object" && b.taken !== null ? b.taken : {}),
+    // A career left between the second and third beats keeps both letters here;
+    // `resumeJourney` puts the third beat back in front of them.
+    taken: typeof b.taken === "object" && b.taken !== null ? b.taken : {},
     decided: (b.decided as unknown[]).filter(isDecision),
     answers: Array.isArray(b.answers) ? (b.answers as unknown[]).filter(isAnswer) : [],
     qaDone: Array.isArray(b.qaDone)
@@ -274,6 +298,7 @@ function fromBlob(raw: unknown): Journey | null {
     // record of them, which is exactly what the view should show.
     history: Array.isArray(b.history) ? (b.history as unknown[]).filter(isStageRecord) : [],
     beats: Array.isArray(b.beats) ? (b.beats as unknown[]).filter(isTranscriptEntry) : [],
+    truck: isTruckProgress(b.truck) ? b.truck : undefined,
   };
 }
 
@@ -287,7 +312,7 @@ export function recordStage(
   stageId: string,
   attemptNo: number,
   entries: readonly TranscriptEntry[],
-  outcome?: { band?: string; feedback?: string; revenue?: number },
+  outcome?: { band?: string; feedback?: string; revenue?: number; left?: number },
 ): StageRecord {
   return {
     stageId,
@@ -295,6 +320,7 @@ export function recordStage(
     band: outcome?.band,
     feedback: outcome?.feedback,
     ...(typeof outcome?.revenue === "number" ? { revenue: outcome.revenue } : {}),
+    ...(typeof outcome?.left === "number" ? { left: outcome.left } : {}),
     entries: entries
       .filter((e) => e.answer.trim() !== "")
       .map((e) => ({

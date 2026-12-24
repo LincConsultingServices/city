@@ -45,6 +45,7 @@ import {
   BankTransfer,
   ShopItems,
   ShopPurchase,
+  TimePassed,
   OwnedItems,
   AvatarEquipped,
   BankLoanQuote,
@@ -289,6 +290,16 @@ export class ApiClient {
   /** Mr Hale's review: four answers in the player's own words. */
   bankReview(answers: string[]) {
     return this.request("POST", "/api/v1/bank/review", BankReviewResult, { answers });
+  }
+
+  /** Months pass for stages the player has finished. Each stage counts once. */
+  bankPassStages(stages: string[]) {
+    return this.request("POST", "/api/v1/bank/time", TimePassed, { stages });
+  }
+
+  /** Close one more month by hand, once the bank's story is over. */
+  bankCloseMonth(month: number) {
+    return this.request("POST", "/api/v1/bank/time", TimePassed, { closeMonth: month });
   }
 
   /** What the player did with the scam text message. */

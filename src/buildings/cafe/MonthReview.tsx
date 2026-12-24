@@ -1,56 +1,88 @@
-// The end of a month on a level: what the business did over it.
+// Four months on a level: your pay for them, and what the café made of them.
 //
-// ADR-007 §11 says revenue is shown at stage boundaries — the close of L1, L2
-// and L3 — as that stage's total, and nowhere else. The boundary was there; the
-// showing was not. Until now a player worked a whole level and walked straight
-// into their review without ever seeing what the café made of it.
+// ADR-007 §11 says the business's money is shown at stage boundaries — the
+// close of L1, L2 and L3 — as that stage's total, and nowhere else. Your pay
+// follows the same rule: four months in one figure.
 //
 // What is on it, and what is kept off it:
-//   - the month's change and where the business stands overall, signed but
-//     never coloured — a red number is a verdict, and a month is four
-//     decisions folded together precisely so that it is not one;
-//   - a small line of where it stood after each level played;
+//   - your pay, and where it went;
+//   - money in, money out and what was left, signed but never coloured — a red
+//     number is a verdict, and the total is four decisions folded together
+//     precisely so that it is not one;
+//   - a small line of what each level played left over;
 //   - the room as it is now, in plain sentences (moments.ts).
-// Nothing per decision, and no word for how the month went.
+// Nothing per decision, and no word for how they went.
+import { useEffect, useRef } from "react";
+import type { CafeBooks, Payslip } from "@/framework/api";
+import { money, payslipHead, payslipNote } from "./books";
 import { speakerFor, type CastId } from "./cast";
 import { Sheet } from "./Sheet";
 import type { Stage } from "./journey";
 import type { World } from "./world";
-import { roomLines, signedMoney, type TrailPoint } from "./moments";
+import { roomLines, type TrailPoint } from "./moments";
 
 export interface MonthReviewData {
   stage: Stage;
   /** Null when the close never reached the server: the room still has its say. */
-  figures: { month: number; overall: number } | null;
+  books: CafeBooks | null;
+  payslip: Payslip | null;
   trail: TrailPoint[];
   world: World;
 }
 
 export function MonthReview({ data, onClose }: { data: MonthReviewData; onClose: () => void }) {
-  const { stage, figures, trail, world } = data;
+  const { stage, books, payslip, trail, world } = data;
   const speaker = stage.hostNpc ? speakerFor(stage.hostNpc as CastId) : null;
-  const lines = roomLines(world, figures?.overall);
+  // Enter closes it, but the card opens at the top: the browser's own autofocus
+  // scrolls down to the button and takes your pay off the screen.
+  const done = useRef<HTMLButtonElement>(null);
+  useEffect(() => done.current?.focus({ preventScroll: true }), []);
+  const lines = roomLines(world, books ? books.nowLeft - books.startLeft : undefined);
 
   return (
     <Sheet
-      label={`The end of the month: ${stage.title}`}
+      label={`Four months on: ${stage.title}`}
       speaker={speaker}
       line={
-        figures
-          ? "Here's how the month went."
+        books
+          ? "Here's how the last four months went."
           : "The figures haven't come through yet — they'll follow. Here's the room, anyway."
       }
       head={
         <p className="text-xs uppercase tracking-widest text-muted">
-          End of the month · {stage.title}
+          Four months on · {stage.title}
         </p>
       }
     >
-      {figures && (
-        <dl className="grid grid-cols-2 gap-3">
-          <Figure label="This month" value={signedMoney(figures.month)} />
-          <Figure label="Since you were hired" value={signedMoney(figures.overall)} />
-        </dl>
+      {payslip && (
+        <div className="mb-4 rounded-xl border border-gold/40 bg-gold/5 px-4 py-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 className="text-xs uppercase tracking-widest text-gold">Your pay</h3>
+            <span className="font-display text-2xl tabular-nums text-text">
+              {money(payslip.total)}
+            </span>
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            {payslipHead(payslip)}. {payslipNote(payslip)}
+          </p>
+        </div>
+      )}
+
+      {books && (
+        <>
+          <h3 className="text-xs uppercase tracking-widest text-muted">
+            The café, these four months
+          </h3>
+          <dl className="mt-2 grid grid-cols-3 gap-3">
+            <Figure label="Money in" value={money(books.in)} />
+            <Figure label="Money out" value={money(books.out)} />
+            <Figure label="Left over" value={money(books.left)} />
+          </dl>
+          <p className="mt-2 text-xs leading-relaxed text-muted">
+            Money out is stock, rent, wages and your own pay. What you decide keeps moving the money
+            in for the rest of the year.
+          </p>
+        </>
       )}
 
       {trail.length > 1 && <Trail points={trail} />}
@@ -71,13 +103,16 @@ export function MonthReview({ data, onClose }: { data: MonthReviewData; onClose:
         </>
       )}
 
-      <button
-        autoFocus
-        onClick={onClose}
-        className="mt-6 rounded-lg bg-gold px-5 py-2 text-sm font-medium text-ink transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 active:scale-[0.98]"
-      >
-        On to the next thing
-      </button>
+      {/* Always in view: on a short screen the rest scrolls behind it. */}
+      <div className="sticky -bottom-5 -mx-6 rounded-b-2xl mt-4 border-t border-line/40 bg-[#151a24] px-6 pb-5 pt-3">
+        <button
+          ref={done}
+          onClick={onClose}
+          className="rounded-lg bg-gold px-5 py-2 text-sm font-medium text-ink transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 active:scale-[0.98]"
+        >
+          On to the next thing
+        </button>
+      </div>
     </Sheet>
   );
 }
@@ -86,18 +121,18 @@ function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-line/70 bg-surface-2/50 p-3">
       <dt className="text-xs uppercase tracking-widest text-muted">{label}</dt>
-      <dd className="mt-1 font-display text-2xl tabular-nums text-text">{value}</dd>
+      <dd className="mt-1 font-display text-xl tabular-nums text-text">{value}</dd>
     </div>
   );
 }
 
 /**
- * Where the business stood after each level: one series, so one hue and no
+ * What each level's four months left over: one series, so one hue and no
  * legend; thin bars from a zero line, rounded only at the data end; the value
  * beside each in the text colour. Negative totals grow left of the line.
  */
 function Trail({ points }: { points: readonly TrailPoint[] }) {
-  const values = points.map((p) => p.revenue);
+  const values = points.map((p) => p.left);
   const lo = Math.min(0, ...values);
   const hi = Math.max(0, ...values);
   const span = hi - lo || 1;
@@ -106,18 +141,18 @@ function Trail({ points }: { points: readonly TrailPoint[] }) {
   return (
     <figure className="mt-5">
       <figcaption className="text-xs uppercase tracking-widest text-muted">
-        Where the business stood after each level
+        Left over at each level
       </figcaption>
       <div className="mt-3 space-y-2.5">
         {points.map((p) => {
-          const at = ((p.revenue - lo) / span) * 100;
+          const at = ((p.left - lo) / span) * 100;
           const left = Math.min(at, zero);
           const width = Math.max(Math.abs(at - zero), 0.8);
-          const negative = p.revenue < 0;
+          const negative = p.left < 0;
           return (
             <div key={p.stageId} className="grid grid-cols-[7.5rem_1fr_4.5rem] items-center gap-3">
               <span className="truncate text-xs text-muted">{p.title}</span>
-              <div className="relative h-2.5" title={`${p.title}: ${signedMoney(p.revenue)}`}>
+              <div className="relative h-2.5" title={`${p.title}: ${money(p.left)}`}>
                 {/* The zero line, recessive. */}
                 <span
                   aria-hidden
@@ -130,9 +165,7 @@ function Trail({ points }: { points: readonly TrailPoint[] }) {
                   style={{ left: `${left}%`, width: `${width}%` }}
                 />
               </div>
-              <span className="text-right text-xs tabular-nums text-text">
-                {signedMoney(p.revenue)}
-              </span>
+              <span className="text-right text-xs tabular-nums text-text">{money(p.left)}</span>
             </div>
           );
         })}

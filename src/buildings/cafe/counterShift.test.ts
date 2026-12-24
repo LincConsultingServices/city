@@ -14,11 +14,16 @@ import {
 import { GATES, NO_GATES_OPEN, STATIONS, makeRoomGrid } from "./room";
 import { findPath } from "@/lib/pathfinding";
 import { DOOR } from "./customers";
+import { DISPUTE_UNIT } from "./dispute";
 
 const l1 = stageById("cafe.l1")!;
 const l2 = stageById("cafe.l2")!;
 const l3 = stageById("cafe.l3")!;
-const all = (stage: typeof l1) => unitsFor(stage).map((u, i) => walkInFor(stage, u, i));
+/** Everyone who walks up in a stage. The argument is the one you go to instead. */
+const all = (stage: typeof l1) =>
+  unitsFor(stage)
+    .filter((u) => u.unitId !== DISPUTE_UNIT)
+    .map((u, i) => walkInFor(stage, u, i));
 
 describe("people come to you", () => {
   it("at the till, the pass and the table — and nowhere else", () => {
@@ -51,13 +56,17 @@ describe("people come to you", () => {
 
   it("sends your team to the pass from where they work, through the flap", () => {
     const ins = all(l2);
-    expect(ins.map((w) => w!.who)).toEqual(["crew_till", "tomas", "crew_till", "tomas"]);
+    expect(ins.map((w) => w!.who)).toEqual(["crew_till", "crew_till", "tomas"]);
     expect(ins[0]!.speaker.name).toBe("Sam");
     // Staff set off from their own spot, not the door, and nobody is hidden for the stage.
     expect(ins.every((w) => w!.from.x !== DOOR.x || w!.from.y !== DOOR.y)).toBe(true);
     expect(walkInCast(l2).size).toBe(0);
     // Tomas and Sam wait at their spots; the cook stays off the pass you stand at.
     expect(stillFor(l2)).toEqual(new Set(["crew_till", "tomas", "crew_kitchen"]));
+  });
+
+  it("brings nobody over for the argument: you go to it", () => {
+    expect(walkInNow(l2, { unitId: DISPUTE_UNIT, speaker: "tomas" })).toBeNull();
   });
 
   it("brings each business decision to your table, by whoever owns it", () => {

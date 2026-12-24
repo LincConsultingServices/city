@@ -227,6 +227,36 @@ export type FollowupCommit = z.infer<typeof FollowupCommit>;
  * directional readout of the tier, and a continuous one, so the smallest thing
  * that can safely be shown is the total over a stage's four decisions.
  */
+/** One level's pay, handed over when it closes: the total and nothing smaller. */
+export const Payslip = z.object({
+  stageId: z.string(),
+  months: z.number().int(),
+  total: z.number().int(),
+  /** False when an earlier career was already paid for this level. */
+  paid: z.boolean(),
+  inBank: z.boolean().optional().default(false),
+  balance: z.number().int(),
+});
+export type Payslip = z.infer<typeof Payslip>;
+
+/** The café's money: the level just closed, and the year so far. */
+export const CafeBooks = z.object({
+  months: z.number().int().optional().default(0),
+  in: z.number().int(),
+  out: z.number().int(),
+  left: z.number().int(),
+  yearMonths: z.number().int(),
+  yearIn: z.number().int(),
+  yearOut: z.number().int(),
+  yearLeft: z.number().int(),
+  startLeft: z.number().int(),
+  nowLeft: z.number().int(),
+  /** At the door only: before it, one month would be a readout of one decision. */
+  byMonth: z.array(z.number().int()).optional().default([]),
+  nextLeft: z.number().int().optional(),
+});
+export type CafeBooks = z.infer<typeof CafeBooks>;
+
 export const JourneyStageResult = z.object({
   runId: z.string(),
   stageId: z.string(),
@@ -262,10 +292,14 @@ export const JourneyStageResult = z.object({
         .default([]),
       handedOver: z.boolean(),
       credited: z.boolean(),
+      /** How much of the total this career was paid. Older servers don't say. */
+      paid: z.number().int().optional(),
       balance: z.number().int(),
     })
     .nullable()
     .optional(),
+  payslip: Payslip.nullable().optional(),
+  books: CafeBooks.nullable().optional(),
 });
 export type JourneyStageResult = z.infer<typeof JourneyStageResult>;
 
@@ -465,7 +499,12 @@ export const BankAccount = z.object({
   openedAt: z.string(),
   /** When the passbook was last printed up to; later lines are not in the book yet. */
   printedThrough: z.string().optional(),
+  /** How many bank months have passed since the account was opened. */
   monthsSettled: z.number().int().optional().default(0),
+  /** Months pass with finished stages here. False only for an account from before they did. */
+  stageTime: z.boolean().optional().default(false),
+  /** The stages whose months have already passed. */
+  timeStages: z.array(z.string()).optional().default([]),
   /** The debit card, once issued: never the full number, never the PIN. */
   cardLast4: z.string().optional(),
   cardExpiry: z.string().optional(),
@@ -534,7 +573,6 @@ export const TermDeposit = z.object({
   termMonths: z.number().int(),
   rateBp: z.number().int(),
   openedAt: z.string(),
-  maturesAt: z.string(),
   monthsDone: z.number().int().optional().default(0),
   paid: z.number().int(),
   instalments: z.number().int().optional().default(0),
@@ -621,9 +659,9 @@ export const BankView = z.object({
   credit: Credit.optional(),
   cash: z.number().int(),
   rules: z.object({
-    monthHours: z.number(),
     products: z.record(z.string(), BankProduct),
-    nextMonthAt: z.string().optional(),
+    /** How many months pass when each stage is finished, by stage id. */
+    stageMonths: z.record(z.string(), z.number().int()).optional(),
   }),
 });
 export type BankView = z.infer<typeof BankView>;
@@ -645,6 +683,18 @@ export const BankCard = z.object({ card: z.object({ last4: z.string(), expiry: z
 /** The account after the player answered the scam text, and whether it earned Scam Spotter. */
 export const BankScamResult = z.object({ account: BankAccount, badge: z.boolean() });
 export type ScamAction = "replied" | "ignored" | "flagged" | "reported";
+
+/** What the months that just passed did. */
+export const TimePassed = z.object({
+  months: z.number().int(),
+  /** How many have passed in all, after these. */
+  month: z.number().int(),
+  /** The passbook lines they wrote, oldest first. */
+  lines: z.array(StatementLine),
+  scoreBefore: z.number().int(),
+  scoreAfter: z.number().int(),
+});
+export type TimePassed = z.infer<typeof TimePassed>;
 
 /** Mr Hale's review, graded, and whether it just earned Banking Basics. */
 export const BankReviewResult = z.object({

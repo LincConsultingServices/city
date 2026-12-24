@@ -1,6 +1,7 @@
 // Mr Hale's office (chapter 10): his review, the summary card that follows it,
 // "My year in money" and "Query a transaction" (hale.ts holds the numbers).
 import { useEffect, useState } from "react";
+import { lineWhen } from "./bankTime";
 import { Modal } from "@/ui/Modal";
 import { Portrait } from "@/ui/Portrait";
 import { BANK_CAST } from "@/ui/characters";
@@ -387,9 +388,7 @@ export function QueryTransaction({ onClose }: { onClose: () => void }) {
                 l.id === picked ? "bg-gold/15" : "hover:bg-surface-2/60"
               }`}
             >
-              <span className="text-xs tabular-nums text-muted">
-                {new Date(l.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
-              </span>
+              <span className="text-xs tabular-nums text-muted">{lineWhen(l)}</span>
               <span className="min-w-0 flex-1 truncate text-text">{l.note || l.kind}</span>
               <span className="tabular-nums text-text">
                 {l.amount === 0 ? "—" : `${l.amount > 0 ? "+" : "−"}$${Math.abs(l.amount)}`}

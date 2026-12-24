@@ -23,7 +23,7 @@
 import { useMemo } from "react";
 import { presentationOrder } from "@/lib/decisionTree";
 import { speakerFor, type CastId } from "./cast";
-import { ChoiceButton, Sheet } from "./Sheet";
+import { ChoiceButton, Sheet, type Speaker } from "./Sheet";
 import { AnswerBox } from "./AnswerBox";
 import {
   advance,
@@ -42,11 +42,28 @@ import {
 import { currentStage } from "./journeyStore";
 import { treeFor } from "./trees";
 import { walkInNow } from "./counterShift";
+import { CandidateInterview } from "./CandidateInterview";
+import { isInterview, whoSaid } from "./candidates";
 
-export function Decision() {
+export function Decision({
+  speaker: whoElse = null,
+  onLabel = "Back to the room",
+}: {
+  /** Who is asking, when it is not somebody who walked up to your table. */
+  speaker?: Speaker | null;
+  /** What moving on is called. */
+  onLabel?: string;
+} = {}) {
   const consequence = useJourneyStore((s) => s.consequence);
   const sceneBeat = useJourneyStore((s) => s.sceneBeat);
   const scene = currentScene();
+
+  // Whose answer the line on screen is about, after an interview you gave.
+  const stage = currentStage();
+  const decided = useJourneyStore((s) => s.decided);
+  const letter = decided.filter((d) => d.unitId === scene?.unitId).at(-1)?.choice;
+  const backed = scene && letter ? whoSaid(stage, scene.unitId, letter) : null;
+  const lastQuestion = stage.scenes?.[stage.scenes.length - 1]?.unitId === scene?.unitId;
 
   const options = useMemo(() => {
     if (!scene) return [];
@@ -63,12 +80,22 @@ export function Decision() {
   // the room, which is how this was first noticed.
   if (consequence !== null && consequence.trim() !== "") {
     return (
-      <Sheet label="A decision" line={consequence}>
+      <Sheet
+        label="A decision"
+        line={consequence}
+        head={
+          backed ? (
+            <p className="text-xs leading-relaxed text-muted">
+              You backed <span className="text-gold">{backed.name}</span> on that one.
+            </p>
+          ) : undefined
+        }
+      >
         <button
           onClick={advance}
           className="mt-5 rounded-lg border border-line/70 px-4 py-1.5 text-xs text-muted transition hover:border-gold/60 hover:text-text"
         >
-          Back to the room
+          {backed ? (lastQuestion ? "Decide who gets it" : "Ask the next question") : onLabel}
         </button>
       </Sheet>
     );
@@ -81,7 +108,9 @@ export function Decision() {
   // differently, and the measurement would stop measuring.
   if (sceneBeat) return <SceneBeat />;
 
-  if (!scene) return <NotAScene />;
+  if (!scene) return <NotAScene speaker={whoElse} />;
+  // You are the one asking here, and the candidates answer (candidates.ts).
+  if (isInterview(scene.unitId)) return <CandidateInterview stage={stage} scene={scene} />;
   // The person the scene is about stands behind the box; "room" is the box with
   // nobody behind it. The prompt itself is the workbook's narration ("A regular
   // customer asks if you carry oat milk"), so it is not put in their mouth.
@@ -157,12 +186,12 @@ function OpenAnswer({ unitId }: { unitId: string }) {
  *
  * A CEO scene is one of the authored decision trees played whole — seed, then
  * the branch-specific follow-up — so its prose comes from `trees.ts` rather than
- * from the journey's own content. The succession asks you to choose a person
- * before it asks them anything.
+ * from the journey's own content. The succession ends on choosing a person, once
+ * you have interviewed all three.
  */
-function NotAScene() {
+function NotAScene({ speaker }: { speaker: Speaker | null }) {
   const item = currentItem();
-  if (item?.kind === "tree") return <TreeBeat />;
+  if (item?.kind === "tree") return <TreeBeat speaker={speaker} />;
   if (item?.kind === "pick") return <Successors />;
   return null;
 }
@@ -248,7 +277,7 @@ function OpenReply({ unitId }: { unitId: string }) {
   );
 }
 
-function TreeBeat() {
+function TreeBeat({ speaker: whoElse }: { speaker: Speaker | null }) {
   const taken = useJourneyStore((s) => s.taken);
   const transferBeat = useJourneyStore((s) => s.transferBeat);
   const item = currentItem();
@@ -260,8 +289,10 @@ function TreeBeat() {
   // seed and follow-up have both landed (ADR-007 §16). Nothing here tells a
   // player it might be generated rather than authored — same sheet, same
   // shape, same absence of a spinner while it was still being written.
-  if (taken.seed && taken.follow && !taken.transfer) {
-    if (!transferBeat) return null;
+  const speaker = whoElse ?? walkInNow(currentStage(), currentUnit())?.speaker ?? null;
+  if (taken.seed && taken.follow) {
+    // Answered, and what came of it is on its way: nothing to ask meanwhile.
+    if (!transferBeat || taken.transfer) return null;
     const options = presentationOrder(
       `${item.tree.unitId}:transfer`,
       [],
@@ -270,7 +301,7 @@ function TreeBeat() {
     return (
       <Sheet
         label="A decision"
-        speaker={walkInNow(currentStage(), currentUnit())?.speaker ?? null}
+        speaker={speaker}
         head={
           <p className="text-sm leading-relaxed text-text">
             {labelSpeaker(transferBeat.speakerName, transferBeat.prompt) && (
@@ -305,7 +336,7 @@ function TreeBeat() {
 
   // Whoever brought this decision to your table stands behind it.
   return (
-    <Sheet label="A decision" speaker={walkInNow(currentStage(), currentUnit())?.speaker ?? null}>
+    <Sheet label="A decision" speaker={speaker}>
       {onSeed && tree.stage && (
         <p className="mb-4 text-sm leading-relaxed text-muted">{tree.stage}</p>
       )}
@@ -342,7 +373,7 @@ function Successors() {
   return (
     <Sheet label="A decision">
       <p className="text-sm leading-relaxed text-text">
-        Three people want it. You can only hand it to one.
+        You have heard all three. You can only hand it to one.
       </p>
       <ul className="mt-5 space-y-2">
         {options.map((c) => (

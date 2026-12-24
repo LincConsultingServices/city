@@ -507,6 +507,22 @@ Coins were rescaled platform-wide to `{1:5, 2:15, 3:25}` (BE-14) so that a learn
 
 Revenue banks at exit as a **separate, capped, idempotent credit** with its own ledger line — the same discipline coins already have (`progress_service.go:268-303`'s `earn:*` idempotency keys), a different currency. The Bank building is where the two are read side by side, which is the reading the fiction wanted anyway.
 
+### 11.4 A year, a wage and a set of books (2026-12-22)
+
+> **Amends §11.1 and §11.3.** Implementation: `academy-backend/internal/services/journey_money.go`; figures in `registry/content/journeykeys/cafe.json`.
+
+The café is one year. **One decision is one month**, so each level is four months and ends in a review.
+
+**Your pay.** Each month pays the job's wage times the choice's percentage: 130 best, 100 normal, 70 worst. Wages are $150 (Employee), $300 (Branch Manager) and $500 (CEO). Choosing a successor pays a bonus, $500 at normal. All normal is $4,300 for the year; all best $5,590; all worst $3,010.
+
+- Paid when a level closes, not at the door. Leaving early keeps what was earned.
+- The payslip shows the four months' **total only**. The list of best, normal and worst choices still waits for the last report (§12).
+- Each level is paid once per player. A later career is not paid again for a level already paid.
+
+**The café's books.** They start at $9,000 in and $8,000 out a month. A decision moves the money in from its own month to month 12. Money out is $7,850 of stock, rent and wages, plus the player's pay. A review shows the four months' money in, money out and what was left. The month-by-month chart appears only in the last report, because one month is one decision and would break §11.1. The successor's effect is next year's outlook and changes nothing in this year's figures.
+
+`run.Revenue` is unchanged in meaning: the running sum of the deltas, now read as the change in what the café makes **each month**.
+
 ---
 
 ## 12. The silent-tier contract, amended

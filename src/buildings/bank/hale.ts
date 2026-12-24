@@ -106,7 +106,7 @@ export function explainLine(l: StatementLine): string {
     case "withdrawal":
       return `You took ${usd(l.amount)} out in cash${where}. The money left the account and went into your pocket. ${moved}`;
     case "interest":
-      return `Interest: the bank paid you ${usd(l.amount)} for keeping your money here${l.month ? ` during bank month ${l.month}` : ""}. It's worked out on the balance, which is why it grows a little more each month: interest earns interest. ${moved}`;
+      return `Interest: the bank paid you ${usd(l.amount)} for keeping your money here${l.month ? ` during month ${l.month}` : ""}. It's worked out on the balance, which is why it grows a little more each month: interest earns interest. ${moved}`;
     case "cheque_in":
       return `A cheque for ${usd(l.amount)} you paid in. The money reached the account once the other bank confirmed the cheque was good: that wait is called clearing. ${moved}`;
     case "cheque_out":

@@ -111,6 +111,22 @@ function mirror(buildingId: string, blob: unknown, updatedAt: string): void {
   saveJson(key(buildingId), { rev: s.rev, blob, updatedAt } satisfies Mirror);
 }
 
+/** Drop this browser's copy: the building has not been started in this game. */
+function forget(buildingId: string): void {
+  const s = state(buildingId);
+  s.updatedAt = "";
+  s.pending = null;
+  if (s.timer !== null) {
+    window.clearTimeout(s.timer);
+    s.timer = null;
+  }
+  try {
+    window.localStorage.removeItem(key(buildingId));
+  } catch {
+    /* storage unavailable: nothing held to forget */
+  }
+}
+
 /** The blob this browser last knew about. Synchronous — the room boots on it. */
 export function readSession(buildingId: string): unknown | null {
   return loadJson<Mirror>(key(buildingId), isMirror)?.blob ?? null;
@@ -123,15 +139,30 @@ export function readSession(buildingId: string): unknown | null {
  * should walk back in standing where they left it; a player whose last session
  * was offline here should not lose it to an older server copy.
  *
+ * Except when the server has gone *back*. Its revision only ever climbs, so one
+ * below what this browser has already seen means the game was loaded or
+ * restarted from another browser. What we hold is then a game that was put
+ * away, and pushing it would mix the two: chapters from one, no bank account
+ * from the other.
+ *
  * Never throws. A backend that is not there degrades to exactly the behaviour
  * this had before it existed: localStorage, pushed on the next good load.
  */
 export async function hydrateSession(buildingId: string): Promise<void> {
   const s = state(buildingId);
+  // Read before asking: a push still on the wire may move it on meanwhile.
+  const known = s.rev;
   try {
     const envelope = await api.getBuildingState(buildingId);
     s.rev = envelope.rev;
     if (envelope.track) s.track = envelope.track;
+
+    if (envelope.rev < known) {
+      if (envelope.blob != null) mirror(buildingId, envelope.blob, envelope.updatedAt);
+      else forget(buildingId);
+      void armBeacon(buildingId);
+      return;
+    }
 
     const localAt = s.updatedAt;
     const serverAt = envelope.updatedAt;
@@ -215,7 +246,12 @@ export function flushSession(buildingId: string, blob: unknown): void {
   if (token && typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
     // text/plain keeps it a simple request, which is what makes it survive the
     // unload path without a preflight.
-    if (navigator.sendBeacon(url, new Blob([body], { type: "text/plain" }))) return;
+    if (navigator.sendBeacon(url, new Blob([body], { type: "text/plain" }))) {
+      // The server takes each token once. Kept, it would be refused on the next
+      // way out, and nobody is told when a beacon is refused.
+      s.token = null;
+      return;
+    }
   }
   // No token, or the browser refused it. keepalive is the next best thing, and
   // an ordinary authed PUT is the one after that.

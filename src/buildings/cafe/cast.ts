@@ -81,6 +81,11 @@ export interface CastMember extends Figure {
    * how the player is doing.
    */
   ambientLines: readonly string[];
+  /**
+   * What they say to somebody who doesn't work here yet, on the day of the
+   * interview. Never about how to answer: only who to see and what it is.
+   */
+  candidateLines?: readonly string[];
 }
 
 /**
@@ -117,6 +122,11 @@ export const CAST: readonly CastMember[] = [
       "Two of the oat cartons are near date. I put them at the front so they go first.",
       "Marcus was in at twenty to. Same as ever.",
       "I did the grinder. Don't touch the grinder.",
+    ],
+    candidateLines: [
+      "You're here for the job? That's Owen, the one in the suit. Go over when you're ready.",
+      "I've been here six years. I had the same chat with Owen, at that same table.",
+      "We're short of hands on the till. That's the job, if it comes to it.",
     ],
   },
   {

@@ -39,15 +39,16 @@ beforeEach(() => {
 });
 
 describe("what a stage asks, and in what order", () => {
-  it("puts the successor pick before the questions about them", () => {
+  it("puts the successor pick after the interviews, and never skips it", () => {
     // The bug this exists to prevent: index arithmetic that assumed one kind of
     // item per stage skipped the pick entirely — the last decision of the
     // journey, and the only one with no follow-up and no undo.
     const succession = stageById("cafe.succession")!;
     const items = itemsOf(succession);
-    expect(items[0]).toEqual({ kind: "pick", unitId: "cafe.succession.pick" });
     expect(items).toHaveLength(3);
-    expect(items.slice(1).every((i) => i.kind === "scene")).toBe(true);
+    expect(items.slice(0, 2).every((i) => i.kind === "scene")).toBe(true);
+    // You hear all three out before you choose between them.
+    expect(items[2]).toEqual({ kind: "pick", unitId: "cafe.succession.pick" });
   });
 
   it("asks every unit of every stage exactly once", () => {

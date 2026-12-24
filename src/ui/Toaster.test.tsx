@@ -32,4 +32,23 @@ describe("the toast lane", () => {
     expect(screen.getByText("Reconnecting…")).toBeInTheDocument();
     expect(screen.getByText("Signed out.")).toBeInTheDocument();
   });
+
+  // Two in one breath: React runs the second one's update later than the call,
+  // and its timer used to be decided by whether it had run yet. It stayed up
+  // for the rest of the visit.
+  it("takes every message down again, however close together they came", () => {
+    vi.useFakeTimers();
+    vi.spyOn(audio, "play").mockImplementation(() => {});
+    render(<Toaster />);
+
+    act(() => {
+      events.emit("toast", { message: "Saved.", kind: "info" });
+      events.emit("toast", { message: "Mind the step.", kind: "info" });
+    });
+    expect(screen.getByText("Mind the step.")).toBeInTheDocument();
+    act(() => void vi.advanceTimersByTime(3600));
+    expect(screen.queryByText("Saved.")).toBeNull();
+    expect(screen.queryByText("Mind the step.")).toBeNull();
+    vi.useRealTimers();
+  });
 });

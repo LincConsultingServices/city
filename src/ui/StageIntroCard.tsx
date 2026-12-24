@@ -3,7 +3,8 @@
 //
 // It belongs to no one building. Colours come from the theme tokens, so inside
 // the bank it is Meridian blue and anywhere else it takes that place's accent.
-// It is a pause, not a gate: one button, Escape or a click outside all carry on.
+// It is a pause, not a gate: the button, Escape or a click outside all carry on.
+// A stage nobody has to do can offer a second, quieter button to skip it.
 import { useEffect, type ReactNode } from "react";
 import { audio } from "@/framework/audio/audioManager";
 import { Icon } from "./Icon";
@@ -24,6 +25,8 @@ export interface StageIntroCardProps {
   /** The picture on the right of the header. Defaults to the first step's. */
   hero?: StageIconName;
   onGo: () => void;
+  /** For a stage that can be skipped. */
+  skip?: { label: string; onSkip: () => void };
 }
 
 export function StageIntroCard({
@@ -36,6 +39,7 @@ export function StageIntroCard({
   host,
   hero,
   onGo,
+  skip,
 }: StageIntroCardProps) {
   useEffect(() => {
     audio.play("ui_open");
@@ -134,7 +138,7 @@ export function StageIntroCard({
             </p>
           )}
 
-          <div className="relative z-10 flex justify-center px-6 pb-8 pt-5">
+          <div className="relative z-10 flex flex-wrap items-center justify-center gap-3 px-6 pb-8 pt-5">
             <button
               autoFocus
               onClick={go}
@@ -143,6 +147,17 @@ export function StageIntroCard({
               OK, Let&apos;s Go
               <Icon name="arrow-right" className="h-5 w-5" />
             </button>
+            {skip && (
+              <button
+                onClick={() => {
+                  audio.play("ui_close");
+                  skip.onSkip();
+                }}
+                className="rounded-full border border-line bg-surface px-6 py-3 text-base font-semibold text-text hover:border-gold/60"
+              >
+                {skip.label}
+              </button>
+            )}
           </div>
 
           {/* The wave along the bottom edge. */}

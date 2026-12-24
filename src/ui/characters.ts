@@ -365,6 +365,60 @@ export const CAFE_CREW = {
   },
 } as const satisfies Record<string, CharacterDesign>;
 
+/** The three who want the café after you (buildings/cafe/candidates.ts). */
+export const CAFE_CANDIDATES = {
+  candidate_influencer: {
+    name: "The Influencer",
+    role: "wants the café",
+    look: {
+      age: 29,
+      skin: 0xc98e5a,
+      hair: 0x3a1f16,
+      hairStyle: "long",
+      eyes: 0x3a2618,
+      clothes: "bomber",
+      top: 0xd987b5,
+      accent: 0xf4f0e6,
+      legs: 0x2c3a45,
+      earrings: "hoops",
+      sunglasses: true,
+      expression: "grin",
+    },
+  },
+  candidate_manager: {
+    name: "Your Branch Manager",
+    role: "wants the café",
+    look: {
+      age: 44,
+      skin: 0xe8c9a0,
+      hair: 0x4a3a2c,
+      hairStyle: "swept",
+      eyes: 0x4f6b4a,
+      beard: "stubble",
+      clothes: "shirt",
+      top: 0x5b7389,
+      legs: 0x2c2f38,
+      expression: "calm",
+    },
+  },
+  candidate_young: {
+    name: "The Eighteen-Year-Old",
+    role: "wants the café",
+    look: {
+      age: 18,
+      skin: 0x8d5a3b,
+      hair: 0x17120e,
+      hairStyle: "curly",
+      eyes: 0x2a1a10,
+      clothes: "hoodie",
+      top: 0x5fae6f,
+      accent: 0xf4f0e6,
+      legs: 0x33415e,
+      expression: "smile",
+    },
+  },
+} as const satisfies Record<string, CharacterDesign>;
+
 // ── MAISON ───────────────────────────────────────────────────────────────────
 
 export const MAISON_CAST = {

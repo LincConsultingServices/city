@@ -3,6 +3,7 @@ import { api, ApiError } from "@/framework/api";
 import type { LevelActivity } from "@/framework/api/schemas";
 import type { CityBuilding } from "@/world/cityMap";
 import { Icon } from "@/ui/Icon";
+import { kindOf } from "./kinds";
 import { Modal } from "@/ui/Modal";
 
 // Framework activity-list (PRD §7.2): hostedActivities × live per-activity status
@@ -26,6 +27,9 @@ export function ActivityListPanel({
     staleTime: 60_000,
   });
 
+  // The server answers "none here" with a 404. That is an empty room, not a fault.
+  const empty = q.error instanceof ApiError && q.error.httpStatus === 404;
+
   // A venue with explicit hostedActivities filters to them; otherwise the whole
   // competency level is offered.
   const hosted = new Set(venue.hostedActivities);
@@ -44,18 +48,18 @@ export function ActivityListPanel({
           <Icon name="cross" className="h-3.5 w-3.5" />
         </button>
       </div>
-      <p className="mt-1 text-xs text-muted">Choose an activity</p>
+      {activities.length > 0 && <p className="mt-1 text-xs text-muted">Choose an activity</p>}
 
       <div className="mt-5 space-y-2">
         {q.isLoading && <p className="text-sm text-muted">Loading activities…</p>}
-        {q.isError && (
+        {q.isError && !empty && (
           <p className="text-sm text-danger">
-            {q.error instanceof ApiError ? q.error.message : "Couldn't load activities."}
+            Couldn&apos;t load what&apos;s on here. Try again in a moment.
           </p>
         )}
-        {q.isSuccess && activities.length === 0 && (
+        {(empty || (q.isSuccess && activities.length === 0)) && (
           <p className="text-sm text-muted">
-            Nothing open at this venue just yet — check back soon.
+            Nothing is open in here yet. The café and the bank are where things happen for now.
           </p>
         )}
         {activities.map((a) => (
@@ -65,9 +69,7 @@ export function ActivityListPanel({
           >
             <div className="min-w-0 flex-1">
               <p className="truncate text-text">{a.title}</p>
-              <p className="text-xs text-muted">
-                {a.activityType} · {a.id}
-              </p>
+              <p className="text-xs text-muted">{kindOf(a.activityType)}</p>
             </div>
             <StatusChip status={a.status} best={a.bestProficiency ?? null} />
             <button

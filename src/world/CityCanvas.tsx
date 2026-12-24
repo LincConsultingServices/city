@@ -29,7 +29,16 @@ import {
   type CityBuilding,
   type CityProp,
 } from "./cityMap";
-import { isObjectiveVenue } from "@/framework/city/firstMission";
+import { isObjectiveVenue, useStory } from "@/framework/city/firstMission";
+import {
+  RAY_AT_DOOR,
+  TRUCK_SITES,
+  TRUCK_VENUE,
+  truckGoal,
+  useTruck,
+} from "@/framework/city/foodTruck";
+import { createTruckView } from "./truckView";
+import { useBankStore } from "@/framework/bank/bankStore";
 import {
   loadCityAssets,
   tex,
@@ -171,6 +180,8 @@ export function CityCanvas({
       /** Parallel to `markers` — which venue each one is sitting on. */
       const markerVenues: string[] = [];
       const objectiveMarkers = new Set<Graphics>();
+      /** The guide box is pointing at the food truck, which is not a venue. */
+      let truckWanted = false;
       const windowLights: Sprite[] = [];
       const venueNodes = new Map<string, Container>();
       for (const v of VENUES) {
@@ -208,11 +219,18 @@ export function CityCanvas({
        */
       function markObjective() {
         objectiveMarkers.clear();
+        truckWanted = isObjectiveVenue(TRUCK_VENUE);
         markers.forEach((m, i) => {
           if (isObjectiveVenue(markerVenues[i])) objectiveMarkers.add(m);
         });
       }
       markObjective();
+      // The saves it reads can arrive after the street is built.
+      offBus.push(
+        useStory.subscribe(markObjective),
+        useBankStore.subscribe(markObjective),
+        useTruck.subscribe(markObjective),
+      );
       let interiorWas = false;
 
       FILLERS.forEach((f) => {
@@ -223,6 +241,18 @@ export function CityCanvas({
           makeBuildingVisual(visual, f.footprintTiles, wash === 0xffffff ? null : wash),
         );
       });
+      // Ray's food truck, wherever the café's story has it parked.
+      const truck = createTruckView(application.renderer, actors, reduced, () => {
+        const goal = truckGoal();
+        if (!goal || useWorldStore.getState().inputLocked) return;
+        const path = findPath(cityGrid, curCell, goal);
+        if (path.length <= 1) return;
+        pathTargets = path.slice(1);
+        drawPathPreview(pathLine, charPixel, pathTargets);
+      });
+      bakedTextures.push(...truck.textures);
+      offBus.push(() => truck.destroy());
+
       const propNodes: Array<{ prop: CityProp; node: Container }> = [];
       for (const p of PROPS) {
         const node = makeProp(p);
@@ -555,7 +585,7 @@ export function CityCanvas({
         }
         guide.update(dt, elapsed, charPixel, curCell, shown, (reached) => {
           store.setDestination(null);
-          events.emit("toast", { message: `You've reached ${reached.label}.`, kind: "info" });
+          events.emit("toast", { message: `Here you are: ${reached.label}.`, kind: "info" });
         });
 
         // Ambient life: NPCs, vehicles, particles, pigeons — one call, culled to view.
@@ -564,6 +594,12 @@ export function CityCanvas({
         view.right = view.left + application.screen.width;
         view.bottom = view.top + application.screen.height;
         amb.update(dt, elapsed, view, curCell);
+        truck.update(
+          dt,
+          elapsed,
+          truckWanted,
+          reduced ? 0 : dayPhase(elapsed + BOOT_PHASE_OFFSET_S).nightness,
+        );
 
         // HUD clock. The setter no-ops unless the in-game minute changed, so the
         // DOM re-renders a few times a second, not every frame.
@@ -729,18 +765,28 @@ function groundTexture(x: number, y: number) {
     const onEW = y % 11 === 0;
     return tex(roadTile(onNS, onEW, CROSSWALKS.has(`${x},${y}`)));
   }
+  return tex(groundAt(x, y));
+}
+
+/** Where the food truck, its queue and Ray stand: nothing planted underfoot. */
+const TRUCK_PITCH = new Set(
+  [
+    RAY_AT_DOOR,
+    ...Object.values(TRUCK_SITES).flatMap((s) => [...s.body, s.hatch, s.menu, s.cab, ...s.queue]),
+  ].map((c) => `${c.x},${c.y}`),
+);
+
+/** The district's ground, with its odd planter or bench. */
+function groundAt(x: number, y: number) {
   const d = districtAt(x, y);
   const variety = DISTRICT_VARIETY[d];
-  const pick = variety[(x * 7 + y * 13) % variety.length];
-  return tex(pick ?? DISTRICT_GROUND[d]);
+  const pick = TRUCK_PITCH.has(`${x},${y}`) ? null : variety[(x * 7 + y * 13) % variety.length];
+  return pick ?? DISTRICT_GROUND[d];
 }
 
 function skirtFor(x: number, y: number): number {
   if (isRoad(x, y)) return groundSkirt("road_ew");
-  const d = districtAt(x, y);
-  const variety = DISTRICT_VARIETY[d];
-  const pick = variety[(x * 7 + y * 13) % variety.length];
-  return groundSkirt(pick ?? DISTRICT_GROUND[d]);
+  return groundSkirt(groundAt(x, y));
 }
 
 // ── Buildings ─────────────────────────────────────────────────────────────────

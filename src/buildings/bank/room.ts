@@ -432,7 +432,7 @@ export const STATIONS: readonly Station[] = [
     id: "st_waiting",
     label: "the waiting area",
     cell: { x: 9, y: 9 },
-    prompt: "sit and wait",
+    prompt: "sit down",
     intro: { title: "Waiting area", blurb: "Sit down and watch the screen for your number" },
     prop: "bench",
   },
@@ -469,3 +469,6 @@ export function stationNear(cell: Cell): Station | null {
   }
   return best;
 }
+
+/** The bench you sit on in the waiting area: the one behind where you stand. */
+export const SEAT: Cell = { x: 9, y: 8 };

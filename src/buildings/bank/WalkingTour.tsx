@@ -5,7 +5,7 @@
 // go, and Rosa waits beside it.
 // At the marker: the picture card, a drawing of the place with its parts
 // numbered, what it is, when people use it, and when you will. "Next place"
-// sends Rosa on to the next stop.
+// sends Rosa on to the next stop. "End the tour" is there all the way round.
 //
 // The tour itself is data (tour.ts); the room store holds where you are in it.
 import { useEffect } from "react";
@@ -57,11 +57,7 @@ export function WalkingTour() {
   return tour.card ? (
     <TourCard stop={stop} index={tour.stop} last={last} onNext={next} />
   ) : (
-    <WalkBubble
-      stop={stop}
-      index={tour.stop}
-      onEnd={tour.replay ? () => endTour(false) : undefined}
-    />
+    <WalkBubble stop={stop} index={tour.stop} onEnd={() => endTour(false)} />
   );
 }
 
@@ -90,7 +86,7 @@ function StopRow({ index }: { index: number }) {
 }
 
 /** While you walk: Rosa's line, the stops, and where to go. */
-function WalkBubble({ stop, index, onEnd }: { stop: TourStop; index: number; onEnd?: () => void }) {
+function WalkBubble({ stop, index, onEnd }: { stop: TourStop; index: number; onEnd: () => void }) {
   const rosa = BANK_CAST.rosa;
   return (
     <div className="pointer-events-auto absolute bottom-6 left-1/2 z-30 w-[min(44rem,calc(100vw-2rem))] -translate-x-1/2 animate-slide-up">
@@ -112,17 +108,15 @@ function WalkBubble({ stop, index, onEnd }: { stop: TourStop; index: number; onE
           </p>
           <div className="mt-2 flex items-center justify-between gap-3">
             <StopRow index={index} />
-            {onEnd && (
-              <button
-                onClick={() => {
-                  audio.play("ui_close");
-                  onEnd();
-                }}
-                className="shrink-0 rounded-full px-3 py-1 text-xs text-muted hover:text-text"
-              >
-                End the tour
-              </button>
-            )}
+            <button
+              onClick={() => {
+                audio.play("ui_close");
+                onEnd();
+              }}
+              className="shrink-0 rounded-full border border-line px-3 py-1 text-xs text-muted hover:text-text"
+            >
+              End the tour
+            </button>
           </div>
         </div>
       </div>

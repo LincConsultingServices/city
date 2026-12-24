@@ -41,7 +41,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something w
 const TYPES = {
   savings: {
     name: "Savings",
-    line: "For keeping and growing your own money. It pays interest every bank month, and the interest earns interest too.",
+    line: "For keeping and growing your own money. It pays interest every month, and the interest earns interest too.",
   },
   current: {
     name: "Current",
@@ -67,7 +67,7 @@ export function ChangeAccountType({ onClose }: { onClose: () => void }) {
     return (
       <Modal onClose={onClose} width="sm">
         <DanielSays>
-          {`"Done. Your account is a ${now} account now. It's in your passbook, and it counts from the end of this bank month."`}
+          {`"Done. Your account is a ${now} account now. It's in your passbook, and it counts from the end of this month."`}
         </DanielSays>
         <div className="mt-5 flex justify-end">
           <button autoFocus className={primary} onClick={onClose}>
@@ -104,8 +104,8 @@ export function ChangeAccountType({ onClose }: { onClose: () => void }) {
       </div>
       <p className="mt-3 text-sm leading-relaxed text-muted">
         {to === "current"
-          ? `At today's balance, savings would pay about $${monthly} at the end of this bank month. A current account pays nothing.`
-          : `At today's balance, a savings account would pay about $${monthly} at the end of this bank month.`}{" "}
+          ? `At today's balance, savings would pay about $${monthly} at the end of this month. A current account pays nothing.`
+          : `At today's balance, a savings account would pay about $${monthly} at the end of this month.`}{" "}
         Months that have already ended stay as they were.
       </p>
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}

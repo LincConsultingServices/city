@@ -14,14 +14,20 @@
 // Module state rather than store state, on purpose: half the pure modules in a
 // building need it and none of them should want a store to get it.
 import { loadJson, saveJson } from "@/lib/persist";
+import { ownKey } from "@/framework/auth/owner";
 
 export type Track = "SCA" | "SCB";
 
-/** The local mirror. The server's copy is authoritative — see cityState.ts. */
-const KEY = "city.track";
+/**
+ * The local mirror, under the player's own key: the next person to sign in on
+ * this browser is asked for themselves. The server's copy is authoritative —
+ * see cityState.ts.
+ */
+const key = () => ownKey("city.track");
 
 let active: Track | null = null;
-let loaded = false;
+/** The key `active` was read from. It changes when a player signs in. */
+let loaded: string | null = null;
 
 interface Stored {
   track: Track;
@@ -37,9 +43,10 @@ const isStored = (v: unknown): v is Stored =>
  * through once and caches: this is called from pure lookups on the frame path.
  */
 export function activeTrack(): Track | null {
-  if (!loaded) {
-    active = loadJson<Stored>(KEY, isStored)?.track ?? null;
-    loaded = true;
+  const k = key();
+  if (loaded !== k) {
+    active = loadJson<Stored>(k, isStored)?.track ?? null;
+    loaded = k;
   }
   return active;
 }
@@ -57,15 +64,15 @@ export function trackIsDue(): boolean {
 /** Remember it locally. Pushing it to the server is cityState.ts's job. */
 export function setTrack(track: Track): void {
   active = track;
-  loaded = true;
-  saveJson(KEY, { track });
+  loaded = key();
+  saveJson(loaded, { track });
 }
 
 /** Ask again. Only the tests and a fresh browser ever want this. */
 export function forgetTrack(): void {
   active = null;
-  loaded = true;
-  saveJson(KEY, null);
+  loaded = key();
+  saveJson(loaded, null);
 }
 
 /**

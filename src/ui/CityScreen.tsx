@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { CityCanvas } from "@/world/CityCanvas";
 import { VENUES, type CityBuilding } from "@/world/cityMap";
 import { useWorldStore } from "@/world/worldStore";
@@ -37,10 +37,15 @@ import { Passbook } from "@/buildings/bank/Passbook";
 import { ScamText } from "@/buildings/bank/ScamText";
 import { ShopTill } from "./ShopTill";
 import { trackIsDue } from "@/framework/city/track";
+import { forgetStory, readStory } from "@/framework/city/firstMission";
+import { useTruck } from "@/framework/city/foodTruck";
 import { PlayerShell } from "@/activities/PlayerShell";
 import { MaisonPanel } from "@/buildings/fashion_brand/MaisonPanel";
 import type { LevelActivity } from "@/framework/api/schemas";
 import type { VenueKind } from "@/world/cityMap";
+
+/** What you can do at Ray's truck. Fetched only once there is a truck to go up to. */
+const TruckStreet = lazy(() => import("@/buildings/cafe/TruckStreet"));
 
 type WorldPanel = "billboard" | "plaque";
 
@@ -80,7 +85,10 @@ export function CityScreen() {
   const [makeCharacter, setMakeCharacter] = useState<boolean | null>(null);
 
   const nearVenue = nearVenueId ? (VENUES.find((v) => v.id === nearVenueId) ?? null) : null;
+  const truckOut = useTruck((s) => s.spot !== null || s.rayOut);
+  const truckTalk = useTruck((s) => s.open !== null);
   const panelOpen =
+    truckTalk ||
     openVenue !== null ||
     playing !== null ||
     worldPanel !== null ||
@@ -129,6 +137,8 @@ export function CityScreen() {
         const identity = hydrateIdentity();
         setMakeCharacter(!identity || !identity.confirmed);
         setAskTrack(trackIsDue());
+        // Then how far the story has got, for the guide box.
+        void readStory();
       });
       // The first authed call. It performs the starter grant server-side, which is
       // why the HUD can show a real number from the first second rather than an em
@@ -138,8 +148,8 @@ export function CityScreen() {
         .then((me) => {
           if (live) useEconomyStore.getState().applyWallet(me.wallet);
           // Then the bank — after /me, so a brand-new player's starter grant has
-          // landed before the bank reports their cash. Reading it also settles
-          // any bank months that ended while they were away.
+          // landed before the bank reports their cash. Reading it also pays in
+          // any cheque that cleared while they were away.
           return live ? loadBank() : undefined;
         })
         .catch(() => {
@@ -148,6 +158,7 @@ export function CityScreen() {
     });
     return () => {
       live = false;
+      forgetStory();
     };
   }, []);
 
@@ -314,6 +325,11 @@ export function CityScreen() {
       )}
       {/* The scam text (bank chapter 9) arrives out here, never indoors. */}
       {!inInterior && worldReady && makeCharacter === false && askTrack === false && <ScamText />}
+      {!inInterior && truckOut && worldReady && makeCharacter === false && askTrack === false && (
+        <Suspense fallback={null}>
+          <TruckStreet />
+        </Suspense>
+      )}
       <Toaster />
       <Celebration />
       {!inInterior && <ControlsHint />}

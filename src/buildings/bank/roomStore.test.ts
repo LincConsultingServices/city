@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { SEAT, STATIONS, stationById } from "./room";
+import { queueLine, timeLeft } from "./waiting";
 import {
+  actHere,
   calledTo,
   finishTicket,
   resetRoomState,
@@ -51,5 +54,52 @@ describe("the ticket queue", () => {
     expect(q.calledTo).toBeNull();
     // The screen keeps its number: the hall carries on.
     expect(q.serving).toBeGreaterThan(0);
+  });
+});
+
+describe("the waiting area", () => {
+  beforeEach(() => {
+    resetRoomState();
+    useRoomStore.getState().setNearStation("st_waiting");
+  });
+
+  it("sits you down, and gets you up again", () => {
+    expect(actHere()).toBe(true);
+    expect(useRoomStore.getState().seated).toBe(true);
+    expect(actHere()).toBe(true);
+    expect(useRoomStore.getState().seated).toBe(false);
+  });
+
+  it("gets you up when your number is called, and not before", () => {
+    takeTicket("cash");
+    actHere();
+    tickQueue();
+    expect(useRoomStore.getState().seated).toBe(true);
+    tickQueue();
+    expect(calledTo(1)).toBe(true);
+    expect(useRoomStore.getState().seated).toBe(false);
+  });
+
+  it("starts every visit on your feet", () => {
+    actHere();
+    resetRoomState();
+    expect(useRoomStore.getState().seated).toBe(false);
+  });
+
+  it("puts you on a bench next to where you stand", () => {
+    const stand = stationById("st_waiting")!.cell;
+    expect(Math.abs(SEAT.x - stand.x) + Math.abs(SEAT.y - stand.y)).toBe(1);
+    expect(STATIONS.some((s) => s.cell.x === SEAT.x && s.cell.y === SEAT.y)).toBe(false);
+  });
+
+  it("says how long is left, in words and on the clock", () => {
+    takeTicket("cash");
+    expect(queueLine(useRoomStore.getState().queue)).toBe("1 person ahead of you.");
+    tickQueue();
+    expect(queueLine(useRoomStore.getState().queue)).toBe("You're next.");
+    tickQueue();
+    expect(queueLine(useRoomStore.getState().queue)).toMatch(/window 1/);
+    expect(timeLeft(new Date(84_000), 0)).toBe("1:24");
+    expect(timeLeft(new Date(1_000), 5_000)).toBe("0:00");
   });
 });

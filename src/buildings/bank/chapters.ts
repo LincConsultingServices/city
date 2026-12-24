@@ -8,7 +8,8 @@
 //
 // Done chapters, and the quick-check scores, live in the bank's own saved
 // document on the server (framework/session/sync), so they follow the player
-// to another device. Once a chapter is done it stays done: the tour stops the
+// to another device. Once a chapter is done it stays done for as long as the
+// account is open (withoutAccount): the tour stops the
 // rule is worked out from are partly kept on this device only, and a player
 // must never see a finished chapter un-finish itself on a new laptop.
 import { create } from "zustand";
@@ -49,7 +50,7 @@ export const chapterById = (id: ChapterId): Chapter => CHAPTERS[id - 1];
  * money: nobody has to save or borrow to finish one.
  */
 export const CHAPTER_HOW: Readonly<Record<ChapterId, string>> = {
-  1: "Talk to Rosa at the welcome desk, and walk round the bank with her.",
+  1: "Talk to Rosa at the welcome desk. Walk round the bank with her, or skip the tour.",
   2: "Open your account with Daniel at New Accounts, and collect your debit card.",
   3: "Pay some cash in, then print your passbook to see it on paper.",
   4: "Take some cash out at one of the ATMs by the wall, with your card and PIN.",
@@ -81,7 +82,7 @@ export interface ChapterInput {
 /** The chapters whose main task is done right now (chapter 10 is the review). */
 export function chaptersDoneNow(s: ChapterInput): ChapterId[] {
   const a = s.account;
-  // Chapter 1 is Rosa's tour. Anyone with an account had their first visit
+  // Chapter 1 is Rosa's tour, taken or skipped (tour.ts). Anyone with an account had their first visit
   // before the tour was a stage, so it counts as done for them.
   if (!a) return s.explored.has("tour") ? [1] : [];
   const done: ChapterId[] = [1];
@@ -171,7 +172,21 @@ interface Blob {
   intros?: number[];
   tried?: string[];
   seen?: string[];
+  /**
+   * What was tried is known to be this player's own. Saves without it date from
+   * when the browser remembered it instead, so a second player on the same
+   * computer had chapters 7 and 8 marked done without ever sitting down with
+   * Farah or Sofia. Those saves forget both chapters, once; a deposit or loan of
+   * the player's own brings its chapter straight back (chaptersDoneNow). A flag
+   * and not a new version, because a version an older build doesn't know reads
+   * there as no progress at all.
+   */
+  own?: boolean;
 }
+
+/** The chapters, and their steps, that the shared browser memory could fake. */
+const FAKED_CHAPTERS: readonly ChapterId[] = [7, 8];
+const FAKED_TRIED: readonly Explored[] = ["savings", "grow", "credit", "loancost"];
 
 const isChapter = (n: unknown): n is ChapterId =>
   typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 10;
@@ -213,6 +228,14 @@ export function fromBlob(raw: unknown): BankProgress {
   const seen = new Set(
     (Array.isArray(b.seen) ? b.seen : []).filter((x): x is string => typeof x === "string"),
   );
+  // Once Mr Hale's review is passed the journey is over: leave it alone.
+  if (b.own !== true && !chapters.has(10)) {
+    for (const c of FAKED_CHAPTERS) {
+      chapters.delete(c);
+      intros.delete(c);
+    }
+    for (const e of FAKED_TRIED) tried.delete(e);
+  }
   return { chapters, checks, intros, tried, seen };
 }
 
@@ -227,6 +250,7 @@ export function toBlob(p: BankProgress): Blob {
     ...(intros.length ? { intros } : {}),
     tried: [...(p.tried ?? [])].sort(),
     seen: [...(p.seen ?? [])].sort(),
+    own: true,
   };
 }
 
@@ -258,6 +282,39 @@ export function recordSeen(id: string): void {
 /** Load the saved progress. Call after the bank's session has been hydrated. */
 export function loadBankProgress(): void {
   useBankProgress.setState(fromBlob(readSession(BANK_BUILDING_ID)));
+}
+
+/**
+ * Progress as it stands for somebody with no account. Every chapter after the
+ * tour is about an account, so once it is closed, or the game has been put back
+ * to before it was opened, they start again from chapter 2. Without this the
+ * bank offers a check on the ATM to a player it is asking to open an account.
+ */
+export function withoutAccount(p: BankProgress): BankProgress {
+  const toured = p.chapters.has(1) || p.tried?.has("tour") === true;
+  const stale =
+    [...p.chapters].some((c) => c !== 1) ||
+    Object.keys(p.checks).some((c) => c !== "1") ||
+    [...(p.intros ?? [])].some((c) => c > 2) ||
+    [...(p.tried ?? [])].some((e) => e !== "tour") ||
+    (p.seen?.size ?? 0) > 0;
+  if (!stale) return p;
+  return {
+    chapters: new Set<ChapterId>(p.chapters.has(1) ? [1] : []),
+    checks: p.checks[1] ? { 1: p.checks[1] } : {},
+    intros: new Set<ChapterId>(p.intros?.has(1) ? [1] : []),
+    tried: new Set<Explored>(toured ? ["tour"] : []),
+    seen: new Set(),
+  };
+}
+
+/** Put the saved progress back to a new customer's. Call only once the bank has said there is no account. */
+export function forgetAccountProgress(): void {
+  const s = useBankProgress.getState();
+  const next = withoutAccount(s);
+  if (next === s) return;
+  useBankProgress.setState(next);
+  writeSessionNow(BANK_BUILDING_ID, toBlob(next));
 }
 
 /** Add chapters that are done now. Never removes one. */
@@ -298,10 +355,14 @@ export function introDue(p: BankProgress, leadingTo: ChapterId | null): ChapterI
   return leadingTo;
 }
 
-/** The first done chapter whose quick check has not been taken, if any. */
-export function checkDue(p: BankProgress): ChapterId | null {
+/**
+ * The first done chapter whose quick check has not been taken, if any. `after`
+ * is the last chapter that was done when the player said "Later": those stay
+ * put off, and the next chapter they finish still gets its own offer.
+ */
+export function checkDue(p: BankProgress, after = 0): ChapterId | null {
   for (const c of CHAPTERS) {
-    if (c.id === 10) continue;
+    if (c.id === 10 || c.id <= after) continue;
     if (p.chapters.has(c.id) && !p.checks[c.id]) return c.id;
   }
   return null;

@@ -6,6 +6,7 @@ import { Gate } from "./Gate";
 import { Report } from "./Report";
 import { Decision } from "./Decision";
 import { stageById } from "./journey";
+import { useInterview, whoSaid } from "./candidates";
 import { useJourneyStore, resetJourney, type StageOutcome } from "./journeyStore";
 
 vi.mock("@/framework/api", () => ({
@@ -162,7 +163,6 @@ describe("the report", () => {
     useJourneyStore.setState({
       stageId: "cafe.exit",
       role: "branch_manager",
-      revenue: 1240,
       decided: [
         { unitId: "cafe.l1.s1", choice: "a" },
         { unitId: "cafe.l2.s1", choice: "c" },
@@ -171,16 +171,44 @@ describe("the report", () => {
     });
     render(<Report onClose={() => {}} />);
     expect(screen.getByText(/left as a Branch Manager/)).toBeInTheDocument();
-    expect(screen.getByText(/1,240 better off/)).toBeInTheDocument();
     // The competency read-out is no longer a gap to apologise for — it is a
     // door. What is on this screen is the year; the assessment is behind it.
     expect(screen.getByRole("button", { name: /See your full assessment/i })).toBeInTheDocument();
   });
 
   it("says plainly when the business went backwards", () => {
-    useJourneyStore.setState({ stageId: "cafe.exit", role: "ceo", revenue: -800 });
+    useJourneyStore.setState({
+      stageId: "cafe.exit",
+      role: "ceo",
+      outcome: {
+        stageId: "cafe.exit",
+        attemptNo: 0,
+        bestAttemptNo: 0,
+        rawScore: 0,
+        questionScores: [],
+        band: "",
+        feedback: "",
+        revenue: -1800,
+        revenueDelta: 0,
+        coinsBanked: 0,
+        books: {
+          months: 0,
+          in: 0,
+          out: 0,
+          left: 0,
+          yearMonths: 12,
+          yearIn: 90000,
+          yearOut: 96000,
+          yearLeft: -6000,
+          startLeft: 1000,
+          nowLeft: -1150,
+          byMonth: Array.from({ length: 12 }, () => -500),
+        },
+      },
+    });
     render(<Report onClose={() => {}} />);
-    expect(screen.getByText(/800 down on/)).toBeInTheDocument();
+    expect(screen.getByText(/losing \$1,150 a month/)).toBeInTheDocument();
+    expect(screen.getByText("−$6,000")).toBeInTheDocument();
   });
 
   it("tells a player what never reached the server", () => {
@@ -229,8 +257,8 @@ describe("the decision", () => {
     // order to review in. Shipping that order would make "pick the first one"
     // learnable in two beats.
     // The succession scenes, because L1 and L2 are answered in the player's own
-    // words now and ship no trio at all. Index 1 is the first of the two
-    // questions put to whoever you chose; the pick comes first in this stage.
+    // words now and ship no trio at all. Each trio is the three candidates'
+    // answers, shown side by side once all three have been heard.
     //
     // Asserted across every remaining lettered scene rather than on one of them:
     // the shuffle is seeded per unit, so any single scene can legitimately come
@@ -241,10 +269,14 @@ describe("the decision", () => {
 
     let anyShuffled = false;
     for (const [i] of lettered.entries()) {
-      useJourneyStore.setState({ stageId: "cafe.succession", index: i + 1 });
+      useJourneyStore.setState({ stageId: "cafe.succession", index: i });
+      useInterview.setState({ unitId: lettered[i].unitId, step: 4 });
       const { container, unmount } = render(<Decision />);
       const shown = Array.from(container.querySelectorAll("li button")).map((b) => b.textContent);
-      const authored = Object.values(lettered[i].choices ?? {});
+      const authored = Object.entries(lettered[i].choices ?? {}).map(
+        ([letter, text]) =>
+          `${whoSaid(stageById("cafe.succession")!, lettered[i].unitId, letter)!.name}“${text}”`,
+      );
       // Integrity first: the same three things, however they are ordered.
       expect(new Set(shown), lettered[i].unitId).toEqual(new Set(authored));
       if (shown.join("|") !== authored.join("|")) anyShuffled = true;
@@ -302,10 +334,10 @@ describe("the salary at the door", () => {
   ];
 
   it("shows the total, that it was paid, and what each decision added", () => {
-    exitWith({ total: 700, lines, handedOver: true, credited: true, balance: 800 });
+    exitWith({ total: 700, lines, handedOver: true, credited: true, paid: 700, balance: 800 });
     render(<Report onClose={() => {}} />);
     expect(screen.getByText("$700")).toBeInTheDocument();
-    expect(screen.getByText("Added to your wallet.")).toBeInTheDocument();
+    expect(screen.getByText(/paid at every review/)).toBeInTheDocument();
     expect(screen.getByText("Customer Scene 1 — Customer Needs")).toBeInTheDocument();
     expect(screen.getByText("Choosing your successor")).toBeInTheDocument();
     expect(screen.getByText(/Best choice · 120% of \$100/)).toBeInTheDocument();
@@ -313,21 +345,29 @@ describe("the salary at the door", () => {
     expect(screen.getByText(/Normal choice · 100% of \$500/)).toBeInTheDocument();
   });
 
-  it("says plainly when nothing was paid because the café was not handed on", () => {
+  it("keeps what was earned when you leave early, with no bonus", () => {
     exitWith({
       total: 200,
       lines: lines.slice(0, 2),
       handedOver: false,
-      credited: false,
-      balance: 100,
+      credited: true,
+      paid: 200,
+      balance: 300,
     });
     render(<Report onClose={() => {}} />);
-    expect(screen.getByText(/no salary is paid/)).toBeInTheDocument();
+    expect(screen.getByText(/paid at every review/)).toBeInTheDocument();
+    expect(screen.queryByText(/bonus/)).toBeNull();
+  });
+
+  it("says how much was new when an earlier career was paid for some of it", () => {
+    exitWith({ total: 700, lines, handedOver: true, credited: true, paid: 500, balance: 800 });
+    render(<Report onClose={() => {}} />);
+    expect(screen.getByText(/\$500 of this was paid in this career/)).toBeInTheDocument();
   });
 
   it("says when an earlier career was already paid", () => {
-    exitWith({ total: 700, lines, handedOver: true, credited: false, balance: 800 });
+    exitWith({ total: 700, lines, handedOver: true, credited: false, paid: 0, balance: 800 });
     render(<Report onClose={() => {}} />);
-    expect(screen.getByText(/already paid/)).toBeInTheDocument();
+    expect(screen.getByText(/in an earlier career, so not again/)).toBeInTheDocument();
   });
 });

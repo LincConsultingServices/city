@@ -56,8 +56,8 @@ export function Evaluation() {
               Best business: {titleOf(report.revenueBadge.buildingId)}
             </p>
             <p className="text-xs text-muted">
-              ${report.revenueBadge.revenue.toLocaleString("en-US")} in revenue — more than anywhere
-              else you have worked.
+              ${report.revenueBadge.revenue.toLocaleString("en-US")} a month better off than when
+              you started: more than anywhere else you have worked.
             </p>
           </div>
         </div>
@@ -70,8 +70,8 @@ export function Evaluation() {
               {titleOf(b.buildingId)}
             </h3>
             <p className="mt-1 text-xs text-muted">
-              Reached {roleName(b.roleReached)} · ${b.revenue.toLocaleString("en-US")} revenue ·{" "}
-              {b.stages.length} graded {b.stages.length === 1 ? "sitting" : "sittings"}
+              Reached {roleName(b.roleReached)} · {monthly(b.revenue)} · {b.stages.length} graded{" "}
+              {b.stages.length === 1 ? "sitting" : "sittings"}
             </p>
           </header>
 
@@ -243,3 +243,10 @@ const TITLES: Record<string, string> = {
   fashion_brand: "MAISON",
 };
 const titleOf = (id: string) => TITLES[id] ?? id.replace(/_/g, " ");
+
+/** What somebody's decisions did to a business's month. */
+function monthly(n: number): string {
+  if (n === 0) return "money about where you found it";
+  const amount = `$${Math.abs(n).toLocaleString("en-US")} a month`;
+  return n > 0 ? `${amount} better off` : `${amount} worse off`;
+}
