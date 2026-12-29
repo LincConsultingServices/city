@@ -13,7 +13,7 @@
 // a wall, every seat is a real chair at a real table, and nobody takes the
 // interviewer's chair.
 import type { Cell } from "@/lib/pathfinding";
-import { EXIT } from "./room";
+import { EXIT, NO_GATES_OPEN, TABLE_SETS, chairsOf, makeRoomGrid } from "./room";
 import type { World } from "./world";
 
 /**
@@ -76,19 +76,32 @@ export interface Seat {
   table: Cell;
 }
 
+/** The floor beside a chair: behind it if that is clear, or else to one side. */
+function besideChair(table: Cell, faces: "N" | "E" | "S" | "W"): Cell {
+  const grid = makeRoomGrid(NO_GATES_OPEN);
+  const [dx, dy] = { N: [0, 1], S: [0, -1], E: [-1, 0], W: [1, 0] }[faces];
+  const tries = [
+    { x: table.x + dx, y: table.y + dy },
+    { x: table.x - Math.abs(dy), y: table.y - Math.abs(dx) },
+    { x: table.x + Math.abs(dy), y: table.y + Math.abs(dx) },
+  ];
+  return tries.find((c) => grid.isWalkable(c.x, c.y)) ?? tries[0];
+}
+
 /**
  * Every chair a customer may take. The interview table's two chairs are not in
  * here at all: (7,6) is Owen's and (9,6) is Marcus's.
  */
 export const SEATS: readonly Seat[] = [
-  { chair: { x: 4, y: 5 }, approach: { x: 4, y: 4 }, table: { x: 5, y: 5 } },
-  { chair: { x: 6, y: 5 }, approach: { x: 6, y: 4 }, table: { x: 5, y: 5 } },
   { chair: { x: 1, y: 5 }, approach: { x: 1, y: 4 }, table: { x: 1, y: 6 } },
   { chair: { x: 1, y: 7 }, approach: { x: 2, y: 7 }, table: { x: 1, y: 6 } },
-  { chair: { x: 10, y: 6 }, approach: { x: 10, y: 5 }, table: { x: 10, y: 7 } },
-  { chair: { x: 10, y: 8 }, approach: { x: 9, y: 8 }, table: { x: 10, y: 7 } },
-  { chair: { x: 5, y: 8 }, approach: { x: 5, y: 7 }, table: { x: 6, y: 8 } },
-  { chair: { x: 7, y: 8 }, approach: { x: 8, y: 8 }, table: { x: 6, y: 8 } },
+  ...TABLE_SETS.flatMap((t) =>
+    chairsOf(t).map((s) => ({
+      chair: s.cell,
+      approach: besideChair(t.cell, s.faces),
+      table: t.cell,
+    })),
+  ),
 ];
 
 /** Seconds standing at the till, ordering and paying. */
@@ -108,20 +121,20 @@ export const HOP_S = 0.35;
  * How many customers are already at a table when the door opens. A café you walk
  * into is never empty and waiting for its first customer of the day.
  */
-export const OPENING_SEATED = 2;
+export const OPENING_SEATED = 6;
 
 /**
  * How many customers are in the room at once.
  *
- * Five: enough that there is usually somebody in the queue, somebody waiting on
- * an order and a table or two taken — a working café — without so many that the
- * floor is crowded around the player or the interview table.
+ * Ten, for thirteen tables: somebody in the queue, somebody waiting on an order
+ * and about half the tables taken, which is what a café mid-morning looks like.
+ * It was five when there were five tables.
  *
  * Reduced motion keeps the number and slows the door instead (`nextBell`):
  * an empty café is a different room, not a calmer one (ADR-005 §14.5).
  */
 export function crowdSize(): number {
-  return 5;
+  return 10;
 }
 
 /**

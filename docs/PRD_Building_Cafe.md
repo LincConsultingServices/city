@@ -185,7 +185,7 @@ Over one season — nine weeks, nine decisions — you will decide what to sell,
 
 ### 3.1 The room
 
-**A 10 × 8 walkable play area inside a 12 × 10 grid** with a one-cell wall ring — call it roughly 9 m × 7 m in fiction. Small enough that you can see everyone in it from anywhere, which is the whole point: this is a business where every problem is in the same room as you. The whole room fits on one screen at 1280×720, so the camera is framed once and stays framed (`fitScale`, clamped to ≤ 1 so nothing is ever upscaled).
+**A 10 × 8 walkable play area inside a 12 × 10 grid** with a one-cell wall ring — call it roughly 9 m × 7 m in fiction. Small enough that you can see everyone in it from anywhere, which is the whole point: this is a business where every problem is in the same room as you. The camera is close and follows you (§20); on a laptop screen most of the room is still in view at once.
 
 ```
                       ← Market Street (visible through glass) →
@@ -265,7 +265,8 @@ The week-8 night beat is the structural centrepiece: chairs up, machine cooling,
 
 | Element | Direction |
 |---|---|
-| **Palette** | Burnt oak, oxblood tile, brass, cream plaster, chalk white. One cold accent only: the daylight through the window glass, which is deliberately bluer than everything else so the room reads warm by contrast. 18 colours total, derived from the shared city LUT. |
+| **Palette** (as built since 2026-12-29) | Cream plaster over a wood panel, oak boards where people sit, cream-and-sage tile along the counter, pale stone tops, brass, and **one accent, a deep green** (counter, cushions, leaves). Furniture is sized to the people, not to the floor tiles (`proportions.ts`); thirteen tables, ten of them small ones for two (`TABLE_SETS` in `room.ts`), and nothing hangs from above, because the room has no ceiling. The walls and floor stay light and quiet so people stand out. Seats are drawn in two halves with the sitter between them; the rug is part of the floor. The original plan follows. |
+| **Palette** (original plan) | Burnt oak, oxblood tile, brass, cream plaster, chalk white. One cold accent only: the daylight through the window glass, which is deliberately bluer than everything else so the room reads warm by contrast. 18 colours total, derived from the shared city LUT. |
 | **Materials** | Matte everywhere except three surfaces — the espresso machine (brushed steel), the counter top (worn lacquer), and the window glass. Specular is a storytelling budget here; spend it on the machine, because the machine is a character. |
 | **Wear** | Every horizontal surface has a story. Ring marks on the counter. A chip in the tile by the door. The four-top's varnish worn pale where forearms go. This is texture work, not geometry — one shared wear overlay. |
 | **Key light** | From the window, low and warm, angled so it lands across the floor and clips the counter edge. The chalkboard is deliberately in the shade so the chalk reads bright. |
@@ -1416,13 +1417,14 @@ _Folded in from `cafedev.md`, which this document supersedes. The Café interior
 
 One happy accident: **`cafe.jpg`'s black-and-white checkered floor is already drawn as diamonds**, so it translates to an iso grid one-for-one — alternate the tint on `(x + y) % 2`.
 
-**Static fit-to-viewport camera.** The whole room fits on one screen at 1280×720, so there is no follow camera — the room is framed once and stays framed.
+**A close camera that follows you** (since 29 December 2026; it used to frame the whole room once, which kept everyone small and left the people you were talking to under the card). It is the bank's camera, shared in `src/framework/interior/camera.ts`:
 
-```ts
-fitScale = Math.min(1, (screenW - PAD) / ROOM_PX_W, (screenH - PAD) / ROOM_PX_H);
-```
+- zoom 0.85 to 1.5, about seven tiles across, easing after you and stopping at the walls;
+- when a stage gives you somewhere new to go that is out of view, it looks over there once and comes back, and an arrow at the edge of the screen points the way;
+- while a conversation is open it frames you and whoever you are with in the part of the room left showing above the box;
+- with reduced motion it stays on you, with no glide and no look over.
 
-Clamped to `≤ 1` so nothing is ever upscaled — `src/world/spriteDensity.test.ts` guards `MAX_UPSCALE = 2.3`, and a past bug shipped 12 px trees blown up 2.1× that "read as pills". Click-to-move still works under scale because `world.toLocal()` accounts for it.
+Props are baked at twice their size, so a zoom of 1.5 does not blur them. Click-to-move still works under scale because `world.toLocal()` accounts for it.
 
 ### 20.2 The counter flap — the only moving part in any interior in the city
 
@@ -1469,7 +1471,7 @@ src/buildings/cafe/
 | Phase | Delivered |
 |---|---|
 | **0 · Framework seam** | `framework/building/registry.ts`, `BuildingGate.tsx`, the `CityScreen` route, `interiorOpen` in `worldStore`, the city ticker early-returning while an interior is open |
-| **1 · Walkable room** | `room.ts` + tests + `props.ts` + `scene.ts` + `CafeCanvas` + `Interior` + `manifest`. Checkered floor, plank walls, blocking furniture, the player from `bakePersonTextures`, click-to-move via `findPath`, WASD with per-axis slide, footsteps, y-sort (`zIndex = x + y`, player `+0.6`), fit-to-viewport camera |
+| **1 · Walkable room** | `room.ts` + tests + `props.ts` + `scene.ts` + `CafeCanvas` + `Interior` + `manifest`. Checkered floor, plank walls, blocking furniture, the player from `bakePersonTextures`, click-to-move via `findPath`, WASD with per-axis slide, footsteps, y-sort (`zIndex = x + y`, player `+0.6`), fit-to-viewport camera (a follow camera since December 2026) |
 | **2 · Door and flap** | Exit proximity + prompt + `onExit()`; the flap gate with dynamic walkability, path invalidation and the step-off guard; zone tracking |
 | **3 · The room reads like `cafe.jpg`** | The wall ring; wall furniture drawn **on the wall's projected face**; five hero props rebuilt; the warmth pool; the sprite seam |
 | **4 · Life and accessibility** | Four hotspots, steam, station navigation, the live region |

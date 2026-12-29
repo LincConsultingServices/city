@@ -30,6 +30,33 @@ describe("the bank's Next card", () => {
     expect(bankNextStep({ ...base, deposited: false })?.station).toBe("st_token");
   });
 
+  it("moves on from the ticket machine to the window once you hold a ticket", () => {
+    const paying = { ...base, deposited: false };
+    const a = { label: "A-048", service: "cash", called: false } as const;
+    expect(bankNextStep({ ...paying, ticket: null })?.station).toBe("st_token");
+    const waiting = bankNextStep({ ...paying, ticket: a });
+    expect(waiting?.station).toBe("st_window1");
+    expect(waiting?.line).toMatch(/A-048/);
+    expect(waiting?.line).not.toMatch(/take a ticket/i);
+    const called = bankNextStep({ ...paying, ticket: { ...a, called: true } });
+    expect(called?.station).toBe("st_window1");
+    expect(called?.line).toMatch(/is up/);
+    // The wrong ticket doesn't help: the machine again.
+    const b = { label: "B-048", service: "desk", called: false } as const;
+    expect(bankNextStep({ ...paying, ticket: b })?.station).toBe("st_token");
+    // Paid in: a ticket still in your hand never holds the card back.
+    expect(bankNextStep({ ...base, ticket: a })?.station).toBe("st_printer");
+  });
+
+  it("does the same for a cheque and a B ticket", () => {
+    const cheque = { ...withExplored("printer", "atmcash"), heldCheque: true };
+    const b = { label: "B-048", service: "desk", called: false } as const;
+    expect(bankNextStep({ ...cheque, ticket: b })?.station).toBe("st_window2");
+    expect(bankNextStep({ ...cheque, ticket: { ...b, called: true } })?.line).toMatch(/is up/);
+    const a = { label: "A-048", service: "cash", called: false } as const;
+    expect(bankNextStep({ ...cheque, ticket: a })?.station).toBe("st_dropbox");
+  });
+
   it("carries on after the first deposit instead of stopping", () => {
     expect(bankNextStep(base)).not.toBeNull();
   });
@@ -82,6 +109,15 @@ describe("the bank's Next card", () => {
       bankNextStep({ ...st, explored: new Set<Explored>(["spot", "atmcash", "grow", "credit"]) })
         ?.station,
     ).toBe("st_loans");
+  });
+
+  it("says only what is left to do at Sofia's desk", () => {
+    const st = { ...base, movedMoney: true, printed: true };
+    const at = (...e: Explored[]) =>
+      bankNextStep({ ...st, explored: new Set<Explored>(["spot", "atmcash", "grow", ...e]) });
+    expect(at()?.line).toMatch(/can show you your credit score, and what a loan/);
+    expect(at("credit")?.line).toMatch(/also show you what a loan would cost/);
+    expect(at("loancost")?.line).toMatch(/also show you your credit score/);
   });
 
   it("skips stops the account shows you have already done", () => {

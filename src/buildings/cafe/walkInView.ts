@@ -13,10 +13,11 @@
 //
 // While they are with you a small speech bubble sits over them, so the words in
 // the box at the foot of the screen belong to somebody you can see in the room.
+// Once you have answered them the bubble is a face, and it goes out with them.
 // A customer served at the till leaves with a takeaway cup — every one of them,
 // whatever you said: the room acts the scene out, it never grades it.
 import { Container, Graphics, Sprite, type Renderer, type Texture } from "pixi.js";
-import { mapToWorld } from "@/lib/iso";
+import { mapToWorld, roundCell, worldToMap } from "@/lib/iso";
 import { findPath, type Cell } from "@/lib/pathfinding";
 import { bakePersonTextures, bakeShadowTexture, type PersonTextures } from "@/world/characterArt";
 import type { Cardinal } from "@/world/assets";
@@ -25,6 +26,7 @@ import { Z_CAST } from "./scene";
 import { DOOR } from "./customers";
 import { facingFrom } from "./cast";
 import type { WalkIn } from "./counterShift";
+import type { Mood } from "./reactions";
 
 /** How far above their feet the speech bubble floats, in world px. */
 const BUBBLE_Y = 44;
@@ -48,6 +50,33 @@ export function makeBubble(): { bubble: Container; dots: Graphics[] } {
   bubble.position.set(0, -BUBBLE_Y);
   bubble.visible = false;
   return { bubble, dots };
+}
+
+/** Mouths for the face over their head, by how they took what you decided. */
+const MOUTH: Readonly<Record<Mood, (g: Graphics) => Graphics>> = {
+  delighted: (g) =>
+    g.moveTo(-3.6, 1).quadraticCurveTo(0, 6.4, 3.6, 1).closePath().fill({ color: 0x3b2a1e }),
+  pleased: (g) => g.moveTo(-3.2, 1.4).quadraticCurveTo(0, 4.8, 3.2, 1.4),
+  calm: (g) => g.moveTo(-2.8, 2.4).lineTo(2.8, 2.4),
+  unsure: (g) =>
+    g.moveTo(-3, 3).quadraticCurveTo(-1.4, 0.8, 0, 2.4).quadraticCurveTo(1.4, 4, 3, 1.8),
+  let_down: (g) => g.moveTo(-3, 3.8).quadraticCurveTo(0, 0.4, 3, 3.8),
+  upset: (g) => g.moveTo(-3.2, 4).quadraticCurveTo(0, 0, 3.2, 4),
+};
+
+/** How they took it, small enough to go over a head. One colour for every face. */
+function makeFace(mood: Mood): Graphics {
+  const ink = { width: 1.3, color: 0x3b2a1e, cap: "round" } as const;
+  const g = new Graphics()
+    .circle(0, 0, 8.5)
+    .fill({ color: 0xf6c95c })
+    .stroke({ color: 0x3b2a1e, width: 1, alpha: 0.6 });
+  g.circle(-2.8, -1.8, 1.1).circle(2.8, -1.8, 1.1).fill({ color: 0x3b2a1e });
+  if (mood === "upset")
+    g.moveTo(-5, -5).lineTo(-1.6, -3.4).moveTo(5, -5).lineTo(1.6, -3.4).stroke(ink);
+  MOUTH[mood](g).stroke(ink);
+  g.position.set(0, -BUBBLE_Y);
+  return g;
 }
 
 /** A takeaway cup with a sleeve and a lid, held at hip height. */
@@ -79,6 +108,8 @@ export interface WalkInView {
     dtS: number,
     want: WalkIn | null,
     events: { arrive(key: string): void; bell(): void },
+    /** How whoever is with you took your answer, while it is on screen. */
+    mood?: Mood | null,
   ): void;
   /** The named people currently walking up, standing with you, or walking back. */
   busy(): ReadonlySet<string>;
@@ -99,6 +130,9 @@ interface Figure {
   /** "…" over their head while they are talking to you. */
   bubble: Container;
   dots: Graphics[];
+  /** The face over their head once you have answered them. It leaves with them. */
+  mood: Mood | null;
+  emote: Graphics | null;
   /** The takeaway cup a customer leaves with, or null for the staff. */
   cup: Graphics | null;
   /** Seconds since they arrived, for the bubble's dots. */
@@ -162,6 +196,8 @@ export function createWalkIn(renderer: Renderer, reduced: boolean, parent: Conta
       phase: "coming",
       bubble,
       dots,
+      mood: null,
+      emote: null,
       cup,
       clock: 0,
       cell: { ...w.from },
@@ -172,6 +208,15 @@ export function createWalkIn(renderer: Renderer, reduced: boolean, parent: Conta
     };
     routeTo(f, w.serveAt);
     return f;
+  }
+
+  /** Put a face over them, or take it away. */
+  function setMood(f: Figure, mood: Mood | null): void {
+    if (f.mood === mood) return;
+    f.mood = mood;
+    f.emote?.destroy();
+    f.emote = mood ? makeFace(mood) : null;
+    if (f.emote) f.holder.addChild(f.emote);
   }
 
   /** Move one figure a frame along; true once they have gone out of the door. */
@@ -212,7 +257,7 @@ export function createWalkIn(renderer: Renderer, reduced: boolean, parent: Conta
     }
     f.body.scale.x = f.facing === "W" ? -1 : 1;
     // Talking: the bubble shows while they are with you, its dots taking turns.
-    f.bubble.visible = f.phase === "here";
+    f.bubble.visible = f.phase === "here" && f.mood === null;
     if (f.phase === "here") {
       f.clock += dtS;
       f.dots.forEach((d, i) => {
@@ -225,7 +270,10 @@ export function createWalkIn(renderer: Renderer, reduced: boolean, parent: Conta
       f.cup.position.x = f.facing === "W" ? -5 : 5;
     }
     f.holder.position.set(f.pixel.x, f.pixel.y);
-    f.holder.zIndex = f.cell.x + f.cell.y + Z_CAST;
+    // By where they are, not the last cell they finished, or they would sort
+    // behind what they are already in front of.
+    const at = roundCell(worldToMap(f.pixel.x, f.pixel.y));
+    f.holder.zIndex = at.x + at.y + Z_CAST;
     return false;
   }
 
@@ -234,12 +282,14 @@ export function createWalkIn(renderer: Renderer, reduced: boolean, parent: Conta
 
     busy: () => new Set(figures.map((f) => f.who).filter((id): id is string => !!id)),
 
-    update(dtS, want, events) {
+    update(dtS, want, events, mood = null) {
       // Whoever is not the one due now heads for the door.
       for (const f of figures) {
         if (f.phase !== "going" && f.key !== want?.key) {
           f.phase = "going";
           routeTo(f, f.home);
+        } else if (f.phase === "here") {
+          setMood(f, mood);
         }
       }
       // The one due comes in — while the last one is still on their way out.

@@ -6,7 +6,7 @@
 // for why two Applications break Pixi v8. We borrow the city's renderer, hide
 // its layers, and give everything back on the way out.
 //
-// Like the Café, there is no follow camera: the whole room fits on one screen,
+// Unlike the Café and the bank, there is no follow camera: the whole room fits on one screen,
 // so it is framed once and stays framed. Unlike the Café, the room has two
 // levels — the atelier is lifted, and the player is lifted with it when they
 // walk up (§3.1).

@@ -33,10 +33,13 @@ export function WorldFigurePreview({
   palette,
   facing,
   className = "",
+  width = W,
 }: {
   palette: PersonPalette;
   facing: Cardinal;
   className?: string;
+  /** How wide to show it. The height follows. */
+  width?: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [renderer, setRenderer] = useState<Renderer | null>(null);
@@ -127,7 +130,7 @@ export function WorldFigurePreview({
       ref={canvasRef}
       aria-hidden="true"
       className={className}
-      style={{ width: W, height: H }}
+      style={{ width, height: (width * H) / W }}
     />
   );
 }

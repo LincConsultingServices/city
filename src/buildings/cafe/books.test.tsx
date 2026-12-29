@@ -4,8 +4,8 @@ import type { CafeBooks, Payslip } from "@/framework/api";
 import { JourneyStageResult } from "@/framework/api";
 import { MonthReview } from "./MonthReview";
 import { YearBooks } from "./YearBooks";
-import { money, nextLine, payslipHead, payslipNote, yearLine } from "./books";
-import { stageById } from "./journey";
+import { money, monthName, nextLine, payslipHead, payslipNote, yearLine } from "./books";
+import { STAGES, stageById } from "./journey";
 import { OPENING_WORLD } from "./world";
 
 const books = (over: Partial<CafeBooks> = {}): CafeBooks => ({
@@ -54,9 +54,44 @@ describe("the four-month review", () => {
     expect(screen.getByText(/Employee · 4 months/)).toHaveTextContent("Paid to you in cash.");
   });
 
-  it("never says how a decision went", () => {
-    const { container } = show(books(), slip());
-    expect(container.textContent).not.toMatch(/best|worst|normal|%|developing|strong|advanced/i);
+  const lines = [
+    { unitId: "cafe.l1.s1", percent: 100, amount: 150, note: "You wrote the request down." },
+    { unitId: "cafe.l1.s2", percent: 70, amount: 105, note: "The right drink went out quickly." },
+    { unitId: "cafe.l1.s3", percent: 130, amount: 195, note: "They got their sandwich." },
+    { unitId: "cafe.l1.s4", percent: 130, amount: 195, note: "You timed the queue." },
+  ];
+
+  it("tells your pay month by month: what it was, its share, and what happened", () => {
+    show(books(), slip({ lines }));
+    expect(screen.getByText(/A full month at this job is \$150/)).toBeInTheDocument();
+    expect(screen.getByText("The wrong drink")).toBeInTheDocument();
+    expect(screen.getByText("70%")).toBeInTheDocument();
+    expect(screen.getByText("$105")).toBeInTheDocument();
+    expect(screen.getByText("The right drink went out quickly.")).toBeInTheDocument();
+  });
+
+  it("ranks nothing and colours nothing", () => {
+    const { container } = show(books(), slip({ lines }));
+    expect(container.textContent).not.toMatch(/best|worst|normal|developing|strong|advanced/i);
+    const tones = lines.map((l) => screen.getAllByText(`${l.percent}%`)[0].className);
+    expect(new Set(tones).size).toBe(1);
+  });
+
+  it("shows the total alone when that is all the server sent", () => {
+    show(books(), slip());
+    expect(screen.queryByText(/A full month at this job/)).toBeNull();
+    expect(screen.getByText("$645")).toBeInTheDocument();
+  });
+
+  it("has a name for every month that is paid", () => {
+    for (const st of STAGES) {
+      const ids = [...(st.scenes ?? []), ...(st.trees ?? [])].map((u) => u.unitId);
+      if (st.kind === "scenarios")
+        for (const id of ids) expect(monthName(id), id).not.toBe("A month's work");
+      if (st.pickUnitId) expect(monthName(st.pickUnitId)).not.toBe("A month's work");
+      for (const id of ids)
+        expect(monthName(id)).not.toMatch(/best|worst|normal|developing|strong|advanced/i);
+    }
   });
 
   it("still opens when the figures never came", () => {

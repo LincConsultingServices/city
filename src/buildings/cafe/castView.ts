@@ -18,6 +18,8 @@ import type { Cardinal } from "@/world/assets";
 import type { Cell } from "@/lib/pathfinding";
 import { CAST_PAUSE_S, CAST_WALK_SPEED, facingFrom, type Figure } from "./cast";
 import { Z_CAST } from "./scene";
+import { seatAt } from "./room";
+import { SIT_FOOT, bakeSitting, lookFrom, seatShift } from "./sitting";
 
 /** Slower than the player's 0.18 — a shorter stride for a slower walk. */
 const STEP_S = 0.26;
@@ -27,6 +29,8 @@ const BREATH = 0.012;
 interface Actor<M extends Figure> {
   member: M;
   tex: PersonTextures;
+  /** Sitting: the picture for each way they might look. Null for anyone on their feet. */
+  sit: Record<Cardinal, Texture> | null;
   view: Container;
   body: Sprite;
   pixel: { x: number; y: number };
@@ -110,18 +114,23 @@ export function createCast<M extends Figure>(
     const shadow = new Sprite(shadowTex);
     shadow.anchor.set(0.5, 0.5);
     shadow.position.set(0, 1);
-    // Someone sitting down casts less of one, and a full-size shadow under a
-    // seated figure reads as hovering.
-    if (member.seated) shadow.scale.set(0.8);
+    // The seat casts its own.
+    shadow.visible = !member.seated;
 
     const body = new Sprite(tex.idle.S);
     body.anchor.set(0.5, 1);
-    // Sitting is a shorter silhouette. There is no seated frame in the rig and
-    // one is not worth baking for a two-second read: squashing the standing
-    // frame against the chair does the job at this size.
-    if (member.seated) {
-      body.scale.set(1, 0.82);
-      body.position.y = 4;
+    // Their legs follow the chair; the body can turn to whoever is beside it.
+    const chair = member.seated ? seatAt(member.anchor) : null;
+    let sit: Actor<M>["sit"] = null;
+    if (chair) {
+      const looks = {} as Record<Cardinal, Texture>;
+      for (const at of ["N", "E", "S", "W"] as const) {
+        const look = lookFrom(chair.faces, at);
+        looks[look] ??= bakeSitting(renderer, member.palette, chair.style, chair.faces, look);
+      }
+      textures.push(...Object.values(looks));
+      for (const at of ["N", "E", "S", "W"] as const) looks[at] ??= looks[chair.faces];
+      sit = looks;
     }
 
     holder.addChild(shadow, body);
@@ -134,11 +143,13 @@ export function createCast<M extends Figure>(
     return {
       member,
       tex,
+      sit,
       view: holder,
       body,
       pixel: { x: pixel.x, y: pixel.y },
       cell: { ...member.anchor },
-      facing: "S",
+      // Whoever sits starts out facing their table.
+      facing: chair?.faces ?? "S",
       leg: 0,
       pause: CAST_PAUSE_S,
       stepClock: 0,
@@ -166,7 +177,10 @@ export function createCast<M extends Figure>(
     pixelOf(id) {
       const a = actors.find((x) => x.member.id === id);
       if (!a || !a.view.visible) return null;
-      return { x: a.pixel.x, y: a.pixel.y, seated: a.member.seated };
+      // Somebody sitting is drawn pulled in to their table, not mid-cell.
+      const chair = a.member.seated ? seatAt(a.member.anchor) : null;
+      const by = chair ? seatShift(chair.style, chair.faces) : { x: 0, y: 0 };
+      return { x: a.pixel.x + by.x, y: a.pixel.y + by.y, seated: a.member.seated };
     },
 
     update(dtS, player, present, still) {
@@ -190,7 +204,6 @@ export function createCast<M extends Figure>(
         if (noticed) {
           a.facing = facingFrom(a.cell, player);
           a.stepClock = 0;
-          a.body.texture = a.tex.idle[a.facing];
           idlePose(a, elapsed, reduced);
           continue;
         }
@@ -199,7 +212,6 @@ export function createCast<M extends Figure>(
         const home = stay && a.cell.x === member.anchor.x && a.cell.y === member.anchor.y;
         const walking = !reduced && !member.seated && member.patrol.length > 1 && !home;
         if (!walking) {
-          a.body.texture = a.tex.idle[a.facing];
           idlePose(a, elapsed, reduced);
           continue;
         }
@@ -207,7 +219,6 @@ export function createCast<M extends Figure>(
         if (a.pause > 0 && !stay) {
           a.pause -= dtS;
           a.stepClock = 0;
-          a.body.texture = a.tex.idle[a.facing];
           idlePose(a, elapsed, reduced);
           continue;
         }
@@ -265,11 +276,12 @@ const NUDGE = 0.03;
 
 /** Standing still: face the way they were left, and breathe. */
 function idlePose<M extends Figure>(a: Actor<M>, elapsed: number, reduced: boolean): void {
-  a.body.position.y = a.member.seated ? 4 : 0;
-  a.body.scale.x = a.facing === "W" ? -1 : 1;
-  const rest = a.member.seated ? 0.82 : 1;
+  a.body.texture = a.sit ? a.sit[a.facing] : a.tex.idle[a.facing];
+  // Sitting is baked facing each way; standing, west is east turned over.
+  a.body.scale.x = !a.sit && a.facing === "W" ? -1 : 1;
+  a.body.position.y = a.sit ? SIT_FOOT : 0;
   if (reduced) {
-    a.body.scale.y = rest;
+    a.body.scale.y = 1;
     return;
   }
   // The nudge rides on top of the breath rather than replacing it — one full
@@ -277,5 +289,5 @@ function idlePose<M extends Figure>(a: Actor<M>, elapsed: number, reduced: boole
   const breath = BREATH * Math.sin(elapsed * 2 + a.phase);
   const k = a.nudge / NUDGE_S;
   const move = k > 0 ? NUDGE * k * Math.sin((1 - k) * Math.PI * 2) : 0;
-  a.body.scale.y = rest * (1 + breath + move);
+  a.body.scale.y = 1 + breath + move;
 }

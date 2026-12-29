@@ -3,9 +3,8 @@
 // While you walk: Rosa's bubble at the bottom, with what she says and the row
 // of stops, the next one lit. The orange marker on the floor shows where to
 // go, and Rosa waits beside it.
-// At the marker: the picture card, a drawing of the place with its parts
-// numbered, what it is, when people use it, and when you will. "Next place"
-// sends Rosa on to the next stop. "End the tour" is there all the way round.
+// At the marker: a card with a picture and one short line for each place there.
+// "Next stop" sends Rosa on. "End the tour" is there all the way round.
 //
 // The tour itself is data (tour.ts); the room store holds where you are in it.
 import { useEffect } from "react";
@@ -13,6 +12,8 @@ import { Portrait } from "@/ui/Portrait";
 import { BANK_CAST } from "@/ui/characters";
 import { Icon } from "@/ui/Icon";
 import { audio } from "@/framework/audio/audioManager";
+import { useBankProgress } from "./chapters";
+import { placeAt } from "./places";
 import { endTour, TOUR, type TourStop } from "./tour";
 import { useRoomStore } from "./roomStore";
 import { TourPicture } from "./TourPictures";
@@ -31,7 +32,7 @@ export function WalkingTour() {
 
   // The marker sits on the stop you're walking to.
   useEffect(() => {
-    if (stop) useRoomStore.getState().setGuideStation(stop.station);
+    if (stop) useRoomStore.getState().setGuideStation(stop.station, "tour");
   }, [stop]);
 
   if (!tour || !stop) return null;
@@ -44,7 +45,9 @@ export function WalkingTour() {
       useRoomStore
         .getState()
         .say(
-          "Rosa: \u201cThat's the whole bank. Your first step is an account: Daniel at New Accounts will set it up. I've marked his desk for you.\u201d",
+          useBankProgress.getState().chapters.has(2)
+            ? "Rosa: \u201cThat's the whole bank. Come and find me if you're ever unsure where to go.\u201d"
+            : "Rosa: \u201cThat's the whole bank. Your first step is an account, and this is the desk for it: Daniel will set it up.\u201d",
         );
       return;
     }
@@ -104,7 +107,7 @@ function WalkBubble({ stop, index, onEnd }: { stop: TourStop; index: number; onE
           </p>
           <p className="mt-2 flex items-center gap-2 text-xs font-semibold text-[#b86200]">
             <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-[#f08c00]" />
-            Walk to the orange marker at the {stop.title.toLowerCase()} (WASD or click).
+            Walk to the orange marker (WASD or click).
           </p>
           <div className="mt-2 flex items-center justify-between gap-3">
             <StopRow index={index} />
@@ -124,7 +127,7 @@ function WalkBubble({ stop, index, onEnd }: { stop: TourStop; index: number; onE
   );
 }
 
-/** At the marker: the picture card for this place. */
+/** At the marker: what you can see from here. */
 function TourCard({
   stop,
   index,
@@ -161,46 +164,40 @@ function TourCard({
           </div>
         </div>
         <div className="overflow-hidden rounded-[2rem] border-4 border-white/80 bg-surface shadow-2xl">
-          <div className="grid gap-5 p-5 pt-9 md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] md:p-7 md:pt-10">
-            <div>
-              <div className="overflow-hidden rounded-2xl border border-line bg-surface-2">
-                <TourPicture station={stop.station} className="block h-auto w-full" />
-              </div>
-              <p className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-xs leading-relaxed text-text">
-                <span className="font-semibold">When people use it: </span>
-                {stop.when}
-              </p>
-            </div>
-            <div className="min-w-0">
-              <h2
-                id="tour-card-title"
-                className="font-display text-3xl font-bold leading-tight text-text"
-              >
-                {stop.title}
-              </h2>
-              {stop.who && <p className="text-sm text-muted">{stop.who}</p>}
-              <p className="mt-2 text-sm leading-relaxed text-text">{stop.what}</p>
-              <ol className="mt-3 space-y-1.5">
-                {stop.parts.map((p, i) => (
-                  <li key={p.label} className="flex gap-2.5 text-sm leading-snug">
-                    <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#f08c00] text-[11px] font-bold text-white">
-                      {i + 1}
-                    </span>
-                    <span>
-                      <strong className="font-semibold text-text">{p.label}.</strong>{" "}
-                      <span className="text-text">{p.text}</span>
-                    </span>
+          <div className="p-5 pt-9 md:p-7 md:pt-10">
+            <h2
+              id="tour-card-title"
+              className="font-display text-3xl font-bold leading-tight text-text"
+            >
+              {stop.title}
+            </h2>
+            <ul
+              className={`mt-4 grid gap-4 ${stop.sights.length > 2 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}
+            >
+              {stop.sights.map((sight) => {
+                const place = placeAt(sight.station)!;
+                return (
+                  <li key={sight.station}>
+                    <div className="overflow-hidden rounded-2xl border border-line bg-surface-2">
+                      <TourPicture
+                        station={sight.station}
+                        badges={false}
+                        className="block h-auto w-full"
+                      />
+                    </div>
+                    <h3 className="mt-2 font-display text-base font-semibold leading-tight text-text">
+                      {place.title}
+                    </h3>
+                    <p className="mt-1 text-sm leading-relaxed text-text">{sight.line}</p>
                   </li>
-                ))}
-              </ol>
-              <p className="mt-3 flex items-start gap-2 rounded-xl border border-[#f3d79a] bg-[#fff8e8] px-3 py-2 text-sm leading-relaxed text-text">
-                <Icon name="info" className="mt-0.5 h-4 w-4 shrink-0 text-[#d48a00]" />
-                <span>
-                  <strong className="font-semibold">You&apos;ll use it: </strong>
-                  {stop.journey}
-                </span>
+                );
+              })}
+            </ul>
+            {index === 0 && (
+              <p className="mt-4 text-xs text-muted">
+                You&apos;ll see each place up close the first time you use it.
               </p>
-            </div>
+            )}
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-4 md:px-7">
             <StopRow index={index} />
@@ -209,7 +206,7 @@ function TourCard({
               onClick={onNext}
               className="flex shrink-0 items-center gap-2 rounded-full bg-gold px-7 py-2.5 font-display text-lg font-bold text-ink shadow-lg hover:brightness-110"
             >
-              {last ? "Finish the tour" : "Got it, next place"}
+              {last ? "Finish the tour" : "Next stop"}
               <Icon name="arrow-right" className="h-4 w-4" />
             </button>
           </div>

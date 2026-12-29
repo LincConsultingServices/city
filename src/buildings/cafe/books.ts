@@ -1,10 +1,35 @@
 // The café's money and yours, in the words the review and the last report use.
 //
-// All the sums are the server's (academy-backend, journey_money.go). A month is
-// one decision, so before the door only a level's four months together ever
-// arrive here; the year month by month comes with the report and not before.
+// All the sums are the server's (academy-backend, journey_money.go). Your pay
+// arrives month by month when a level closes. The café's own money does not: a
+// month is one decision, so before the door only a level's four months together
+// ever arrive here.
 import type { CafeBooks, Payslip } from "@/framework/api";
 import { ROLE_LABEL, stageById } from "./journey";
+
+/** What each month was about, by the decision in it. */
+const MONTH: Readonly<Record<string, string>> = {
+  "cafe.l1.s1": "The oat milk request",
+  "cafe.l1.s2": "The wrong drink",
+  "cafe.l1.s3": "The late sandwich",
+  "cafe.l1.s4": "The morning queue",
+  "cafe.l2.s1": "Sam's late mornings",
+  "cafe.l2.s2": "Tomas and Dev's argument",
+  "cafe.l2.s3": "Sam and the furious customer",
+  "cafe.l2.s4": "The holiday rota",
+  "cafe.l3.s1": "The iced drink",
+  "cafe.l3.s2": "Ray's food truck",
+  "cafe.l3.s3": "The spare cash",
+  "cafe.l3.s4": "The café across the street",
+  "cafe.succession.pick": "Choosing who gets it",
+};
+export const monthName = (unitId: string): string => MONTH[unitId] ?? "A month's work";
+
+/** The full month's wage a payslip's percentages are of, or null if it cannot be told. */
+export function wageOf(p: Payslip): number | null {
+  const l = p.lines?.find((x) => x.percent > 0);
+  return l ? Math.round((l.amount * 100) / l.percent) : null;
+}
 
 /** "$1,240", "−$300": what is there, not a change, so no plus sign. */
 export function money(n: number): string {

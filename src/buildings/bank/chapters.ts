@@ -45,7 +45,7 @@ export const CHAPTERS: readonly Chapter[] = [
 export const chapterById = (id: ChapterId): Chapter => CHAPTERS[id - 1];
 
 /**
- * What finishes each chapter, in the words the chapter list uses. These say
+ * What finishes each chapter, as a place that is still closed puts it. These say
  * what the chapter is about and where to find it, never what to do with your
  * money: nobody has to save or borrow to finish one.
  */
@@ -182,6 +182,8 @@ interface Blob {
    * there as no progress at all.
    */
   own?: boolean;
+  /** Written since each place got a picture card on its first use (places.ts). */
+  places?: boolean;
 }
 
 /** The chapters, and their steps, that the shared browser memory could fake. */
@@ -228,6 +230,7 @@ export function fromBlob(raw: unknown): BankProgress {
   const seen = new Set(
     (Array.isArray(b.seen) ? b.seen : []).filter((x): x is string => typeof x === "string"),
   );
+  if (b.places !== true && chapters.size > 0) seen.add(PLACES_BEFORE);
   // Once Mr Hale's review is passed the journey is over: leave it alone.
   if (b.own !== true && !chapters.has(10)) {
     for (const c of FAKED_CHAPTERS) {
@@ -251,6 +254,7 @@ export function toBlob(p: BankProgress): Blob {
     tried: [...(p.tried ?? [])].sort(),
     seen: [...(p.seen ?? [])].sort(),
     own: true,
+    places: true,
   };
 }
 
@@ -260,6 +264,12 @@ export const useBankProgress = create<BankProgress>(() => ({
   tried: new Set(),
   seen: new Set(),
 }));
+
+/** How a place's picture card (places.ts) is remembered, among the things seen. */
+export const placeSeenKey = (station: string): string => `place:${station}`;
+/** Marks a save that was already under way when the picture cards came in. */
+export const PLACES_BEFORE = "place:before";
+const isPlaceKey = (id: string): boolean => id.startsWith("place:");
 
 /** Count one thing as tried, in this player's save. */
 export function recordTried(e: Explored): void {
@@ -297,14 +307,15 @@ export function withoutAccount(p: BankProgress): BankProgress {
     Object.keys(p.checks).some((c) => c !== "1") ||
     [...(p.intros ?? [])].some((c) => c > 2) ||
     [...(p.tried ?? [])].some((e) => e !== "tour") ||
-    (p.seen?.size ?? 0) > 0;
+    [...(p.seen ?? [])].some((id) => !isPlaceKey(id));
   if (!stale) return p;
   return {
     chapters: new Set<ChapterId>(p.chapters.has(1) ? [1] : []),
     checks: p.checks[1] ? { 1: p.checks[1] } : {},
     intros: new Set<ChapterId>(p.intros?.has(1) ? [1] : []),
     tried: new Set<Explored>(toured ? ["tour"] : []),
-    seen: new Set(),
+    // The places are where they were: nobody needs them explained twice.
+    seen: new Set([...(p.seen ?? [])].filter(isPlaceKey)),
   };
 }
 

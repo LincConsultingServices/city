@@ -12,7 +12,7 @@ import { CAFE_PALETTE } from "./props";
 
 /** How far above someone's feet the marker floats, standing and sitting. */
 const LIFT_STANDING = 64;
-const LIFT_SEATED = 56;
+const LIFT_SEATED = 44;
 
 export interface HostMarker {
   view: Container;

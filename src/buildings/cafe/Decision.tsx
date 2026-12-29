@@ -17,6 +17,10 @@
 // shuffle is seeded off the unit id, so replaying a decision is not a shell game
 // (ADR-005 §9.2.1).
 //
+// Once it is taken, whoever you were dealing with stays, with how they feel about
+// it on their face (reactions.ts), and what came of it is told underneath. The
+// face is a feeling and never a mark.
+//
 // What is deliberately absent: a result view, a proficiency, a pass/fail line, a
 // spinner while the consequence is being written, and any mark distinguishing a
 // generated consequence from an authored one.
@@ -36,14 +40,17 @@ import {
   currentItem,
   currentScene,
   currentUnit,
+  dismissConsequence,
   pickSuccessor,
   useJourneyStore,
 } from "./journeyStore";
 import { currentStage } from "./journeyStore";
 import { treeFor } from "./trees";
-import { walkInNow } from "./counterShift";
+import { speakerOf, walkInNow } from "./counterShift";
 import { CandidateInterview } from "./CandidateInterview";
-import { isInterview, whoSaid } from "./candidates";
+import { candidateSpeaker, isInterview, whoSaid } from "./candidates";
+import { HANDOVER, MOOD_WORD, withMood, type Reaction } from "./reactions";
+import { Portrait } from "@/ui/Portrait";
 
 export function Decision({
   speaker: whoElse = null,
@@ -55,6 +62,8 @@ export function Decision({
   onLabel?: string;
 } = {}) {
   const consequence = useJourneyStore((s) => s.consequence);
+  const reaction = useJourneyStore((s) => s.reaction);
+  const handedTo = useJourneyStore((s) => s.handedTo);
   const sceneBeat = useJourneyStore((s) => s.sceneBeat);
   const scene = currentScene();
 
@@ -79,16 +88,29 @@ export function Decision({
   // paragraph is empty renders as a lone "Back to the room" button hanging over
   // the room, which is how this was first noticed.
   if (consequence !== null && consequence.trim() !== "") {
+    if (handedTo) return <Handover to={handedTo} line={consequence} />;
+    // Whoever you were dealing with is still in front of you, and it shows.
+    const them = backed
+      ? candidateSpeaker(backed)
+      : ((reaction?.who ? speakerOf(reaction.who) : null) ??
+        walkInNow(stage, currentUnit())?.speaker ??
+        (scene && scene.speaker !== "room" ? speakerOf(scene.speaker) : null) ??
+        whoElse);
     return (
       <Sheet
         label="A decision"
+        speaker={reaction && them ? { ...them, look: withMood(them.look, reaction.mood) } : them}
+        held
         line={consequence}
         head={
-          backed ? (
-            <p className="text-xs leading-relaxed text-muted">
-              You backed <span className="text-gold">{backed.name}</span> on that one.
-            </p>
-          ) : undefined
+          <>
+            {backed && (
+              <p className="text-xs leading-relaxed text-muted">
+                You backed <span className="text-gold">{backed.name}</span> on that one.
+              </p>
+            )}
+            {reaction && them && <Taken name={them.name} reaction={reaction} />}
+          </>
         }
       >
         <button
@@ -141,6 +163,81 @@ export function Decision({
           ))}
         </ul>
       )}
+    </Sheet>
+  );
+}
+
+/**
+ * How they took it: the face in a word, for anybody who cannot see it, and what
+ * they say. Then the label for what came of it, which is a different thing — a
+ * customer can be happy with an answer that fixed nothing.
+ */
+function Taken({ name, reaction }: { name: string; reaction: Reaction }) {
+  return (
+    <div className="mb-1">
+      <p className="text-xs text-muted">
+        <span className="uppercase tracking-widest text-gold">Right now</span>
+        <span aria-hidden> · </span>
+        <span className="sr-only">: </span>
+        {name === "Customer" ? "The customer" : name} looks {MOOD_WORD[reaction.mood]}
+      </p>
+      {reaction.says && (
+        <p className="mt-1 text-base leading-relaxed text-text">“{reaction.says}”</p>
+      )}
+      <p className="mt-3 border-t border-line/50 pt-3 text-xs uppercase tracking-widest text-gold">
+        What happened next
+      </p>
+    </div>
+  );
+}
+
+/** The café has a new owner, and all three of them know it. */
+function Handover({ to, line }: { to: string; line: string }) {
+  const candidates = currentStage().successors ?? [];
+  const chosen = candidates.find((c) => c.key === to);
+  if (!chosen) return null;
+  const them = candidateSpeaker(chosen);
+  const { chosen: reaction } = HANDOVER[to];
+  return (
+    <Sheet
+      label="A decision"
+      speaker={{ ...them, look: withMood(them.look, reaction.mood) }}
+      held
+      line={line}
+      head={<Taken name={chosen.name} reaction={reaction} />}
+    >
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {candidates
+          .filter((c) => c.key !== to)
+          .map((c) => {
+            const other = candidateSpeaker(c);
+            const took = HANDOVER[c.key].passedOver;
+            return (
+              <li
+                key={c.key}
+                className="flex items-end gap-3 rounded-xl border border-line/70 bg-surface-2/50 px-3 pt-2"
+              >
+                <Portrait
+                  look={withMood(other.look, took.mood)}
+                  artId={other.id}
+                  className="h-24 w-auto shrink-0"
+                />
+                <div className="self-center pb-2">
+                  <p className="text-xs text-muted">
+                    {c.name} looks {MOOD_WORD[took.mood]}
+                  </p>
+                  <p className="mt-0.5 text-sm leading-relaxed text-text">“{took.says}”</p>
+                </div>
+              </li>
+            );
+          })}
+      </ul>
+      <button
+        onClick={dismissConsequence}
+        className="mt-5 rounded-lg border border-line/70 px-4 py-1.5 text-xs text-muted transition hover:border-gold/60 hover:text-text"
+      >
+        Say goodbye
+      </button>
     </Sheet>
   );
 }
@@ -378,12 +475,7 @@ function Successors() {
       <ul className="mt-5 space-y-2">
         {options.map((c) => (
           <li key={c.key}>
-            <ChoiceButton
-              onClick={() => {
-                pickSuccessor(c.key);
-                advance();
-              }}
-            >
+            <ChoiceButton onClick={() => pickSuccessor(c.key)}>
               <span className="block text-sm font-medium text-gold">{c.name}</span>
               <span className="mt-1 block text-sm leading-relaxed text-text">{c.profile}</span>
               <span className="mt-1 block text-xs leading-relaxed text-muted">{c.positive}</span>

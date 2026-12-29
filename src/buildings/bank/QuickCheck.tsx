@@ -1,5 +1,5 @@
-// The quick check at the end of a chapter, the card that offers it, and the
-// list of chapters (chapters.ts, quickChecks.ts).
+// The quick check at the end of a chapter, and the card that offers it
+// (chapters.ts, quickChecks.ts). The roadmap (Roadmap.tsx) gives it again.
 //
 // Asked by the person the chapter was spent with. One question at a time; the
 // explanation shows after every answer, right or wrong, because the
@@ -10,15 +10,7 @@ import { Modal } from "@/ui/Modal";
 import { Portrait } from "@/ui/Portrait";
 import { BANK_CAST } from "@/ui/characters";
 import { audio } from "@/framework/audio/audioManager";
-import {
-  CHAPTERS,
-  CHAPTER_HOW,
-  chapterById,
-  nextChapter,
-  recordCheck,
-  useBankProgress,
-  type ChapterId,
-} from "./chapters";
+import { chapterById, recordCheck, type ChapterId } from "./chapters";
 import { QUICK_CHECKS } from "./quickChecks";
 
 type Checked = Exclude<ChapterId, 10>;
@@ -187,111 +179,5 @@ export function QuickCheckOffer({
         </button>
       </div>
     </div>
-  );
-}
-
-/** The "Bank journey 3 / 10" button under the passbook pill. */
-export function ChaptersPill({ onOpen }: { onOpen: () => void }) {
-  const done = useBankProgress((s) => s.chapters.size);
-  const all = done >= CHAPTERS.length;
-  return (
-    <button
-      onClick={() => {
-        audio.play("ui_open");
-        onOpen();
-      }}
-      className="pointer-events-auto mt-1 flex items-center gap-2 rounded-full border border-line/70 bg-surface/80 px-3 py-1 text-xs text-text backdrop-blur hover:brightness-110"
-    >
-      <span className="text-muted">Bank journey</span>
-      <span className="font-semibold tabular-nums">
-        {done} / {CHAPTERS.length}
-      </span>
-      <span className={all ? "text-gold" : "text-muted"}>{all ? "✓" : "· see what's left"}</span>
-    </button>
-  );
-}
-
-/** Every chapter: done or not, and the quick check's first result. */
-export function ChaptersPanel({
-  onClose,
-  onCheck,
-}: {
-  onClose: () => void;
-  onCheck: (id: Checked) => void;
-}) {
-  const { chapters, checks } = useBankProgress();
-  const upNext = nextChapter(chapters);
-  return (
-    <Modal onClose={onClose} width="md">
-      <p className="font-display text-lg font-semibold text-gold">Your chapters at Meridian</p>
-      <p className="mt-1 text-xs text-muted">
-        Each chapter is done when you've done the thing it's about. The quick check after it is just
-        for you: no money depends on it.
-      </p>
-      <ol className="mt-3 grid gap-1.5">
-        {CHAPTERS.map((c) => {
-          const isDone = chapters.has(c.id);
-          const isNext = upNext?.id === c.id;
-          const r = checks[c.id];
-          return (
-            <li
-              key={c.id}
-              className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm ${
-                isDone
-                  ? "bg-surface-2/70 text-text"
-                  : isNext
-                    ? "border border-gold/60 text-text"
-                    : "text-muted"
-              }`}
-            >
-              <span
-                className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${
-                  isDone ? "bg-gold text-ink" : "border border-line/70"
-                }`}
-              >
-                {isDone ? "✓" : c.id}
-              </span>
-              <span className="min-w-0 flex-1">
-                {c.title}
-                {isNext && (
-                  <span className="ml-2 rounded-full bg-gold px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink">
-                    Up next
-                  </span>
-                )}
-                <span className="block text-[11px] text-muted">
-                  with {c.id === 10 ? "Mr Hale" : BANK_CAST[c.staff].name}
-                  {!isDone && <> · {CHAPTER_HOW[c.id]}</>}
-                </span>
-              </span>
-              {c.id !== 10 && isDone && (
-                <button
-                  onClick={() => {
-                    audio.play("ui_open");
-                    onCheck(c.id as Checked);
-                  }}
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-                    r ? "border border-line/70 text-text" : "bg-gold text-ink"
-                  }`}
-                >
-                  {r ? `${r.score} / ${r.of} · again` : "Quick check"}
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      <div className="mt-4 flex justify-end">
-        <button
-          autoFocus
-          onClick={() => {
-            audio.play("ui_close");
-            onClose();
-          }}
-          className="rounded-full border border-line/70 px-5 py-2 text-sm text-text hover:brightness-110"
-        >
-          Close
-        </button>
-      </div>
-    </Modal>
   );
 }

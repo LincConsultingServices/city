@@ -209,6 +209,8 @@ export type FollowupPublic = z.infer<typeof FollowupPublic>;
  */
 export const FollowupCommit = z.object({
   consequence: z.string().optional(),
+  /** The speaker's face. Absent from older servers, empty when none was written. */
+  mood: z.string().optional(),
   world: z.record(z.string()).optional().default({}),
 });
 export type FollowupCommit = z.infer<typeof FollowupCommit>;
@@ -227,7 +229,7 @@ export type FollowupCommit = z.infer<typeof FollowupCommit>;
  * directional readout of the tier, and a continuous one, so the smallest thing
  * that can safely be shown is the total over a stage's four decisions.
  */
-/** One level's pay, handed over when it closes: the total and nothing smaller. */
+/** One level's pay, handed over when it closes, month by month (ADR-007 §11.5). */
 export const Payslip = z.object({
   stageId: z.string(),
   months: z.number().int(),
@@ -236,6 +238,17 @@ export const Payslip = z.object({
   paid: z.boolean(),
   inBank: z.boolean().optional().default(false),
   balance: z.number().int(),
+  /** What each month paid. Older servers send the total alone. */
+  lines: z
+    .array(
+      z.object({
+        unitId: z.string(),
+        percent: z.number().int(),
+        amount: z.number().int(),
+        note: z.string().optional().default(""),
+      }),
+    )
+    .optional(),
 });
 export type Payslip = z.infer<typeof Payslip>;
 
@@ -284,9 +297,9 @@ export const JourneyStageResult = z.object({
             unitId: z.string(),
             stageId: z.string(),
             base: z.number().int(),
-            category: z.enum(["best", "normal", "worst"]),
             percent: z.number().int(),
             amount: z.number().int(),
+            note: z.string().optional().default(""),
           }),
         )
         .default([]),

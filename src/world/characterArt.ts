@@ -33,6 +33,8 @@ export interface PersonPalette {
   hairStyle?: FigureHair;
   /** A full beard or goatee, drawn in the hair colour. */
   beard?: boolean;
+  /** Which beard, when it is not a plain full one. */
+  beardShape?: "moustache" | "chin" | "long";
   /** Glasses worn on the face. */
   glasses?: boolean;
   /**
@@ -56,7 +58,20 @@ export interface PersonPalette {
 export type Outfit = "casual" | "uniform" | "chef" | "suit";
 
 export type FigureHair =
-  "short" | "swept" | "buzz" | "curly" | "bun" | "ponytail" | "long" | "bob" | "receding";
+  | "short"
+  | "swept"
+  | "buzz"
+  | "curly"
+  | "bun"
+  | "ponytail"
+  | "long"
+  | "bob"
+  | "receding"
+  | "wavy"
+  | "afro"
+  | "braids"
+  | "spiky"
+  | "fade";
 
 export const PLAYER_PALETTE: PersonPalette = paletteOf(PLAYER.look);
 
@@ -124,10 +139,7 @@ function drawPerson(palette: PersonPalette, facing: BakeFacing, frame: 0 | 1 | 2
       g.circle(3.4, -29.5, 1.1).fill(0x22262e);
     }
     if (palette.female) drawLashes(g, facing);
-    if (palette.beard) {
-      if (facing === "S") g.ellipse(0, -25.8, 4.8, 2.6).fill(palette.hair);
-      else g.ellipse(2.6, -26.2, 3.6, 2.4).fill(palette.hair);
-    }
+    if (palette.beard) drawBeard(g, facing, palette);
     if (palette.glasses) {
       if (facing === "S") {
         g.rect(-4.6, -30.8, 3.8, 2.6).stroke({ color: 0x22262e, width: 0.8 });
@@ -148,17 +160,13 @@ function drawPerson(palette: PersonPalette, facing: BakeFacing, frame: 0 | 1 | 2
 /**
  * Hair, by cut and by facing. The back view is mostly hair; the front and
  * profile show a cap of it with whatever falls past the face — long hair and a
- * bob down the sides, a bun or a ponytail, a bald crown with the sides kept.
+ * bob down the sides, a bun or a ponytail, plaits, an afro.
  */
 function drawHair(g: Graphics, facing: BakeFacing, palette: PersonPalette): void {
   const c = palette.hair;
   const style = palette.hairStyle ?? "short";
 
   if (facing === "N") {
-    if (style === "receding") {
-      g.ellipse(0, -28.5, 7.2, 3.6).fill(c);
-      return;
-    }
     if (style === "curly") {
       for (const [x, y] of [
         [-4.5, -34],
@@ -172,7 +180,29 @@ function drawHair(g: Graphics, facing: BakeFacing, palette: PersonPalette): void
       }
       return;
     }
+    if (style === "afro") {
+      drawAfro(g, c, facing);
+      return;
+    }
+    if (style === "fade") {
+      g.ellipse(0, -30, 7.5, 5.6).fill({ color: c, alpha: 0.5 });
+      g.roundRect(-6.4, -39.4, 12.8, 8.4, 2.6).fill(c);
+      return;
+    }
     g.ellipse(0, -31, 7.5, 6).fill({ color: c, alpha: style === "buzz" ? 0.8 : 1 });
+    if (style === "spiky") {
+      for (const x of [-5.4, -1.8, 1.8, 5.4]) {
+        g.poly([x - 2.2, -34.6, x + 2.2, -34.6, x + (x < 0 ? -0.8 : 0.8), -39.8]).fill(c);
+      }
+    }
+    if (style === "wavy") {
+      g.roundRect(-7, -32, 14, 8, 3).fill(c);
+      for (const x of [-5.5, 0, 5.5]) g.circle(x, -24, 2.8).fill(c);
+    }
+    if (style === "braids") {
+      drawPlait(g, -4.6, c);
+      drawPlait(g, 4.6, c);
+    }
     if (style === "long") g.roundRect(-6.5, -32, 13, 12, 4).fill(c);
     if (style === "bob") g.roundRect(-7.5, -32, 15, 7, 3).fill(c);
     if (style === "ponytail") g.roundRect(-1.6, -31, 3.2, 10, 1.6).fill(c);
@@ -184,20 +214,55 @@ function drawHair(g: Graphics, facing: BakeFacing, palette: PersonPalette): void
   const capX = front ? 0 : -1.5;
   switch (style) {
     case "receding":
-      g.circle(front ? -6.2 : -5.5, -31.5, 2).fill(c);
-      if (front) g.circle(6.2, -31.5, 2).fill(c);
+      // Short, and higher at the temples than in the middle.
+      g.ellipse(capX, -35.8, 6.4, 2.6).fill(c);
+      g.ellipse(front ? 0 : 1, -34, 2.8, 1.6).fill(c);
+      g.roundRect(front ? -7.6 : -7.4, -35, 1.8, 5.5, 0.9).fill(c);
+      if (front) g.roundRect(5.8, -35, 1.8, 5.5, 0.9).fill(c);
       return;
     case "curly":
       for (const [x, y] of [
-        [-5, -34.5],
-        [0, -37],
-        [5, -34.5],
+        [-6, -33],
+        [-3.4, -36.4],
+        [0, -37.4],
+        [3.4, -36.4],
+        [6, -33],
       ]) {
-        g.circle(front ? x : x - 1.5, y, 3.3).fill(c);
+        g.circle(front ? x : x - 1.5, y, 2.7).fill(c);
       }
+      return;
+    case "afro":
+      drawAfro(g, c, facing);
       return;
     case "buzz":
       g.ellipse(capX, -34.5, 7, 3).fill({ color: c, alpha: 0.85 });
+      return;
+    case "swept":
+      // Combed up off the forehead: tall on top, with nothing over the brow.
+      g.ellipse(capX, -35, 7.2, 3.4).fill(c);
+      g.ellipse(front ? 1.4 : 1, -37.4, 5, 2.6).fill(c);
+      g.roundRect(front ? -7.6 : -7.4, -35, 1.8, 5, 0.9).fill(c);
+      if (front) g.roundRect(5.8, -35, 1.8, 5, 0.9).fill(c);
+      return;
+    case "spiky":
+      g.ellipse(capX, -34.8, 7.2, 3.2).fill(c);
+      for (const x of [-5.4, -1.8, 1.8, 5.4]) {
+        g.poly([x + capX - 2.2, -36, x + capX + 2.2, -36, x + capX + (x < 0 ? -0.8 : 0.8), -39.8]);
+        g.fill(c);
+      }
+      return;
+    case "fade":
+      // The close sides first, then the tall flat top.
+      g.roundRect(front ? -7.6 : -7.4, -35, 1.8, 5, 0.9).fill({ color: c, alpha: 0.5 });
+      if (front) g.roundRect(5.8, -35, 1.8, 5, 0.9).fill({ color: c, alpha: 0.5 });
+      g.roundRect(capX - 6.4, -39.4, 12.8, 6.4, 2.4).fill(c);
+      return;
+    case "short":
+      // A fringe that falls to one side.
+      g.ellipse(capX, -34.2, 7.2, 4).fill(c);
+      g.ellipse(front ? -2.6 : 2.4, -32.6, front ? 4.4 : 2.8, 1.9).fill(c);
+      g.roundRect(front ? -7.6 : -7.4, -34, 1.8, 4.5, 0.9).fill(c);
+      if (front) g.roundRect(5.8, -34, 1.8, 4.5, 0.9).fill(c);
       return;
     default:
       g.ellipse(capX, -34, 7, 4).fill(c);
@@ -219,7 +284,64 @@ function drawHair(g: Graphics, facing: BakeFacing, palette: PersonPalette): void
     }
   }
   if (style === "bun") g.circle(front ? 0 : -4, front ? -38.5 : -37, 3).fill(c);
-  if (style === "ponytail" && !front) g.roundRect(-9.5, -33, 3, 9, 1.5).fill(c);
+  if (style === "ponytail") {
+    if (front) g.roundRect(6.4, -34.5, 3, 11, 1.5).fill(c);
+    else g.roundRect(-9.5, -33, 3, 9, 1.5).fill(c);
+  }
+  if (style === "wavy") {
+    for (const [y, r] of [
+      [-32, 1.9],
+      [-28.8, 2.3],
+      [-25.4, 2.5],
+    ]) {
+      g.circle(front ? -7 : -6, y, r).fill(c);
+      if (front) g.circle(7, y, r).fill(c);
+    }
+  }
+  if (style === "braids") {
+    drawPlait(g, front ? -7 : -4.5, c);
+    if (front) drawPlait(g, 7, c);
+  }
+}
+
+function drawBeard(g: Graphics, facing: BakeFacing, palette: PersonPalette): void {
+  const c = palette.hair;
+  const front = facing === "S";
+  switch (palette.beardShape) {
+    case "moustache":
+      g.ellipse(front ? 0 : 4.2, -26.8, front ? 3.2 : 2.2, 1.1).fill(c);
+      return;
+    case "chin":
+      g.ellipse(front ? 0 : 4.2, -27, front ? 2.8 : 2, 0.8).fill(c);
+      g.ellipse(front ? 0 : 3.6, -24, 2.4, 1.8).fill(c);
+      return;
+    case "long":
+      g.roundRect(front ? -3.6 : -0.4, -26, front ? 7.2 : 6, 8.5, 3).fill(c);
+  }
+  if (front) g.ellipse(0, -25.8, 4.8, 2.6).fill(c);
+  else g.ellipse(2.6, -26.2, 3.6, 2.4).fill(c);
+}
+
+/** One plait, from behind the ear to the chest, with its tie. */
+function drawPlait(g: Graphics, x: number, color: number): void {
+  for (let i = 0; i < 4; i++) g.circle(x, -29 + i * 2.8, 1.8).fill(color);
+  g.rect(x - 1.1, -18.9, 2.2, 1.1).fill(0xe2be78);
+}
+
+/** A round afro, kept inside the bake's own bounds so the figure never shifts. */
+function drawAfro(g: Graphics, color: number, facing: BakeFacing): void {
+  const ring: [number, number][] = [
+    [-6.8, -30],
+    [-6.6, -33.6],
+    [-4.4, -36.8],
+    [0, -38],
+    [4.4, -36.8],
+    [6.6, -33.6],
+    [6.8, -30],
+  ];
+  for (const [x, y] of facing === "E" ? ring.slice(0, 6) : ring) g.circle(x, y, 3.2).fill(color);
+  if (facing === "N") g.ellipse(0, -32, 8, 7).fill(color);
+  else g.ellipse(facing === "E" ? -1.5 : 0, -35, 6.5, 2.8).fill(color);
 }
 
 const CHAIR_FRAME = 0x2b2f36;
@@ -294,8 +416,8 @@ function drawWheelchairPerson(
   }
 }
 
-/** Torso, head, hair and face — shared by the standing and the seated figure. */
-function drawUpperBody(g: Graphics, palette: PersonPalette, facing: BakeFacing): void {
+/** Torso, head, hair and face — for anyone sitting: in a wheelchair, or on a café chair. */
+export function drawUpperBody(g: Graphics, palette: PersonPalette, facing: BakeFacing): void {
   const outfit = palette.outfit ?? "casual";
   drawTorso(g, palette, 16);
   if (facing !== "N") g.roundRect(-7, -13, 14, 4, 2).fill({ color: 0x000000, alpha: 0.08 });
@@ -313,10 +435,7 @@ function drawUpperBody(g: Graphics, palette: PersonPalette, facing: BakeFacing):
     g.circle(3.4, -29.5, 1.1).fill(0x22262e);
   }
   if (palette.female) drawLashes(g, facing);
-  if (palette.beard) {
-    if (facing === "S") g.ellipse(0, -25.8, 4.8, 2.6).fill(palette.hair);
-    else g.ellipse(2.6, -26.2, 3.6, 2.4).fill(palette.hair);
-  }
+  if (palette.beard) drawBeard(g, facing, palette);
   if (palette.glasses) {
     if (facing === "S") {
       g.rect(-4.6, -30.8, 3.8, 2.6).stroke({ color: 0x22262e, width: 0.8 });

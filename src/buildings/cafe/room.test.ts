@@ -161,6 +161,24 @@ describe("the Café room", () => {
   });
 });
 
+describe("the tables", () => {
+  it("fills the floor the way a café does", () => {
+    expect(FURNITURE.filter((p) => p.kind.startsWith("table")).length).toBeGreaterThanOrEqual(12);
+  });
+
+  it("leaves the ways through clear", () => {
+    // In from the door, along the counter, up the queue, and round the interview
+    // table, where people stand to talk and argue and be interviewed.
+    const clear: Cell[] = [
+      ...[4, 5, 6, 7, 8].map((y) => ({ x: 4, y })),
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((x) => ({ x, y: 3 })),
+      ...[4, 5, 6].map((y) => ({ x: 2, y })),
+      ...[7, 8, 9].flatMap((x) => [4, 5, 7].map((y) => ({ x, y }))),
+    ];
+    for (const c of clear) expect(closed.isWalkable(c.x, c.y), at(c)).toBe(true);
+  });
+});
+
 describe("the service counter", () => {
   it("runs wall to sill, with a till, a pickup and a live kitchen on it", () => {
     // Read left to right in the order a customer uses it.

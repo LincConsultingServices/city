@@ -37,6 +37,7 @@ import {
   truckGoal,
   useTruck,
 } from "@/framework/city/foodTruck";
+import { LANDMARKS } from "./landmarks";
 import { createTruckView } from "./truckView";
 import { useBankStore } from "@/framework/bank/bankStore";
 import {
@@ -182,7 +183,7 @@ export function CityCanvas({
       const objectiveMarkers = new Set<Graphics>();
       /** The guide box is pointing at the food truck, which is not a venue. */
       let truckWanted = false;
-      const windowLights: Sprite[] = [];
+      const windowLights: Container[] = [];
       const venueNodes = new Map<string, Container>();
       for (const v of VENUES) {
         const parts = makeBuilding(v, windowTex);
@@ -199,11 +200,10 @@ export function CityCanvas({
             x: parts.root.position.x + 16,
             y: parts.root.position.y + bounds.minY + 26,
           });
-        } else if (v.id === "cafe") {
-          const bounds = parts.root.getLocalBounds();
+        } else if (parts.steam) {
           steamVents.push({
-            x: parts.root.position.x - 8,
-            y: parts.root.position.y + bounds.minY + 28,
+            x: parts.root.position.x + parts.steam.x,
+            y: parts.root.position.y + parts.steam.y,
           });
         }
       }
@@ -795,17 +795,26 @@ interface BuildingParts {
   root: Container;
   /** Entrance marker, self-centered so the ticker can pulse its scale. */
   marker: Graphics;
-  /** Warm window-glow sprites (lit by nightness in the ticker). */
-  lights: Sprite[];
+  /** Warm window glow (lit by nightness in the ticker). */
+  lights: Container[];
+  /** Where steam comes off the roof, from the root. */
+  steam?: { x: number; y: number };
 }
 
 function makeBuilding(v: CityBuilding, windowTex: Texture | null): BuildingParts {
   const visual = VENUE_VISUAL[v.id] ?? FILLER_VISUALS[0];
-  const c = makeBuildingVisual(visual, v.footprintTiles, v.kind === "locked" ? 0x9aa0ad : null);
+  // The café and the bank are drawn (landmarks.ts); the rest come from the pack.
+  const landmark = LANDMARKS[v.id]?.draw();
+  const c = landmark
+    ? placeBuilding(landmark.view, v.footprintTiles)
+    : makeBuildingVisual(visual, v.footprintTiles, v.kind === "locked" ? 0x9aa0ad : null);
 
   // Night window lights, placed from the visual's bounds (before the label).
-  const lights: Sprite[] = [];
-  if (windowTex && v.kind !== "locked") {
+  const lights: Container[] = [];
+  if (landmark) {
+    landmark.lights.alpha = 0;
+    lights.push(landmark.lights);
+  } else if (windowTex && v.kind !== "locked") {
     const vb = c.getLocalBounds();
     const height = vb.maxY - vb.minY;
     const spots =
@@ -906,7 +915,7 @@ function makeBuilding(v: CityBuilding, windowTex: Texture | null): BuildingParts
   marker.position.set(mx, my);
   c.addChild(marker);
 
-  return { root: c, marker, lights };
+  return { root: c, marker, lights, steam: landmark?.steam };
 }
 
 /** Compose a building visual scaled to its footprint, positioned at the footprint's
@@ -916,10 +925,6 @@ function makeBuildingVisual(
   footprint: Cell[],
   tint: number | null,
 ): Container {
-  const container = new Container();
-  const front = frontVertex(footprint);
-  container.position.set(front.x, front.y);
-
   const w = Math.max(...footprint.map((t) => t.x)) - Math.min(...footprint.map((t) => t.x)) + 1;
   const h = Math.max(...footprint.map((t) => t.y)) - Math.min(...footprint.map((t) => t.y)) + 1;
   const desiredW = 0.8 * (w + h) * (TILE_H / 2) * 2; // cover ~80% of the footprint's on-screen width
@@ -949,6 +954,14 @@ function makeBuildingVisual(
     inner.scale.set(desiredW / 99);
   }
   if (tint !== null) inner.children.forEach((ch) => ((ch as Sprite).tint = tint));
+  return placeBuilding(inner, footprint);
+}
+
+/** Stand a building on its footprint's front vertex, sorted with the street. */
+function placeBuilding(inner: Container, footprint: Cell[]): Container {
+  const container = new Container();
+  const front = frontVertex(footprint);
+  container.position.set(front.x, front.y);
   container.addChild(inner);
   container.zIndex = Math.max(...footprint.map((t) => t.x + t.y)) + 0.5;
   return container;

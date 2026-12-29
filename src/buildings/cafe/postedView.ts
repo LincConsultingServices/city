@@ -5,7 +5,7 @@
 // knows one person coming to one place. While somebody is posted this view is
 // the one drawing them, and the canvas keeps them out of the other (`busy`).
 import { Container, Graphics, Sprite, type Renderer, type Texture } from "pixi.js";
-import { mapToWorld } from "@/lib/iso";
+import { mapToWorld, roundCell, worldToMap } from "@/lib/iso";
 import { findPath, type Cell } from "@/lib/pathfinding";
 import { bakePersonTextures, bakeShadowTexture, type PersonTextures } from "@/world/characterArt";
 import type { PersonPalette } from "@/world/characterArt";
@@ -203,7 +203,10 @@ export function createPosted(
         if (f.mark.visible && !reduced)
           f.mark.position.y = -MARK_Y - 2 * Math.max(0, Math.sin(elapsed * 6 + i * Math.PI));
         f.holder.position.set(f.pixel.x, f.pixel.y);
-        f.holder.zIndex = f.cell.x + f.cell.y + Z_CAST;
+        // By where they are, not the last cell they finished, or they would sort
+        // behind what they are already in front of.
+        const at = roundCell(worldToMap(f.pixel.x, f.pixel.y));
+        f.holder.zIndex = at.x + at.y + Z_CAST;
       }
     },
   };

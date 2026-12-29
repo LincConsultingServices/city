@@ -21,6 +21,8 @@ import {
 } from "./room";
 
 const Z_FLAT = -0.1;
+/** The entrance mat lies on the floor: under everybody, whichever row they are on. */
+const Z_MAT = -1000;
 const Z_NEAR_EDGE = -0.5;
 export const Z_PLAYER = 0.6;
 
@@ -120,7 +122,14 @@ export function buildRoom(tex: BankTextures): RoomLayer {
   for (const p of FURNITURE) {
     const sprite = place(new Sprite(tex.prop[p.kind]), p.cell.x, p.cell.y);
     const base = p.cell.x + p.cell.y;
-    sprite.zIndex = NEAR_EDGE.has(p.kind) ? base + Z_NEAR_EDGE : p.blocking ? base : base + Z_FLAT;
+    sprite.zIndex =
+      p.kind === "door"
+        ? Z_MAT
+        : NEAR_EDGE.has(p.kind)
+          ? base + Z_NEAR_EDGE
+          : p.blocking
+            ? base
+            : base + Z_FLAT;
     const station = stationForProp(p.kind, p.cell);
     if (station) {
       sprite.eventMode = "static";

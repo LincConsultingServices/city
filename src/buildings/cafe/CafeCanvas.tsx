@@ -9,9 +9,9 @@
 // textures at all. Instead we borrow the city's renderer through the framework's
 // interior stage, hide its layers, and give everything back on the way out.
 //
-// Deliberately unlike the city in one way: there is no follow camera. The whole
-// room fits on one screen, so it is framed once and stays framed — the top-view
-// restaurant read cafe.jpg is going for.
+// The camera is the bank's (framework/interior/camera.ts): close, following you,
+// stopping at the walls. The room used to be framed whole, which kept everyone
+// in it small and left the people you were talking to under the card.
 import { useEffect } from "react";
 import { Container, Graphics, Sprite, Texture, type FederatedPointerEvent } from "pixi.js";
 import { TILE_H, TILE_W, mapToWorld, roundCell, worldToMap } from "@/lib/iso";
@@ -28,6 +28,17 @@ import {
 import { playerOutfitFor, type PlayerOutfit } from "@/ui/characters";
 import { currentIdentity, paletteFor } from "@/framework/player/identity";
 import type { Cardinal } from "@/world/assets";
+import {
+  CAMERA_LOOK_EASE,
+  cameraOffset,
+  edgeArrow,
+  followCamera,
+  newCamera,
+  noLook,
+  stepLook,
+  type Bounds,
+} from "@/framework/interior/camera";
+import { drawEdgeArrow } from "@/framework/interior/edgeArrow";
 import { loadCafeAssets } from "./assets";
 import { createSteam } from "./steam";
 import { CAFE_PALETTE, bakeCafeTextures } from "./props";
@@ -35,8 +46,6 @@ import { Z_PLAYER, buildFloor, buildFurniture } from "./scene";
 import {
   GATES,
   ROOM_H,
-  ROOM_PX_H,
-  ROOM_PX_W,
   ROOM_W,
   SPAWN,
   STATIONS,
@@ -87,8 +96,20 @@ const FLAP_SWING_S = 0.25;
 const STEAM_BURST_S = 2.6;
 /** How long the grinder shakes the machine. Matches ambient.ts's duck window. */
 const GRIND_S = 1.5;
-const VIEWPORT_PAD = 48; // breathing room around the room at the fitted scale
-const WALL_LIFT = 42; // half the back wall's height, for visual centring
+/**
+ * How far the camera may go, in world pixels: the wall ring, the height of the
+ * back wall, and a little under the near sill, where the "Go to" row sits.
+ */
+const ROOM_BOUNDS: Bounds = {
+  left: mapToWorld(0, ROOM_H - 1).x - TILE_W / 2 - 24,
+  right: mapToWorld(ROOM_W - 1, 0).x + TILE_W / 2 + 24,
+  top: mapToWorld(0, 0).y - TILE_H / 2 - 110,
+  bottom: mapToWorld(ROOM_W - 1, ROOM_H - 1).y + TILE_H / 2 + 60,
+};
+/** What a conversation covers at the bottom of the screen (Sheet.tsx: 56vh, up to 30rem). */
+const sheetCovers = (h: number) => Math.min(h * 0.56, 480) + 20;
+/** The marker's tag floats this far over the feet it belongs to. */
+const TAG_LIFT = 50;
 const MOVE_KEYS = new Set(["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright"]);
 
 export function CafeCanvas({
@@ -164,7 +185,7 @@ export function CafeCanvas({
 
       // Our own root on the city's stage. `backdrop` is screen-space — the room
       // is a diamond, and without it the city's green sky shows through the
-      // corners; `world` carries the room and takes the fit-to-viewport transform.
+      // corners; `world` carries the room and takes the camera's transform.
       const root = new Container();
       const backdrop = new Sprite(Texture.WHITE);
       backdrop.tint = CAFE_PALETTE.void;
@@ -178,7 +199,9 @@ export function CafeCanvas({
       const glow = new Sprite(Texture.WHITE);
       glow.blendMode = "add";
       glow.tint = CAFE_PALETTE.lamp;
-      root.addChild(backdrop, world, grade, glow);
+      // Points at the next place while it is out of view.
+      const edge = drawEdgeArrow(CAFE_PALETTE.brass, CAFE_PALETTE.espresso);
+      root.addChild(backdrop, world, grade, glow, edge);
       app.stage.addChild(root);
       borrowed.onUndo(() => {
         app.stage.removeChild(root);
@@ -195,7 +218,7 @@ export function CafeCanvas({
       // Steam off the espresso machine. Sits on the machine's own cell, lifted
       // to the top of its body so the wisp starts at the group head.
       const machine = mapToWorld(4, 0);
-      const steam = createSteam({ x: machine.x, y: machine.y - 46 }, reduced);
+      const steam = createSteam({ x: machine.x - 14, y: machine.y - 46 }, reduced);
       steam.view.zIndex = 4 + 0 + 0.3;
       actors.addChild(steam.view);
       // And off the griddle on the live counter, which is always cooking
@@ -268,7 +291,8 @@ export function CafeCanvas({
       // Unnamed, never an objective, and the reason the café reads as a café
       // when nothing is being asked of you (PRD §5.7).
       const customers = createCustomers(app.renderer, reduced, actors);
-      baked.push(...customers.textures);
+      // It bakes people onto chairs as they sit, so its list is read at the end.
+      borrowed.onUndo(() => destroyTextures(customers.textures));
       // Whoever is coming up to the till on your shift. Bakes as people arrive,
       // so its textures are freed on their own.
       const walkIn = createWalkIn(app.renderer, reduced, actors);
@@ -362,6 +386,8 @@ export function CafeCanvas({
       let elapsed = 0;
       let lastW = 0;
       let lastH = 0;
+      const cam = newCamera();
+      let look = noLook();
 
       // ── The light ───────────────────────────────────────────────────────────
       // One light for the sitting. It used to cross-fade between nine weeks as
@@ -371,6 +397,33 @@ export function CafeCanvas({
       grade.tint = shown.tint;
       grade.alpha = shown.grade;
       glow.alpha = shown.glow;
+
+      /** Whoever you are talking to, so the camera can keep the two of you in view. */
+      const youAreWith = (): { x: number; y: number } | null => {
+        const { speakingToId, acceptedStageId } = useRoomStore.getState();
+        const { stageId } = useJourneyStore.getState();
+        const stage = stageById(stageId);
+        const on = acceptedStageId === stageId;
+        const visitor = on ? planFor(stage)?.serveAt : undefined;
+        const talk = on && disputeIsOn() ? useDispute.getState().talk : null;
+        // The truck level, where Priya has the coffees for you at the pickup.
+        const withPriya =
+          on && truckNow() !== null && stepWith(useJourneyStore.getState()) === "priya";
+        const at = speakingToId
+          ? cast.pixelOf(speakingToId)
+          : talk
+            ? posted.pixelOf(talk === "row" || talk === "together" ? "crew_kitchen" : talk)
+            : withPriya
+              ? posted.pixelOf("priya")
+              : visitor
+                ? mapToWorld(visitor.x, visitor.y)
+                : on && stage?.hostNpc
+                  ? cast.pixelOf(stage.hostNpc)
+                  : null;
+        // Somebody across the room is not somebody you are standing with.
+        const near = at && Math.hypot(at.x - charPixel.x, at.y - charPixel.y) < TILE_W * 3;
+        return near ? at : null;
+      };
 
       const tick = (ticker: { deltaMS: number }) => {
         if (destroyed) return;
@@ -410,6 +463,7 @@ export function CafeCanvas({
           pathTargets = [];
           pathLine.clear();
           charPixel = mapToWorld(put.x, put.y);
+          cam.set = false; // a cut, like the move itself
           const at = stageById(useJourneyStore.getState().stageId);
           const visitor = planFor(at)?.serveAt;
           if (visitor) facing = facingFrom(put, visitor);
@@ -640,41 +694,55 @@ export function CafeCanvas({
 
         // The marker: only while a stage is waiting for you to go to its host,
         // and only when nothing else is on screen.
-        {
+        const open = useRoomStore.getState().inputLocked;
+        const next = ((): {
+          at: { x: number; y: number; seated: boolean } | null;
+          name: string;
+        } | null => {
+          if (open) return null;
           const journey = useJourneyStore.getState();
           const room = useRoomStore.getState();
-          const waiting = awaitsHost(journey.stageId, room.acceptedStageId);
           const stage = stageById(journey.stageId);
-          // A briefed shift is started at its station, so the marker goes there.
-          const station =
-            readyAtStation(journey.stageId, room.acceptedStageId, room.briefedStageId) &&
-            !room.inputLocked
-              ? STATIONS.find((st) => st.id === stage?.station)
-              : undefined;
-          const hostId = waiting && !station ? stage?.hostNpc : null;
-          const host = hostId && !room.inputLocked ? castById(hostId as CastId) : null;
           // The argument: over whoever is still to be gone to.
-          const next = shift.dispute && !room.inputLocked ? placesFor(shift.dispute)[0] : null;
-          if (next) {
+          const place = shift.dispute ? placesFor(shift.dispute)[0] : null;
+          if (place) {
             const who =
-              next.talk === "row" || next.talk === "together" ? "crew_kitchen" : next.talk;
-            marker.update(elapsed, posted.pixelOf(who), markerName(next));
-          } else if (shift.truck && !room.inputLocked) {
-            const door = mapToWorld(EXIT.x, EXIT.y);
-            if (shift.truck === "priya") marker.update(elapsed, posted.pixelOf("priya"), "Priya");
-            else marker.update(elapsed, { ...door, seated: false }, "Go outside");
-          } else if (station) {
-            const p = mapToWorld(station.cell.x, station.cell.y);
-            marker.update(elapsed, { x: p.x, y: p.y, seated: false }, "Start here");
-          } else {
-            marker.update(elapsed, host ? cast.pixelOf(host.id) : null, host?.name ?? "");
+              place.talk === "row" || place.talk === "together" ? "crew_kitchen" : place.talk;
+            return { at: posted.pixelOf(who), name: markerName(place) };
           }
-        }
+          if (shift.truck === "priya") return { at: posted.pixelOf("priya"), name: "Priya" };
+          if (shift.truck)
+            return { at: { ...mapToWorld(EXIT.x, EXIT.y), seated: false }, name: "Go outside" };
+          // A briefed shift is started at its station, so the marker goes there.
+          const station = readyAtStation(journey.stageId, room.acceptedStageId, room.briefedStageId)
+            ? STATIONS.find((st) => st.id === stage?.station)
+            : undefined;
+          if (station)
+            return {
+              at: { ...mapToWorld(station.cell.x, station.cell.y), seated: false },
+              name: "Start here",
+            };
+          const host =
+            awaitsHost(journey.stageId, room.acceptedStageId) && stage?.hostNpc
+              ? castById(stage.hostNpc as CastId)
+              : null;
+          return host ? { at: cast.pixelOf(host.id), name: host.name } : null;
+        })();
+        marker.update(elapsed, next?.at ?? null, next?.name ?? "");
         crew.update(dt, curCell, without(shift.tillYours ? CREW_OFF_TILL : CREW_IDS), shift.still);
-        walkIn.update(dt, shift.due, {
-          arrive: (key) => useRoomStore.getState().setCustomerAtTill(key),
-          bell: ringBell,
-        });
+        const { consequence, reaction } = useJourneyStore.getState();
+        // Only over the person it belongs to: Tomas may have brought it to you
+        // and Priya be the one with something to say.
+        const theirs = !reaction?.who || reaction.who === shift.due?.who;
+        walkIn.update(
+          dt,
+          shift.due,
+          {
+            arrive: (key) => useRoomStore.getState().setCustomerAtTill(key),
+            bell: ringBell,
+          },
+          consequence !== null && reaction && theirs ? reaction.mood : null,
+        );
         customers.update(dt, useRoomStore.getState().world, {
           closed: shift.doorShut,
           bell: ringBell,
@@ -698,30 +766,63 @@ export function CafeCanvas({
           flap.setOpen(flapOpenness * flapOpenness * (3 - 2 * flapOpenness));
         }
 
-        // Camera: no follow. Fit the whole room, never upscaling, and re-frame
-        // only when the viewport actually changed.
-        const sw = app.screen.width;
-        const sh = app.screen.height;
-        if (sw !== lastW || sh !== lastH) {
-          lastW = sw;
-          lastH = sh;
-          backdrop.width = sw;
-          backdrop.height = sh;
-          grade.width = sw;
-          grade.height = sh;
-          glow.width = sw;
-          glow.height = sh;
-          const scale = Math.min(
-            1,
-            (sw - VIEWPORT_PAD) / ROOM_PX_W,
-            (sh - VIEWPORT_PAD) / ROOM_PX_H,
-          );
-          world.scale.set(scale);
-          // Centre on the room's visual mass, not its floor plane: the back wall
-          // stands ~84px above the tiles, so centring on the diamond alone parks
-          // the whole room high with dead space underneath.
-          const mid = mapToWorld((ROOM_W - 1) / 2, (ROOM_H - 1) / 2);
-          world.position.set(sw / 2 - mid.x * scale, sh / 2 - (mid.y - WALL_LIFT) * scale);
+        const screen = { w: app.screen.width, h: app.screen.height };
+        if (screen.w !== lastW || screen.h !== lastH) {
+          lastW = screen.w;
+          lastH = screen.h;
+          for (const s of [backdrop, grade, glow]) {
+            s.width = screen.w;
+            s.height = screen.h;
+          }
+        }
+
+        // The camera. It follows you; when there is somewhere new to go that you
+        // cannot see from here it looks over at it once; and while a card is open
+        // it frames you and whoever you are with in the part left showing.
+        const tag = next?.at ? { x: next.at.x, y: next.at.y - TAG_LIFT } : null;
+        const before = cameraOffset(cam, screen);
+        const onScreen = (p: { x: number; y: number }, from = cameraOffset(cam, screen)) => ({
+          x: from.x + p.x * cam.zoom,
+          y: from.y + p.y * cam.zoom,
+        });
+        look = stepLook(
+          look,
+          {
+            key: next ? `${useJourneyStore.getState().stageId}:${next.name}` : null,
+            outOfView: tag !== null && cam.set && edgeArrow(onScreen(tag, before), screen) !== null,
+            locked: open,
+            moving: movedX !== 0 || movedY !== 0,
+            reduced,
+          },
+          dt,
+        );
+        const beside = open ? youAreWith() : null;
+        followCamera(
+          cam,
+          beside
+            ? { x: (charPixel.x + beside.x) / 2, y: (charPixel.y + beside.y) / 2 }
+            : look.looking && next?.at
+              ? next.at
+              : charPixel,
+          ROOM_BOUNDS,
+          screen,
+          dt,
+          {
+            cut: reduced,
+            ease: look.looking || open ? CAMERA_LOOK_EASE : undefined,
+            covered: open ? sheetCovers(screen.h) : 0,
+          },
+        );
+        const offset = cameraOffset(cam, screen);
+        world.scale.set(cam.zoom);
+        world.position.set(offset.x, offset.y);
+
+        const arrow = tag && !look.looking ? edgeArrow(onScreen(tag), screen) : null;
+        edge.visible = arrow !== null;
+        if (arrow) {
+          edge.position.set(arrow.x, arrow.y);
+          edge.rotation = arrow.angle;
+          edge.scale.set(reduced ? 1 : 1 + 0.08 * Math.sin(elapsed * 3.2));
         }
       };
       app.ticker.add(tick);

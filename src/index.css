@@ -20,6 +20,19 @@
     --c-danger: 230 110 110;
   }
 
+  /* Daylight: the character creator, over the city at sunrise. The same tokens
+     with light values, so everything inside it is styled the usual way. */
+  .theme-morning {
+    --c-ink: 42 30 7;
+    --c-surface: 255 255 255;
+    --c-surface-2: 246 249 253;
+    --c-line: 190 203 219;
+    --c-muted: 76 91 116;
+    --c-text: 31 44 68;
+    --c-gold: 224 166 60;
+    --c-accent: 138 86 8;
+  }
+
   html,
   body,
   #root {

@@ -30,7 +30,7 @@ export function StageChip({ note }: { note?: string | null } = {}) {
           : stage.title;
 
   return (
-    <div className="pointer-events-none absolute left-5 top-24 z-10 max-w-[16rem]">
+    <div className="mt-2.5">
       <p className="text-xs uppercase tracking-widest text-gold">{ROLE_LABEL[role]}</p>
       {/* The shape of the career, not a measure of progress through it — see
           Levels.tsx for why those are different things here. */}

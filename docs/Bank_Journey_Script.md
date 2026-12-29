@@ -594,7 +594,7 @@ The guided journey ends, but the bank keeps working:
 | Piece                                                                                         | Chapter | Size    |
 | --------------------------------------------------------------------------------------------- | ------- | ------- |
 | Quick checks after each chapter (shared component, 2–3 questions each)                        | 1–9     | ✅ Done |
-| Rosa's guided tour, with the camera panning to each desk                                      | 1       | Small   |
+| Rosa's guided tour: five stops, with a closer look at each place on its first use             | 1       | ✅ Done |
 | Marcus walking in with his cheque                                                             | 5       | ✅ Done |
 | Daniel's "bounced cheque" moment                                                              | 5       | ✅ Done |
 | The scam message, the three choices, and the Scam Spotter award                               | 9       | ✅ Done |

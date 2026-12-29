@@ -6,6 +6,7 @@
 import { Container, Graphics, Polygon, Sprite, Text } from "pixi.js";
 import { TILE_H, TILE_W, mapToWorld } from "@/lib/iso";
 import { CAFE_PALETTE, shade, type CafeTextures } from "./props";
+import { COUNTER_H } from "./proportions";
 import { PROP_SPRITE } from "./assets";
 import {
   FURNITURE,
@@ -14,13 +15,18 @@ import {
   ROOM_H,
   ROOM_W,
   SIGNS,
+  type Furniture,
   type Gate,
   type PropKind,
   type Sign,
 } from "./room";
 
 /** Depth offsets, so props sharing a cell stack in a sensible order. */
-const Z_FLAT = -0.1; // rugs and the doormat, under everything upright
+/**
+ * What lies on the floor sorts below the whole room rather than with its own row:
+ * sorted by row, a mat is drawn over anyone stepping onto it from behind.
+ */
+const Z_FLAT = -1000;
 const Z_OVERLAY = 0.2; // the pastry case in front of its wall
 /**
  * The near-edge sills sort *behind* everything on their own row. They are the
@@ -29,6 +35,8 @@ const Z_OVERLAY = 0.2; // the pastry case in front of its wall
  * camera for them to occlude anyway.
  */
 const Z_NEAR_EDGE = -0.5;
+/** The near half of a seat: over whoever is sitting on it (Z_CAST), under you. */
+const Z_SEAT_FRONT = 0.58;
 export const Z_PLAYER = 0.6; // matches the city's own player offset
 /**
  * The cast sort just behind the player, so when you walk onto the cell somebody
@@ -44,72 +52,110 @@ function place(sprite: Sprite, cx: number, cy: number): Sprite {
   return sprite;
 }
 
+/** Where the tile of the counter lane meets the oak of the seating, in cells. */
+const FLOOR_SPLIT = 3.5;
+
 /**
- * The whole floor as a single Graphics: one filled diamond, a warm pool drawn
- * into it, and grid seams for scale.
+ * The whole floor as a single Graphics: tile along the counter, oak where people
+ * sit, the rug, and the light lying on all three.
  *
- * It used to be ROOM_W × ROOM_H individual Sprites (120 of them) in a sorted
- * container, plus a separate warmth Sprite with a Graphics mask on top. That
- * shape only earns its keep if tiles differ from each other or need to y-sort —
- * a flat single-colour surface under everything does neither. One Graphics is
- * one geometry and one draw call, the sorted container is gone, the mask's
- * stencil pass is gone, and two baked textures no longer exist to allocate or
- * dispose.
- *
- * The pool is clipped for free here: we only ever draw inside the floor's own
- * polygons, so nothing can spill onto the dark surround the way the masked
- * sprite did.
+ * One geometry and one draw call, under everything. The rug is in here rather
+ * than among the furniture because it lies on the floor: when it was four props
+ * that sorted with the people, it was drawn over whoever stepped onto it.
  */
 export function buildFloor(): Graphics {
   const g = new Graphics();
+  const P = CAFE_PALETTE;
+  /** A quad in map space. */
+  const quad = (x0: number, y0: number, x1: number, y1: number): number[] =>
+    [mapToWorld(x0, y0), mapToWorld(x1, y0), mapToWorld(x1, y1), mapToWorld(x0, y1)].flatMap(
+      (p) => [p.x, p.y],
+    );
+  const far = -0.5;
+  const right = ROOM_W - 0.5;
+  const near = ROOM_H - 0.5;
 
-  // Outer edge of the floor: the four corners of the room's diamond.
-  const t = mapToWorld(0, 0);
-  const r = mapToWorld(ROOM_W - 1, 0);
-  const b = mapToWorld(ROOM_W - 1, ROOM_H - 1);
-  const l = mapToWorld(0, ROOM_H - 1);
-  g.poly([
-    t.x,
-    t.y - TILE_H / 2,
-    r.x + TILE_W / 2,
-    r.y,
-    b.x,
-    b.y + TILE_H / 2,
-    l.x - TILE_W / 2,
-    l.y,
-  ]).fill(CAFE_PALETTE.floor);
-
-  // The warm pool the room sits in — concentric diamonds shrinking toward the
-  // middle. cafe.jpg is a lit island in a dark surround; an evenly-lit floor
-  // reads flat however good the props are.
-  const mid = mapToWorld((ROOM_W - 1) / 2, (ROOM_H - 1) / 2);
-  for (let i = 10; i >= 1; i--) {
-    const k = i / 10;
-    g.poly([
-      mid.x,
-      mid.y - (ROOM_H + ROOM_W) * (TILE_H / 4) * k,
-      mid.x + (ROOM_W + ROOM_H) * (TILE_W / 4) * k,
-      mid.y,
-      mid.x,
-      mid.y + (ROOM_H + ROOM_W) * (TILE_H / 4) * k,
-      mid.x - (ROOM_W + ROOM_H) * (TILE_W / 4) * k,
-      mid.y,
-    ]).fill({ color: CAFE_PALETTE.lamp, alpha: 0.022 });
+  // Tile, half a cell to a side: cream and sage, turn and turn about.
+  g.poly(quad(far, far, right, FLOOR_SPLIT)).fill(P.tileLight);
+  for (let i = 0; i < ROOM_W * 2; i++)
+    for (let k = 0; k < (FLOOR_SPLIT - far) * 2; k++)
+      if ((i + k) % 2 === 1)
+        g.poly(quad(far + i / 2, far + k / 2, far + (i + 1) / 2, far + (k + 1) / 2)).fill(
+          P.tileSage,
+        );
+  for (let i = 0; i <= ROOM_W * 2; i++) {
+    const a = mapToWorld(far + i / 2, far);
+    const b = mapToWorld(far + i / 2, FLOOR_SPLIT);
+    g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ color: P.tileSeam, width: 1, alpha: 0.35 });
+  }
+  for (let k = 0; k <= (FLOOR_SPLIT - far) * 2; k++) {
+    const a = mapToWorld(far, far + k / 2);
+    const b = mapToWorld(right, far + k / 2);
+    g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ color: P.tileSeam, width: 1, alpha: 0.35 });
   }
 
-  // Grid seams, so the floor still has a sense of scale without a pattern
-  // competing with the furniture. Half-cell offsets put them on tile edges.
-  const seam = { color: CAFE_PALETTE.floorSeam, width: 1.5, alpha: 0.5 };
-  for (let x = 0; x <= ROOM_W; x++) {
-    const a = mapToWorld(x - 0.5, -0.5);
-    const b = mapToWorld(x - 0.5, ROOM_H - 0.5);
-    g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke(seam);
+  // Oak boards, a third of a cell wide, their ends staggered row to row and no
+  // two neighbours quite the same colour.
+  const rows = (near - FLOOR_SPLIT) * 3;
+  for (let row = 0; row < rows; row++) {
+    const y0 = FLOOR_SPLIT + row / 3;
+    const y1 = y0 + 1 / 3;
+    for (let x0 = far - ((row * 1.3) % 2.6), n = 0; x0 < right; x0 += 2.6, n++) {
+      const tone = 0.95 + ((row * 5 + n * 3) % 5) * 0.025;
+      const from = Math.max(far, x0);
+      g.poly(quad(from, y0, Math.min(right, x0 + 2.6), y1)).fill(shade(P.oak, tone));
+      const a = mapToWorld(from, y0);
+      const b = mapToWorld(from, y1);
+      g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ color: P.oakSeam, width: 1, alpha: 0.5 });
+    }
+    const a = mapToWorld(far, y0);
+    const b = mapToWorld(right, y0);
+    g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ color: P.oakSeam, width: 1, alpha: 0.45 });
   }
-  for (let y = 0; y <= ROOM_H; y++) {
-    const a = mapToWorld(-0.5, y - 0.5);
-    const b = mapToWorld(ROOM_W - 0.5, y - 0.5);
-    g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke(seam);
+  // The brass strip where the two floors meet.
+  g.poly(quad(far, FLOOR_SPLIT - 0.035, right, FLOOR_SPLIT + 0.035)).fill(shade(P.brass, 0.9));
+
+  // The runner, in from the door between the tables.
+  g.poly(quad(3.58, 4.55, 4.42, 7.95)).fill(P.cream);
+  g.poly(quad(3.62, 4.6, 4.38, 7.9)).fill(P.oxblood);
+  g.poly(quad(3.7, 4.7, 4.3, 7.8)).stroke({ color: P.cream, width: 1.5, alpha: 0.85 });
+  for (const y of [5.05, 5.65, 6.25, 6.85, 7.45]) {
+    g.poly(quad(3.86, y - 0.14, 4.14, y + 0.14)).fill(P.forest);
+    g.poly(quad(3.93, y - 0.07, 4.07, y + 0.07)).fill(P.cream);
   }
+
+  // Sun from the two windows on the left, lying across the boards and the rug.
+  // Two panes each, slanting away from the glass.
+  const sun = (y: number, reach: number) => {
+    for (const [from, to] of [
+      [-0.34, -0.03],
+      [0.03, 0.34],
+    ]) {
+      const pts = [
+        mapToWorld(0.62, y + from),
+        mapToWorld(0.62 + reach, y + from + 0.55),
+        mapToWorld(0.62 + reach, y + to + 0.55),
+        mapToWorld(0.62, y + to),
+      ].flatMap((p) => [p.x, p.y]);
+      g.poly(pts).fill({ color: P.sun, alpha: 0.42 });
+    }
+  };
+  sun(6, 3);
+  sun(7, 3);
+
+  // The warmth of the room, pooled in the middle of the seating. In map space, so
+  // it stays on the floor and never spills past the walls.
+  for (let i = 6; i >= 1; i--) {
+    const k = i / 6;
+    g.poly(quad(6 - 5 * k, 6.4 - 2.6 * k, 6 + 5 * k, 6.4 + 2.6 * k)).fill({
+      color: P.lamp,
+      alpha: 0.035,
+    });
+  }
+
+  // The shade at the foot of the two tall walls, so they stand on the floor.
+  g.poly(quad(far, 0.5, right, 0.72)).fill({ color: 0x3a2618, alpha: 0.16 });
+  g.poly(quad(0.5, far, 0.68, near)).fill({ color: 0x3a2618, alpha: 0.14 });
 
   return g;
 }
@@ -132,23 +178,36 @@ export interface FurnitureLayer {
  * hinged container. `root.sortableChildren` is on: Pixi re-sorts it each render,
  * which is what lets the player walk in front of and behind the furniture.
  */
+/** Where a prop sorts among the people and the other props. */
+export function depthOf(p: Furniture): number {
+  const base = p.cell.x + p.cell.y;
+  if (NEAR_EDGE.has(p.kind)) return base + Z_NEAR_EDGE;
+  if (p.overlay) return base + Z_OVERLAY;
+  return p.blocking ? base : Z_FLAT;
+}
+
 export function buildFurniture(tex: CafeTextures): FurnitureLayer {
   const root = new Container();
   root.sortableChildren = true;
   let machine: Sprite | null = null;
 
   for (const p of FURNITURE) {
+    if (p.seat) {
+      const { behind, front } = tex.seat[p.seat.style][p.seat.faces];
+      const under = place(new Sprite(behind), p.cell.x, p.cell.y);
+      under.zIndex = depthOf(p);
+      root.addChild(under);
+      if (front) {
+        const over = place(new Sprite(front), p.cell.x, p.cell.y);
+        over.zIndex = depthOf(p) + Z_SEAT_FRONT;
+        root.addChild(over);
+      }
+      continue;
+    }
     const sprite = place(new Sprite(tex.prop[p.kind]), p.cell.x, p.cell.y);
     if (p.kind === "espresso_machine") machine = sprite;
     fitSprite(sprite, p.kind);
-    const base = p.cell.x + p.cell.y;
-    sprite.zIndex = NEAR_EDGE.has(p.kind)
-      ? base + Z_NEAR_EDGE
-      : p.overlay
-        ? base + Z_OVERLAY
-        : p.blocking
-          ? base
-          : base + Z_FLAT;
+    sprite.zIndex = depthOf(p);
     root.addChild(sprite);
   }
 
@@ -198,9 +257,7 @@ function buildSign(sign: Sign): Container {
   const bw = label.width + padX * 2;
   const bh = label.height + padY * 2;
   const board = new Graphics();
-  // Two drop wires up to the ceiling, then a dark board with a brass edge.
-  board.rect(-bw / 2 + 8, -bh / 2 - 26, 1.2, 26).fill({ color: CAFE_PALETTE.steel, alpha: 0.7 });
-  board.rect(bw / 2 - 9, -bh / 2 - 26, 1.2, 26).fill({ color: CAFE_PALETTE.steel, alpha: 0.7 });
+  // A dark board with a brass edge.
   board.roundRect(-bw / 2, -bh / 2, bw, bh, 4).fill(CAFE_PALETTE.espresso);
   board.roundRect(-bw / 2, -bh / 2, bw, bh, 4).stroke({ color: CAFE_PALETTE.brass, width: 1.5 });
   holder.addChild(board, label);
@@ -217,7 +274,7 @@ export interface FlapView {
 }
 
 /** Counter height, matching the counter run either side (props.ts §counter). */
-const FLAP_H = 40;
+const FLAP_H = COUNTER_H;
 /** How thick the lifting leaf is. */
 const LEAF_T = 5;
 /** Pixels of rise per map cell of leaf, so the leaf keeps its length as it lifts. */
@@ -298,9 +355,7 @@ function buildFlap(gate: Gate): FlapView {
       at(-0.5 + (fx + 0.5) * u, 0.5 + (fy - 0.5) * u, 2 + (FLAP_H - 6) * v);
     // Its customer-side face is lit; turned edge-on and past, it falls into shade.
     const doorShade = 0.95 - 0.33 * open;
-    g.poly(flat([door(0, 0), door(1, 0), door(1, 1), door(0, 1)])).fill(
-      shade(P.oxblood, doorShade),
-    );
+    g.poly(flat([door(0, 0), door(1, 0), door(1, 1), door(0, 1)])).fill(shade(P.forest, doorShade));
     // A brass-edged panel inset, and a kick plate along the bottom.
     g.poly(flat([door(0.14, 0.22), door(0.86, 0.22), door(0.86, 0.86), door(0.14, 0.86)])).stroke({
       color: P.brass,
@@ -332,11 +387,11 @@ function buildFlap(gate: Gate): FlapView {
       leaf(0, 0.5, 1),
     ];
     // Edges first — the customer-side edge and the free end — then the face.
-    g.poly(flat([top[3], top[2], under[2], under[3]])).fill(shade(P.oxblood, 0.78));
-    g.poly(flat([top[1], top[2], under[2], under[1]])).fill(shade(P.oxblood, 0.6));
+    g.poly(flat([top[3], top[2], under[2], under[3]])).fill(shade(P.forest, 0.78));
+    g.poly(flat([top[1], top[2], under[2], under[1]])).fill(shade(P.forest, 0.6));
     const faceUp = Math.sign(winding(top)) === Math.sign(upright) && open < 0.5;
     if (faceUp) {
-      g.poly(flat(top)).fill(shade(P.counterTop, 1.06 - 0.25 * open));
+      g.poly(flat(top)).fill(shade(P.counterTop, 0.98 - 0.17 * open));
       // The brass strip along the free edge — the one detail that says "flap".
       g.poly(flat([leaf(0.92, -0.5), leaf(1, -0.5), leaf(1, 0.5), leaf(0.92, 0.5)])).fill({
         color: P.brass,

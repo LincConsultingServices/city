@@ -4,11 +4,12 @@
 //
 // The room is laid out on the city's own isometric grid (TILE_W 132 × TILE_H 66,
 // @/lib/iso) so walking in from Market Street never changes the camera angle.
-// Contents, palette and prop list come from cafe.jpg — see cafedev.md §2-3.
+// The contents come from cafe.jpg (cafedev.md §2-3); the look is props.ts.
 //
 // A one-cell wall ring encloses the play area, because cafe.jpg is a closed room.
 // The two FAR edges (y0, x0) are full-height walls and carry the windows, menu
-// boards, framed art and the tiled kitchen back. The two NEAR edges (y9, x11)
+// board, framed art and the tiled kitchen back; the left one has two windows, a
+// bookshelf and the noticeboard. The two NEAR edges (y9, x11)
 // are low sills: a full wall there would stand between the camera and anyone
 // walking along the front of the room.
 //
@@ -23,24 +24,22 @@
 //  y1    ▓▓  ·   ·$  ·   ·p  ·   ·   ·   ·k  ·k  ·   ▒▒   STAFF ZONE
 //  y2    ▓▓  ▓D  ▓$  ▓C  ╪F  ▓U  ▓C  ▓C  ▓L  ▓L  ▓L  ▒▒   the service counter
 //  y3    ▓▓  ·   ·o  ·   ·   ·u  ·w  ·w  ·w  ·   ▓pl ▒▒   in front of it
-//  y4    ▓▓  ·   ·q  ·   ·   ·   ·   ·   ·   ·   ·   ▒▒
-//  y5    ▓▓  ▓c  ·q  ·   ▓c  ▓T  ▓c  ·   ·   ·   ·   ▒▒
-//  y6    ▓▓  ▓T  ·q  ▒r  ▒r  ·   ·   ▓c  ▓T  ▓c  ▓c  ▒▒   (7,6)-(9,6) the interview table
-//  y7    ▓▓  ▓c  ·   ▒r  ▒r  ·   ·   ·   ·   ·   ▓T  ▒▒
-//  y8    ▓▓  ▓pl ·   ·   ·   ▓c  ▓T  ▓c  ·   ·   ▓c  ▒▒
+//  y4    ▓▓  ·   ·q  ·   ·   ▓2  ·   ·   ·   ·   ▓2  ▒▒
+//  y5    ▓▓  ▓c  ·q  ▓2  ·r  ·   ▓2  ·   ·   ·   ·   ▒▒
+//  y6    ▓▓  ▓T  ·q  ·   ·r  ▓2  ·   ▓c  ▓T  ▓c  ▓2  ▒▒   (7,6)-(9,6) the interview table
+//  y7    ▓▓  ▓c  ·   ▓2  ·r  ·   ·   ·   ·   ·   ·   ▒▒
+//  y8    ▓▓  ▓pl ▓2  ·   ·   ·   ▓T  ·   ▓2  ·   ▓2  ▒▒
 //  y9    ▒▒  ▒▒  ▒▒  ▒▒  ▒D  ▒▒  ▒▒  ▒▒  ▒▒  ▒▒  ▒▒  ▒▒   near sill + door
 //
+//  c a seat on its own cell: the armchairs by the left wall, and Owen's table ·
+//  2 a small table and its two chairs, all on the one cell (TABLE_SETS) ·
+//  r the runner in from the door, drawn as part of the floor (scene.ts) ·
 //  D cake display · $ the till · U the pickup · L the live kitchen counter
 //  o where a customer orders · q the queue · u collect · w wait for an order
-import { TILE_W, TILE_H } from "@/lib/iso";
 import type { Cell, Grid } from "@/lib/pathfinding";
 
 export const ROOM_W = 12;
 export const ROOM_H = 10;
-
-/** On-screen size of the whole room, in world pixels — drives the fit-to-viewport camera. */
-export const ROOM_PX_W = (ROOM_W + ROOM_H) * (TILE_W / 2);
-export const ROOM_PX_H = (ROOM_W + ROOM_H) * (TILE_H / 2);
 
 /**
  * A step inside the door, facing into the room — and deliberately two cells
@@ -57,8 +56,14 @@ export type PropKind =
   // walls and architecture
   | "wall_plank"
   | "wall_window"
+  /** The same window on the left wall, over the armchairs. */
+  | "wall_window_side"
+  | "wall_books"
+  /** One long chalkboard over two cells: this is its left half, and its right. */
   | "wall_menu"
+  | "wall_menu_end"
   | "wall_art"
+  | "wall_art_side"
   | "wall_board"
   /** White tile and an extractor hood: the back of the live kitchen. */
   | "wall_kitchen"
@@ -68,6 +73,12 @@ export type PropKind =
    * walked along the front of the room.
    */
   | "wall_sill"
+  /** A stretch of the near edge with herbs growing along it. Just as low. */
+  | "wall_planter"
+  | "wall_planter_side"
+  /** Where the left and the far wall stop: finished inside, plain outside. */
+  | "wall_end"
+  | "wall_end_far"
   // the service counter
   | "counter"
   | "flap"
@@ -75,11 +86,12 @@ export type PropKind =
   | "live_counter"
   // furniture
   | "table"
+  /** Just big enough for two cups and two plates. */
+  | "table_small"
   | "chair"
   | "shelf"
   | "plant"
   // walk-over dressing
-  | "rug_persian"
   | "door_mat"
   // overlays — drawn on a host cell without claiming it
   /** A glass cake dome on the counter, at the start of the run. */
@@ -92,7 +104,10 @@ export type PropKind =
   /** A service bell and a tray of cups — where an order is collected. */
   | "pickup"
   | "laptop"
-  | "pendant";
+  | "flowers"
+  | "cups";
+
+export type SeatStyle = "cafe" | "armchair";
 
 export interface Furniture {
   kind: PropKind;
@@ -105,6 +120,8 @@ export interface Furniture {
    * zone needs to stay navigable.
    */
   overlay?: boolean;
+  /** Seats only: which way it faces (its table), and what sort of seat it is. */
+  seat?: { faces: "N" | "E" | "S" | "W"; style: SeatStyle };
 }
 
 const f = (kind: PropKind, x: number, y: number, blocking = true): Furniture => ({
@@ -112,6 +129,12 @@ const f = (kind: PropKind, x: number, y: number, blocking = true): Furniture => 
   cell: { x, y },
   blocking,
 });
+const seat = (
+  x: number,
+  y: number,
+  faces: "N" | "E" | "S" | "W",
+  style: SeatStyle = "cafe",
+): Furniture => ({ kind: "chair", cell: { x, y }, blocking: true, seat: { faces, style } });
 const over = (kind: PropKind, x: number, y: number): Furniture => ({
   kind,
   cell: { x, y },
@@ -137,24 +160,109 @@ function ring(): Furniture[] {
 const FAR_WALL_FEATURES: Array<[PropKind, number]> = [
   ["wall_window", 1],
   ["wall_menu", 2],
-  ["wall_menu", 3],
+  ["wall_menu_end", 3],
   ["wall_art", 6],
   ["wall_kitchen", 8],
   ["wall_kitchen", 9],
   ["wall_window", 10],
+  ["wall_end_far", ROOM_W - 1],
 ];
+
+/** What hangs on the left wall, by row. The noticeboard is where the lane passes it. */
+const SIDE_WALL_FEATURES: Array<[PropKind, number]> = [
+  ["wall_art_side", 3],
+  ["wall_board", 4],
+  ["wall_books", 5],
+  ["wall_window_side", 6],
+  ["wall_window_side", 7],
+  ["wall_end", ROOM_H - 1],
+];
+
+/** Where herbs grow along the near edge: beside tables, clear of the lanes. */
+const PLANTERS: ReadonlySet<string> = new Set(["2,9", "8,9", "9,9", "11,4", "11,5"]);
+
+/** A table and the two chairs drawn up to it, all on the table's own cell. */
+export interface TableSet {
+  cell: Cell;
+  /** Which way the pair sit across it: along x, or along y. */
+  along: "x" | "y";
+  /** The bigger table, with room for somebody at its open side. */
+  big?: boolean;
+  on?: "flowers" | "cups";
+}
+
+/**
+ * The dining floor. A person is a seventh of a cell wide, so a small table and
+ * two chairs fit on one, and every cell round it is floor to walk on.
+ *
+ * What is NOT here is the plan: the lane in front of the counter (y3), the queue
+ * (x2), the way in from the door (x4), and the floor round the interview table,
+ * where people stand to talk, argue and be interviewed.
+ */
+export const TABLE_SETS: readonly TableSet[] = [
+  // Between the window side and the way in.
+  { cell: { x: 3, y: 5 }, along: "y" },
+  { cell: { x: 3, y: 7 }, along: "y", on: "flowers" },
+  { cell: { x: 2, y: 8 }, along: "x" },
+  // The middle of the room, staggered so nobody sits back to back.
+  { cell: { x: 5, y: 4 }, along: "x", on: "flowers" },
+  { cell: { x: 6, y: 5 }, along: "y" },
+  { cell: { x: 5, y: 6 }, along: "x", on: "flowers" },
+  // A row down the right-hand side.
+  { cell: { x: 10, y: 4 }, along: "y", on: "flowers" },
+  { cell: { x: 10, y: 6 }, along: "y" },
+  { cell: { x: 10, y: 8 }, along: "y", on: "flowers" },
+  // Along the front. The big one is Leela's: she has its open side.
+  { cell: { x: 6, y: 8 }, along: "x", big: true, on: "cups" },
+  { cell: { x: 8, y: 8 }, along: "x", on: "flowers" },
+];
+
+/**
+ * How far a set's chairs are from the middle of its table, in cells. The chair
+ * is drawn a little nearer than this (SEAT_IN, proportions.ts).
+ */
+const PULLED_UP = { small: 0.62, big: 0.8 } as const;
+
+/** The two chairs of a set. Their cells are fractions: they share the table's. */
+export function chairsOf(t: TableSet): Array<{ cell: Cell; faces: "N" | "E" | "S" | "W" }> {
+  const d = t.big ? PULLED_UP.big : PULLED_UP.small;
+  const { x, y } = t.cell;
+  return t.along === "x"
+    ? [
+        { cell: { x: x - d, y }, faces: "E" },
+        { cell: { x: x + d, y }, faces: "W" },
+      ]
+    : [
+        { cell: { x, y: y - d }, faces: "S" },
+        { cell: { x, y: y + d }, faces: "N" },
+      ];
+}
+
+function tableSet(t: TableSet): Furniture[] {
+  const { x, y } = t.cell;
+  return [
+    f(t.big ? "table" : "table_small", x, y),
+    ...chairsOf(t).map((s) => seat(s.cell.x, s.cell.y, s.faces)),
+    ...(t.on ? [over(t.on, x, y)] : []),
+  ];
+}
 
 export const FURNITURE: readonly Furniture[] = [
   // The enclosing ring, then the cells that override bare planking.
-  ...ring().filter(
-    (p) =>
-      !(p.cell.y === 0 && FAR_WALL_FEATURES.some(([, x]) => x === p.cell.x)) &&
-      !(p.cell.x === 0 && p.cell.y === 4) &&
-      !(p.cell.y === ROOM_H - 1 && p.cell.x === 4),
-  ),
+  ...ring()
+    .filter(
+      (p) =>
+        !(p.cell.y === 0 && FAR_WALL_FEATURES.some(([, x]) => x === p.cell.x)) &&
+        !(p.cell.x === 0 && SIDE_WALL_FEATURES.some(([, y]) => y === p.cell.y)) &&
+        !(p.cell.y === ROOM_H - 1 && p.cell.x === 4),
+    )
+    .map((p): Furniture =>
+      p.kind === "wall_sill" && PLANTERS.has(`${p.cell.x},${p.cell.y}`)
+        ? { ...p, kind: p.cell.y === ROOM_H - 1 ? "wall_planter" : "wall_planter_side" }
+        : p,
+    ),
   ...FAR_WALL_FEATURES.map(([kind, x]) => f(kind, x, 0)),
-  // The community noticeboard, on the far-left wall where the lane passes it.
-  f("wall_board", 0, 4),
+  ...SIDE_WALL_FEATURES.map(([kind, y]) => f(kind, 0, y)),
   // The door and its mat, in the near sill.
   f("door_mat", 4, ROOM_H - 1, false),
 
@@ -175,11 +283,9 @@ export const FURNITURE: readonly Furniture[] = [
   f("counter", 2, 2),
   over("till", 2, 2),
   f("counter", 3, 2),
-  over("pendant", 3, 2),
   f("counter", 5, 2),
   over("pickup", 5, 2),
   f("counter", 6, 2),
-  over("pendant", 6, 2),
   f("counter", 7, 2),
   f("live_counter", 8, 2),
   f("live_counter", 9, 2),
@@ -189,40 +295,27 @@ export const FURNITURE: readonly Furniture[] = [
   // order, wait and collect. A plant closes the far end of it.
   f("plant", 10, 3),
 
-  // The dining floor. Two-tops and a four-top, every chair facing its table,
-  // with a clear aisle from the door to the counter and another along the front.
-  //
-  // By the wall, left: a two-top with a chair either side of it.
-  f("chair", 1, 5),
+  // By the windows, left: two armchairs with a table between them.
+  seat(1, 5, "S", "armchair"),
   f("table", 1, 6),
-  f("chair", 1, 7),
-  // In the middle of the room.
-  f("chair", 4, 5),
-  f("table", 5, 5),
-  f("chair", 6, 5),
+  seat(1, 7, "N", "armchair"),
   // The four-top at (8,6) is the interview table: one chair either side of it,
-  // Owen on the room side at (7,6) and the window seat opposite at (9,6). Both
-  // are on y6 so the lane along the front of the tables stays open.
-  f("chair", 7, 6),
+  // Owen on the room side at (7,6) and Marcus opposite at (9,6). Both are on y6
+  // so the lane along the front of the table stays open.
+  seat(7, 6, "E"),
   f("table", 8, 6),
   over("laptop", 8, 6),
-  f("chair", 9, 6),
-  // By the window, right: a two-top along the wall.
-  f("chair", 10, 6),
-  f("table", 10, 7),
-  f("chair", 10, 8),
-  // Near the door.
-  f("chair", 5, 8),
-  f("table", 6, 8),
-  f("chair", 7, 8),
+  seat(9, 6, "W"),
   f("plant", 1, 8),
-
-  // A rug in the open floor between the tables. Walk-over.
-  f("rug_persian", 3, 6, false),
-  f("rug_persian", 4, 6, false),
-  f("rug_persian", 3, 7, false),
-  f("rug_persian", 4, 7, false),
+  over("flowers", 1, 6),
+  // Everything else is a table with its chairs drawn up to it.
+  ...TABLE_SETS.flatMap(tableSet),
 ];
+
+/** The seat on a cell, if there is one: which way it faces and what kind it is. */
+export function seatAt(c: Cell): NonNullable<Furniture["seat"]> | null {
+  return FURNITURE.find((p) => p.seat && p.cell.x === c.x && p.cell.y === c.y)?.seat ?? null;
+}
 
 // ── Signs ─────────────────────────────────────────────────────────────────────
 
@@ -245,7 +338,11 @@ export const SIGNS: readonly Sign[] = [
 ];
 
 /** Kinds that must never draw over the player — the near edge of the room. */
-export const NEAR_EDGE: ReadonlySet<PropKind> = new Set<PropKind>(["wall_sill"]);
+export const NEAR_EDGE: ReadonlySet<PropKind> = new Set<PropKind>([
+  "wall_sill",
+  "wall_planter",
+  "wall_planter_side",
+]);
 
 // ── The counter flap ──────────────────────────────────────────────────────────
 

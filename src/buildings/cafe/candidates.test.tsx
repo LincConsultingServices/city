@@ -69,7 +69,7 @@ describe("the interview you give", () => {
         unitId: scene.unitId,
         choice: said[1].letter,
       });
-      expect(screen.getByText(said[1].candidate.name)).toBeInTheDocument();
+      expect(screen.getAllByText(said[1].candidate.name)[0]).toBeInTheDocument();
       fireEvent.click(
         screen.getByRole("button", { name: i ? "Decide who gets it" : "Ask the next question" }),
       );

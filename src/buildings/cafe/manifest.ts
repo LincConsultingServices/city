@@ -12,7 +12,6 @@ export const cafeManifest: BuildingManifest = {
   displayName: "Café",
   district: "market",
   exterior: {
-    sprite: "g_awn_orange",
     footprintTiles: [
       [23, 6],
       [24, 6],

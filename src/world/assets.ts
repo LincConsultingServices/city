@@ -73,7 +73,6 @@ const KEYS = [
   // building grounds (132-wide, complete single stories)
   "g_awn_green",
   "g_awn_green2",
-  "g_awn_orange",
   "g_awn_shop",
   "g_brown_door",
   "g_cream_arch",
@@ -306,15 +305,10 @@ export type VenueVisual =
   | { type: "single"; key: AssetKey } // one 132-wide complete storefront
   | { type: "stack"; ground: AssetKey; floors: AssetKey[]; roof: AssetKey }; // 99-wide tower
 
-/** Per-venue building look (PRD §7.4 themes, from the curated Kenney pieces). */
+/** Per-venue building look (PRD §7.4 themes, from the curated Kenney pieces).
+ * The café and the bank are not here: they are drawn, in landmarks.ts. */
 export const VENUE_VISUAL: Record<string, VenueVisual> = {
   // Downtown — stately/glassy towers
-  bank: {
-    type: "stack",
-    ground: "g_brown_arch",
-    floors: ["f_cream_arch", "f_cream_arch"],
-    roof: "r_flat_ac",
-  },
   stock_exchange: {
     type: "stack",
     ground: "g_glass_brown",
@@ -357,8 +351,6 @@ export const VENUE_VISUAL: Record<string, VenueVisual> = {
     floors: ["f_cream_arch"],
     roof: "r_slope_orange",
   },
-  // Café — dedicated venue (stub; warm orange-awning storefront)
-  cafe: { type: "single", key: "g_awn_orange" },
 };
 
 /** Filler (non-interactable) building looks, cycled per placement. */

@@ -625,30 +625,6 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
           has already given the city back by the time this fires. */}
       <CafeCanvas onReady={() => setReady(true)} onError={onExit} />
 
-      {/* While a stage waits, one quiet line under its title says who it is
-          waiting with and where — enough to find them, not enough to feel like
-          a queue. */}
-      {ready && seasonIn && (
-        <StageChip
-          note={
-            disputing
-              ? disputeNote(dispute)
-              : away
-                ? indoorNote(truckSaved)
-                : waitingForHost && shiftReady && !hostMember
-                  ? `Go to ${hostPlace ?? "your station"} when you're ready.`
-                  : waitingForHost && hostMember
-                    ? stageId === START_STAGE
-                      ? `${hostMember.name} is ready for you whenever you are. Look around first — read the menu, or have a word with the staff.`
-                      : shiftReady
-                        ? `Go to ${hostPlace ?? "your station"} and start when you're ready.`
-                        : needsBriefing(stageId, briefedStageId)
-                          ? `${hostMember.name} wants a word before you start.`
-                          : `Go to ${hostMember.name}${hostPlace ? ` at ${hostPlace}` : ""} when you're ready to start.`
-                    : null
-          }
-        />
-      )}
       {ready &&
         seasonIn &&
         !momentOpen &&
@@ -709,12 +685,38 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
         </div>
       )}
 
-      {/* Where you are, in the room's own words. */}
-      <div className="pointer-events-none absolute left-5 top-5 z-10">
+      {/* Where you are, in the room's own words, and what you are doing here.
+          On its own dark panel: the camera is close, so the lit floor runs
+          behind it. */}
+      <div className="pointer-events-none absolute left-3 top-3 z-10 max-w-[17.5rem] rounded-2xl bg-ink/80 px-3 py-2.5 backdrop-blur-sm">
         <p className="font-display text-lg font-semibold text-gold">{manifest.displayName}</p>
         <p className="text-xs uppercase tracking-widest text-muted">{zoneAt(charCell).label}</p>
         {ready && seasonIn && (
           <p className="mt-0.5 text-xs tabular-nums text-muted">{cafeCalendar(stageId, role)}</p>
+        )}
+        {/* While a stage waits, one quiet line under its title says who it is
+          waiting with and where — enough to find them, not enough to feel like
+          a queue. */}
+        {ready && seasonIn && (
+          <StageChip
+            note={
+              disputing
+                ? disputeNote(dispute)
+                : away
+                  ? indoorNote(truckSaved)
+                  : waitingForHost && shiftReady && !hostMember
+                    ? `Go to ${hostPlace ?? "your station"} when you're ready.`
+                    : waitingForHost && hostMember
+                      ? stageId === START_STAGE
+                        ? `${hostMember.name} is ready for you whenever you are. Look around first — read the menu, or have a word with the staff.`
+                        : shiftReady
+                          ? `Go to ${hostPlace ?? "your station"} and start when you're ready.`
+                          : needsBriefing(stageId, briefedStageId)
+                            ? `${hostMember.name} wants a word before you start.`
+                            : `Go to ${hostMember.name}${hostPlace ? ` at ${hostPlace}` : ""} when you're ready to start.`
+                      : null
+            }
+          />
         )}
       </div>
 
@@ -767,7 +769,9 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
         aria-label="Places in the café"
         className="pointer-events-none absolute bottom-4 left-5 right-5 z-10 flex flex-wrap items-center gap-1.5 md:right-64"
       >
-        <span className="mr-1 text-xs uppercase tracking-widest text-muted">go to</span>
+        <span className="rounded-full bg-ink/80 px-2.5 py-1 text-xs uppercase tracking-widest text-muted">
+          go to
+        </span>
         {nav.map((s) => (
           <button
             key={s.id}
@@ -775,8 +779,8 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
             aria-current={s.id === wantedAt ? "step" : undefined}
             className={`pointer-events-auto rounded-full border px-2.5 py-1 text-xs backdrop-blur hover:border-gold/60 hover:text-text ${
               s.id === wantedAt
-                ? "border-gold/70 bg-gold/15 text-gold"
-                : "border-line/70 bg-surface/70 text-muted"
+                ? "border-gold bg-surface/95 text-gold"
+                : "border-line/70 bg-surface/90 text-muted"
             }`}
           >
             {s.label}
@@ -784,7 +788,7 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
         ))}
       </nav>
 
-      <p className="pointer-events-none absolute bottom-4 right-5 z-10 hidden text-xs text-muted md:block">
+      <p className="pointer-events-none absolute bottom-4 right-5 z-10 hidden rounded-full bg-ink/80 px-2.5 py-1 text-xs text-muted md:block">
         WASD or click to move · E to interact
       </p>
 
