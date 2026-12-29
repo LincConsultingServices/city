@@ -4,7 +4,7 @@
 // calls for: a heavy ink outline, one hard shadow on the side away from the
 // light, a highlight in the hair and the eyes. Every person is the same
 // skeleton dressed from their design (ui/characters.ts): skin, hair and one of
-// nine hairstyles, beard, eyes, glasses, earrings, hat, and one of ten outfits.
+// fourteen hairstyles (PortraitHair.tsx), beard, eyes, glasses, earrings, hat, and one of ten outfits.
 //
 // The layers go back to front: hair that falls behind the head, the body and
 // its clothes, the neck, the head, the face, the hair over the forehead, and
@@ -12,27 +12,24 @@
 import { useId } from "react";
 import type { CharacterLook } from "./characters";
 import { artFor } from "./paintedArt";
+import { BackHair, FrontHair } from "./PortraitHair";
+import { INK, LINE, hex, mix, shade } from "./portraitPaint";
 
 export type { CharacterLook as PortraitLook } from "./characters";
 
-const INK = "#24180f";
-const LINE = 4;
-
-const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
-
-/** Darken (k < 1) or lighten (k > 1) a 0xRRGGBB colour. */
-function shade(n: number, k: number): string {
-  const r = Math.min(255, Math.round(((n >> 16) & 0xff) * k));
-  const g = Math.min(255, Math.round(((n >> 8) & 0xff) * k));
-  const b = Math.min(255, Math.round((n & 0xff) * k));
-  return hex((r << 16) | (g << 8) | b);
-}
+const CROPS = {
+  head: "54 8 192 250",
+  face: "74 68 152 192",
+  beard: "50 128 200 196",
+  clothes: "30 236 240 164",
+} as const;
 
 export function Portrait({
   look,
   artId,
   className = "",
   title,
+  crop,
 }: {
   look: CharacterLook;
   /** The character's id in ui/characters.ts, to use their painted art when present. */
@@ -40,6 +37,8 @@ export function Portrait({
   className?: string;
   /** Spoken by assistive tech; omit when the name is already on screen. */
   title?: string;
+  /** Close in on one part, for a small picture of a choice. */
+  crop?: keyof typeof CROPS;
 }) {
   const clipId = useId();
   const art = artFor(artId);
@@ -57,7 +56,7 @@ export function Portrait({
   }
   return (
     <svg
-      viewBox="0 0 300 400"
+      viewBox={crop ? CROPS[crop] : "0 0 300 400"}
       className={className}
       role={title ? "img" : undefined}
       aria-label={title}
@@ -72,6 +71,7 @@ export function Portrait({
         <Head look={look} clipId={clipId} />
         <Face look={look} />
         <FrontHair look={look} />
+        <Earrings look={look} />
         <Topping look={look} />
       </g>
     </svg>
@@ -120,55 +120,6 @@ function ChairWheels() {
       ))}
     </g>
   );
-}
-
-// ── Hair behind the head ─────────────────────────────────────────────────────
-
-function BackHair({ look }: { look: CharacterLook }) {
-  const fill = hex(look.hair);
-  switch (look.hairStyle) {
-    case "long":
-      return (
-        <path
-          d="M88 140 C 78 210, 82 290, 100 330 L 200 330 C 218 290, 222 210, 212 140 C 208 42, 92 42, 88 140 Z"
-          fill={fill}
-          stroke={INK}
-          strokeWidth={LINE}
-        />
-      );
-    case "bob":
-      return (
-        <path
-          d="M86 146 C 80 210, 92 252, 112 258 L 188 258 C 208 252, 220 210, 214 146 C 210 40, 90 40, 86 146 Z"
-          fill={fill}
-          stroke={INK}
-          strokeWidth={LINE}
-        />
-      );
-    case "ponytail":
-      return (
-        <path
-          d="M196 116 C 240 128, 252 214, 222 274 C 226 226, 218 176, 194 150 Z"
-          fill={fill}
-          stroke={INK}
-          strokeWidth={LINE}
-        />
-      );
-    case "bun":
-      return (
-        <g>
-          <circle cx="150" cy="62" r="28" fill={fill} stroke={INK} strokeWidth={LINE} />
-          <path
-            d="M132 56 Q 150 46 168 58"
-            stroke={shade(look.hair, 1.6)}
-            strokeWidth="3"
-            fill="none"
-          />
-        </g>
-      );
-    default:
-      return null;
-  }
 }
 
 // ── Body and clothes ─────────────────────────────────────────────────────────
@@ -438,29 +389,51 @@ function Clothes({
           <path d="M156 360 L 172 362" stroke={shade(look.accent ?? 0, 0.7)} strokeWidth="2" />
         </g>
       );
-    case "shirt":
+    case "shirt": {
+      // Trim in a second colour, for the one who chose it; everyone else's is plain.
+      const trim = look.accent === undefined ? top : accent;
       return (
         <g>
           {/* An open collar, a placket of buttons, and a pocket. */}
-          <path d="M120 280 L 150 312 L 128 322 Z" fill={top} stroke={INK} strokeWidth="3" />
-          <path d="M180 280 L 150 312 L 172 322 Z" fill={top} stroke={INK} strokeWidth="3" />
+          <path d="M120 280 L 150 312 L 128 322 Z" fill={trim} stroke={INK} strokeWidth="3" />
+          <path d="M180 280 L 150 312 L 172 322 Z" fill={trim} stroke={INK} strokeWidth="3" />
           <path d="M150 312 L 150 400" stroke={dark} strokeWidth="3" />
           {[336, 362, 388].map((y) => (
             <circle key={y} cx="156" cy={y} r="3" fill={dark} />
           ))}
           <path
             d="M184 330 L 210 330 L 210 352 L 184 352"
-            fill="none"
+            fill={look.accent === undefined ? "none" : trim}
             stroke={dark}
             strokeWidth="2.5"
           />
         </g>
       );
+    }
     case "tee":
     default:
       return (
         <g>
-          <path d="M120 282 Q 150 306 180 282" stroke={dark} strokeWidth="6" fill="none" />
+          {look.accent === undefined ? (
+            <path d="M120 282 Q 150 306 180 282" stroke={dark} strokeWidth="6" fill="none" />
+          ) : (
+            <g>
+              <path
+                d="M116 280 Q 150 314 184 280 L 178 278 Q 150 300 122 278 Z"
+                fill={accent}
+                stroke={INK}
+                strokeWidth="3"
+              />
+              {/* The cuffs, low on each arm. */}
+              <path d="M33 366 L 75 372 L 74 386 L 30 381 Z" fill={accent} />
+              <path d="M267 366 L 225 372 L 226 386 L 270 381 Z" fill={accent} />
+              <path
+                d="M33 366 L 75 372 M30 381 L 74 386 M267 366 L 225 372 M270 381 L 226 386"
+                stroke={INK}
+                strokeWidth="2.5"
+              />
+            </g>
+          )}
           <path d="M70 330 Q 76 360 74 400" stroke={dark} strokeWidth="2.5" fill="none" />
           <path d="M230 330 Q 224 360 226 400" stroke={dark} strokeWidth="2.5" fill="none" />
         </g>
@@ -527,23 +500,56 @@ function Head({ look, clipId }: { look: CharacterLook; clipId: string }) {
         fill={skinShade}
         opacity="0.7"
       />
-      {look.earrings === "hoops" && (
-        <g fill="none" stroke="#d4af37" strokeWidth="3">
-          <circle cx="96" cy="196" r="7" />
-          <circle cx="204" cy="196" r="7" />
-        </g>
-      )}
-      {look.earrings === "studs" && (
-        <g fill="#e8e4da" stroke={INK} strokeWidth="1.5">
-          <circle cx="95" cy="186" r="3.5" />
-          <circle cx="205" cy="186" r="3.5" />
-        </g>
-      )}
     </g>
   );
 }
 
 // ── The face ─────────────────────────────────────────────────────────────────
+
+type Expression = NonNullable<CharacterLook["expression"]>;
+
+/**
+ * How somebody has just taken something: brows and mouth, both sides drawn out,
+ * so each face can be told from the others at a glance and at a small size.
+ */
+const TAKEN: Readonly<
+  Partial<Record<Expression, { browL: string; browR: string; mouth: string }>>
+> = {
+  // Brows right up. The mouth is the open grin below.
+  delighted: {
+    browL: "M109 139 Q 125 123 140 135",
+    browR: "M160 135 Q 175 123 191 139",
+    mouth: "",
+  },
+  pleased: {
+    browL: "M110 143 Q 126 130 140 141",
+    browR: "M160 141 Q 174 130 190 143",
+    mouth: "M130 211 Q 150 233 170 211",
+  },
+  neutral: {
+    browL: "M110 145 Q 126 140 140 145",
+    browR: "M160 145 Q 174 140 190 145",
+    mouth: "M137 218 L 163 218",
+  },
+  // One brow up, one down, and a mouth that has not decided.
+  unsure: {
+    browL: "M110 137 Q 126 125 141 137",
+    browR: "M159 149 Q 174 146 190 151",
+    mouth: "M135 221 Q 143 213 151 219 Q 158 224 166 216",
+  },
+  // Brows lifted in the middle.
+  let_down: {
+    browL: "M109 152 Q 124 146 141 135",
+    browR: "M159 135 Q 176 146 191 152",
+    mouth: "M135 225 Q 150 210 165 225",
+  },
+  // Brows down in the middle.
+  upset: {
+    browL: "M109 136 Q 126 140 143 153",
+    browR: "M157 153 Q 174 140 191 136",
+    mouth: "M133 227 Q 150 209 167 227",
+  },
+};
 
 function Face({ look }: { look: CharacterLook }) {
   const iris = hex(look.eyes ?? 0x5a3a24);
@@ -564,53 +570,73 @@ function Face({ look }: { look: CharacterLook }) {
       ? "M160 142 Q 174 132 190 144"
       : "M160 146 Q 174 138 190 146";
   const lip = "#b4475a";
+  const taken = TAKEN[expression];
+  const glad = expression === "delighted" || expression === "pleased";
+  // Eyes go down when they are let down, and off to the side when unsure.
+  const gaze = expression === "let_down" ? [0, 3] : expression === "unsure" ? [4.5, 0] : [0, 0];
 
   return (
     <g>
       {look.beard && !female && <Beard look={look} />}
 
       {/* Brows: level when calm, lifted when grinning. */}
-      <path d={browL} stroke={brow} strokeWidth={browWidth} fill="none" />
-      <path d={browR} stroke={brow} strokeWidth={browWidth} fill="none" />
+      <path d={taken?.browL ?? browL} stroke={brow} strokeWidth={browWidth} fill="none" />
+      <path d={taken?.browR ?? browR} stroke={brow} strokeWidth={browWidth} fill="none" />
+
+      {glad &&
+        [112, 188].map((cx) => (
+          <ellipse key={cx} cx={cx} cy="197" rx="11" ry="6.5" fill="#e0614d" opacity="0.28" />
+        ))}
 
       {/* Eyes: white, iris, pupil, a catch-light, and a heavy upper lash line. */}
-      {[126, 174].map((cx) => (
-        <g key={cx}>
+      {[126, 174].map((cx) =>
+        expression === "delighted" ? (
+          // Eyes shut with it.
           <path
-            d={`M${cx - 13} 172 Q ${cx} 158 ${cx + 13} 172 Q ${cx} 182 ${cx - 13} 172 Z`}
-            fill="#fbf8f2"
-          />
-          <circle cx={cx} cy="171" r="7.5" fill={iris} />
-          <circle cx={cx} cy="171" r="3.6" fill={INK} />
-          <circle cx={cx + 2.5} cy="167.5" r="2.4" fill="#fff" />
-          <path
-            d={`M${cx - 14} 171 Q ${cx} 156 ${cx + 14} 170`}
+            key={cx}
+            d={`M${cx - 13} 174 Q ${cx} 155 ${cx + 13} 174`}
             stroke={INK}
-            strokeWidth="4"
+            strokeWidth="5"
             fill="none"
           />
-          <path
-            d={`M${cx - 9} 179 Q ${cx} 182 ${cx + 9} 179`}
-            stroke={INK}
-            strokeWidth="1.5"
-            fill="none"
-            opacity="0.6"
-          />
-          {female && (
-            // Lashes: two flicks off the outer corner of each eye.
+        ) : (
+          <g key={cx}>
             <path
-              d={
-                cx < 150
-                  ? `M${cx - 13} 168 l -6 -4 M${cx - 9} 162 l -4 -6`
-                  : `M${cx + 13} 167 l 6 -4 M${cx + 9} 161 l 4 -6`
-              }
+              d={`M${cx - 13} 172 Q ${cx} 158 ${cx + 13} 172 Q ${cx} 182 ${cx - 13} 172 Z`}
+              fill="#fbf8f2"
+            />
+            <circle cx={cx + gaze[0]} cy={171 + gaze[1]} r="7.5" fill={iris} />
+            <circle cx={cx + gaze[0]} cy={171 + gaze[1]} r="3.6" fill={INK} />
+            <circle cx={cx + gaze[0] + 2.5} cy={167.5 + gaze[1]} r="2.4" fill="#fff" />
+            <path
+              d={`M${cx - 14} 171 Q ${cx} 156 ${cx + 14} 170`}
               stroke={INK}
-              strokeWidth="2.5"
+              strokeWidth="4"
               fill="none"
             />
-          )}
-        </g>
-      ))}
+            <path
+              d={`M${cx - 9} 179 Q ${cx} 182 ${cx + 9} 179`}
+              stroke={INK}
+              strokeWidth="1.5"
+              fill="none"
+              opacity="0.6"
+            />
+            {female && (
+              // Lashes: two flicks off the outer corner of each eye.
+              <path
+                d={
+                  cx < 150
+                    ? `M${cx - 13} 168 l -6 -4 M${cx - 9} 162 l -4 -6`
+                    : `M${cx + 13} 167 l 6 -4 M${cx + 9} 161 l 4 -6`
+                }
+                stroke={INK}
+                strokeWidth="2.5"
+                fill="none"
+              />
+            )}
+          </g>
+        ),
+      )}
 
       {/* The nose: a shadow line and a highlight — a little finer on a woman. */}
       <path
@@ -619,10 +645,10 @@ function Face({ look }: { look: CharacterLook }) {
         strokeWidth={female ? 3 : 3.5}
         fill="none"
       />
-      <circle cx="147" cy="188" r="2.2" fill="#fff" opacity="0.35" />
+      <circle cx="147" cy="188" r="2.2" fill={shade(look.skin, 1.12)} opacity="0.7" />
 
       {/* The mouth, by expression. */}
-      {expression === "grin" ? (
+      {expression === "grin" || expression === "delighted" ? (
         <g>
           <path
             d="M132 214 Q 150 236 168 214 Q 150 220 132 214 Z"
@@ -632,6 +658,8 @@ function Face({ look }: { look: CharacterLook }) {
           />
           <path d="M136 216 Q 150 221 164 216 L 162 220 Q 150 224 138 220 Z" fill="#fff" />
         </g>
+      ) : taken ? (
+        <path d={taken.mouth} stroke={female ? lip : INK} strokeWidth="4.5" fill="none" />
       ) : expression === "calm" ? (
         <path
           d="M138 218 Q 150 222 162 218"
@@ -647,7 +675,7 @@ function Face({ look }: { look: CharacterLook }) {
           fill="none"
         />
       )}
-      {female && (
+      {female && (!taken || glad) && (
         // Colour on the lips: a soft upper lip above the smile line.
         <path d="M138 212 Q 144 207 150 210 Q 156 207 162 212 Q 150 215 138 212 Z" fill={lip} />
       )}
@@ -683,177 +711,110 @@ function Face({ look }: { look: CharacterLook }) {
   );
 }
 
-function Beard({ look }: { look: CharacterLook }) {
-  const fill = hex(look.hair);
-  const jaw =
-    "M99 182 C 102 228, 124 264, 150 266 C 176 264, 198 228, 201 182 C 190 208, 176 220, 150 220 C 124 220, 110 208, 99 182 Z";
-  const moustache = "M130 208 Q 150 198 170 208 Q 162 214 150 210 Q 138 214 130 208 Z";
-  if (look.beard === "stubble") {
-    return <path d={jaw} fill={fill} opacity="0.28" />;
+/** The jaw from one sideburn round to the other, `drop` below the chin itself. */
+function jaw(face: NonNullable<CharacterLook["face"]>, drop: number): string {
+  const y = (n: number, k = 1) => n + drop * k;
+  if (face === "square") {
+    return `M96 180 L 96 194 C 97 ${y(226, 0.4)}, 114 ${y(246)}, 150 ${y(248)} C 186 ${y(246)}, 203 ${y(226, 0.4)}, 204 194 L 204 180`;
   }
-  if (look.beard === "goatee") {
-    return (
-      <g>
-        <path
-          d="M134 220 Q 150 252 166 220 Q 150 228 134 220 Z"
-          fill={fill}
-          stroke={INK}
-          strokeWidth="3"
-        />
-        <path d={moustache} fill={fill} stroke={INK} strokeWidth="2.5" />
-      </g>
-    );
+  if (face === "angular") {
+    return `M98 178 C 106 ${y(210, 0.3)}, 130 ${y(246)}, 150 ${y(254)} C 170 ${y(246)}, 194 ${y(210, 0.3)}, 202 178`;
   }
-  return (
-    <g>
-      <path d={jaw} fill={fill} stroke={INK} strokeWidth="3.5" />
-      <path d={moustache} fill={fill} stroke={INK} strokeWidth="2.5" />
-    </g>
-  );
+  return `M99 182 C 102 ${y(224, 0.25)}, 124 ${y(248)}, 150 ${y(250)} C 176 ${y(248)}, 198 ${y(224, 0.25)}, 201 182`;
 }
 
-// ── Hair over the forehead ───────────────────────────────────────────────────
+/** Back across under the mouth, to close the jaw into a beard. */
+const UP_TO_THE_LIP = "C 190 208, 176 220, 150 220 C 124 220, 110 208, 99 182 Z";
+const BELOW_THE_LIP = "C 192 214, 180 232, 150 233 C 120 232, 108 214, 99 182 Z";
 
-function FrontHair({ look }: { look: CharacterLook }) {
+const THIN_MOUSTACHE = "M130 208 Q 150 198 170 208 Q 162 214 150 210 Q 138 214 130 208 Z";
+const MOUSTACHE =
+  "M150 206 C 142 199, 127 202, 120 214 C 131 218, 143 215, 150 211 C 157 215, 169 218, 180 214 C 173 202, 158 199, 150 206 Z";
+
+function Beard({ look }: { look: CharacterLook }) {
   const fill = hex(look.hair);
-  const shine = shade(look.hair, look.hair > 0xb00000 ? 1.15 : 1.9);
-  const common = { fill, stroke: INK, strokeWidth: LINE };
-
-  switch (look.hairStyle) {
+  const face = look.face ?? "oval";
+  const chin = face === "angular" ? 254 : face === "square" ? 248 : 250;
+  const ink = { stroke: INK, strokeWidth: 3 };
+  switch (look.beard) {
+    case "stubble":
+      return (
+        <g fill={fill} opacity="0.28">
+          <path d={`${jaw(face, -1)} ${UP_TO_THE_LIP}`} />
+          <path d={THIN_MOUSTACHE} />
+        </g>
+      );
+    case "moustache":
+      return <path d={MOUSTACHE} fill={fill} {...ink} />;
+    case "goatee":
+      return (
+        <g fill={fill} {...ink}>
+          <path
+            d={`M137 230 Q 150 236 163 230 C 167 242, 161 ${chin + 10}, 150 ${chin + 12} C 139 ${chin + 10}, 133 242, 137 230 Z`}
+          />
+          <path d={THIN_MOUSTACHE} />
+        </g>
+      );
+    case "circle":
+      // One ring, over the lip and round the chin.
+      return (
+        <path
+          fillRule="evenodd"
+          fill={fill}
+          {...ink}
+          d={`M150 204 C 134 198, 121 206, 120 220 C 119 240, 131 ${chin + 5}, 150 ${chin + 6} C 169 ${chin + 5}, 181 240, 180 220 C 179 206, 166 198, 150 204 Z M130 212 Q 150 208 170 212 Q 172 232 150 234 Q 128 232 130 212 Z`}
+        />
+      );
     case "short":
       return (
-        <g>
-          <path
-            d="M94 150 C 86 92, 120 64, 154 64 C 192 64, 216 94, 206 152 C 200 122, 188 108, 172 102 C 150 116, 116 116, 100 114 C 96 126, 95 138, 94 150 Z"
-            {...common}
-          />
-          <path d="M100 114 C 122 90, 162 82, 198 104 C 176 104, 150 112, 122 132 Z" {...common} />
-          <path d="M126 94 Q 150 84 176 90" stroke={shine} strokeWidth="4" fill="none" />
-        </g>
-      );
-    case "swept":
-      return (
-        <g>
-          <path
-            d="M94 146 C 88 86, 124 60, 156 62 C 194 64, 216 92, 206 146 C 202 118, 192 102, 176 96 C 148 92, 118 100, 100 118 C 96 128, 95 136, 94 146 Z"
-            {...common}
-          />
-          <path d="M120 98 C 140 78, 178 76, 200 100 C 178 92, 150 92, 120 98 Z" fill={fill} />
-          <path d="M120 84 Q 156 70 190 86" stroke={shine} strokeWidth="4" fill="none" />
-          <path
-            d="M134 74 Q 128 86 126 96"
-            stroke={INK}
-            strokeWidth="2"
-            fill="none"
-            opacity="0.6"
-          />
-        </g>
-      );
-    case "buzz":
-      return (
-        <g>
-          <path
-            d="M96 138 C 96 84, 204 84, 204 138 C 192 110, 108 110, 96 138 Z"
-            fill={fill}
-            stroke={INK}
-            strokeWidth="3"
-          />
-          <path d="M96 138 C 96 84, 204 84, 204 138" fill="none" stroke={INK} strokeWidth={LINE} />
-        </g>
-      );
-    case "curly":
-      return (
-        <g>
-          {[
-            [100, 128, 18],
-            [110, 100, 20],
-            [132, 80, 22],
-            [160, 76, 22],
-            [186, 90, 21],
-            [202, 116, 19],
-            [146, 96, 18],
-          ].map(([cx, cy, r]) => (
-            <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} {...common} />
-          ))}
-          {[
-            [126, 112],
-            [160, 108],
-            [186, 120],
-          ].map(([cx, cy]) => (
-            <path
-              key={`${cx}`}
-              d={`M${cx - 6} ${cy} q 6 -8 12 0`}
-              stroke={shine}
-              strokeWidth="3"
-              fill="none"
-            />
-          ))}
-        </g>
-      );
-    case "bun":
-    case "ponytail":
-      return (
-        <g>
-          {/* Pulled back: a smooth cap with the parting showing, and loose
-              strands at the temples. */}
-          <path
-            d="M94 148 C 88 88, 122 66, 154 66 C 190 66, 214 90, 206 148 C 202 116, 186 100, 150 98 C 116 100, 98 116, 94 148 Z"
-            {...common}
-          />
-          <path
-            d="M150 70 Q 146 84 150 98"
-            stroke={INK}
-            strokeWidth="2"
-            fill="none"
-            opacity="0.5"
-          />
-          <path d="M98 140 Q 92 166 100 186" stroke={fill} strokeWidth="5" fill="none" />
-          <path d="M202 140 Q 208 166 200 186" stroke={fill} strokeWidth="5" fill="none" />
-          <path d="M120 80 Q 140 72 160 74" stroke={shine} strokeWidth="4" fill="none" />
+        <g fill={mix(look.hair, look.skin, 0.14)} {...ink}>
+          <path d={`${jaw(face, 2)} ${BELOW_THE_LIP}`} />
+          <path d={THIN_MOUSTACHE} />
         </g>
       );
     case "long":
       return (
-        <g>
+        <g fill={fill} {...ink}>
           <path
-            d="M94 150 C 88 38, 212 38, 206 150 C 200 118, 178 98, 150 96 C 122 98, 100 118, 94 150 Z"
-            {...common}
+            d={`${jaw(face, 0).split(" C ")[0]} C 98 238, 112 288, 140 312 Q 150 319 160 312 C 188 288, 202 238, ${face === "square" ? "204 180" : face === "angular" ? "202 178" : "201 182"} ${UP_TO_THE_LIP}`}
           />
-          <path d="M118 84 Q 134 74 150 76" stroke={shine} strokeWidth="4" fill="none" />
-        </g>
-      );
-    case "bob":
-      return (
-        <g>
-          {/* A straight fringe cut just above the brows. */}
           <path
-            d="M94 150 C 88 38, 212 38, 206 150 C 206 136, 202 126, 196 124 L 104 124 C 98 126, 94 136, 94 150 Z"
-            {...common}
-          />
-          <path d="M120 86 Q 150 72 180 86" stroke={shine} strokeWidth="4" fill="none" />
-          <path
-            d="M130 106 L 128 124 M150 104 L 150 124 M170 106 L 172 124"
-            stroke={INK}
-            strokeWidth="1.5"
-            opacity="0.4"
-          />
-        </g>
-      );
-    case "receding":
-      return (
-        <g>
-          <path d="M96 156 C 92 126, 98 106, 112 98 L 116 140 Z" {...common} />
-          <path d="M204 156 C 208 126, 202 106, 188 98 L 184 140 Z" {...common} />
-          <path
-            d="M118 96 Q 150 84 182 96"
-            stroke={fill}
-            strokeWidth="5"
+            d="M122 244 C 126 268, 134 286, 144 300 M150 246 L 150 304 M178 244 C 174 268, 166 286, 156 300"
             fill="none"
-            opacity="0.7"
+            strokeWidth="2.2"
+            opacity="0.38"
           />
+          <path d={MOUSTACHE} />
+        </g>
+      );
+    default:
+      return (
+        <g fill={fill} {...ink}>
+          <path d={`${jaw(face, 16)} ${UP_TO_THE_LIP}`} />
+          <path d={THIN_MOUSTACHE} />
         </g>
       );
   }
+}
+
+/** Drawn after the hair, so a long style falls behind them rather than hiding them. */
+function Earrings({ look }: { look: CharacterLook }) {
+  return (
+    <g>
+      {look.earrings === "hoops" && (
+        <g fill="none" stroke="#d4af37" strokeWidth="3">
+          <circle cx="96" cy="196" r="7" />
+          <circle cx="204" cy="196" r="7" />
+        </g>
+      )}
+      {look.earrings === "studs" && (
+        <g fill="#e8e4da" stroke={INK} strokeWidth="1.5">
+          <circle cx="95" cy="186" r="3.5" />
+          <circle cx="205" cy="186" r="3.5" />
+        </g>
+      )}
+    </g>
+  );
 }
 
 // ── On top ───────────────────────────────────────────────────────────────────
@@ -864,15 +825,15 @@ function Topping({ look }: { look: CharacterLook }) {
       {look.hat === "toque" && (
         <g>
           <path
-            d="M104 106 C 86 72, 110 40, 134 52 C 140 26, 172 26, 176 52 C 200 40, 216 72, 196 106 Z"
+            d="M92 106 C 72 70, 102 36, 131 49 C 138 22, 174 22, 179 49 C 206 36, 228 70, 208 106 Z"
             fill="#f6f6f4"
             stroke={INK}
             strokeWidth={LINE}
           />
           <rect
-            x="100"
+            x="87"
             y="98"
-            width="100"
+            width="126"
             height="20"
             rx="6"
             fill="#f6f6f4"
@@ -890,24 +851,33 @@ function Topping({ look }: { look: CharacterLook }) {
       {look.hat === "cap" && (
         <g>
           <path
-            d="M94 124 C 94 66, 206 66, 206 124 Z"
+            d="M88 122 C 82 74, 112 52, 150 52 C 188 52, 218 74, 212 122 C 176 108, 124 108, 88 122 Z"
             fill={hex(look.hatColor ?? 0x333333)}
             stroke={INK}
             strokeWidth={LINE}
           />
+          {/* The seams of its panels, meeting at the button. */}
           <path
-            d="M94 120 Q 50 122 58 136 Q 100 132 150 126 Z"
+            d="M150 54 L 150 110 M150 54 C 122 64, 112 88, 112 114 M150 54 C 178 64, 188 88, 188 114"
+            stroke={INK}
+            strokeWidth="2"
+            fill="none"
+            opacity="0.35"
+          />
+          <path
+            d="M84 122 C 104 102, 196 102, 216 122 C 222 132, 214 138, 204 134 C 170 122, 130 122, 96 134 C 86 138, 78 132, 84 122 Z"
             fill={shade(look.hatColor ?? 0x333333, 0.75)}
             stroke={INK}
             strokeWidth={LINE}
           />
-          <circle
+          <ellipse
             cx="150"
-            cy="70"
-            r="4"
+            cy="52"
+            rx="7"
+            ry="4"
             fill={shade(look.hatColor ?? 0x333333, 0.75)}
             stroke={INK}
-            strokeWidth="2"
+            strokeWidth="2.5"
           />
         </g>
       )}
@@ -921,7 +891,7 @@ function Topping({ look }: { look: CharacterLook }) {
             width="34"
             height="18"
             rx="8"
-            fill="#1b1d22"
+            fill="#39404e"
             stroke={INK}
             strokeWidth="3"
           />
@@ -931,7 +901,7 @@ function Topping({ look }: { look: CharacterLook }) {
             width="34"
             height="18"
             rx="8"
-            fill="#1b1d22"
+            fill="#39404e"
             stroke={INK}
             strokeWidth="3"
           />

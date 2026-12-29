@@ -516,12 +516,24 @@ The café is one year. **One decision is one month**, so each level is four mont
 **Your pay.** Each month pays the job's wage times the choice's percentage: 130 best, 100 normal, 70 worst. Wages are $150 (Employee), $300 (Branch Manager) and $500 (CEO). Choosing a successor pays a bonus, $500 at normal. All normal is $4,300 for the year; all best $5,590; all worst $3,010.
 
 - Paid when a level closes, not at the door. Leaving early keeps what was earned.
-- The payslip shows the four months' **total only**. The list of best, normal and worst choices still waits for the last report (§12).
+- The payslip lists the level's four months: see §11.5, which replaced the total-only rule.
 - Each level is paid once per player. A later career is not paid again for a level already paid.
 
 **The café's books.** They start at $9,000 in and $8,000 out a month. A decision moves the money in from its own month to month 12. Money out is $7,850 of stock, rent and wages, plus the player's pay. A review shows the four months' money in, money out and what was left. The month-by-month chart appears only in the last report, because one month is one decision and would break §11.1. The successor's effect is next year's outlook and changes nothing in this year's figures.
 
 `run.Revenue` is unchanged in meaning: the running sum of the deltas, now read as the change in what the café makes **each month**.
+
+### 11.5 The earnings report (2026-12-27)
+
+> **Amends §11.1, §11.4 and §12.1.** Asked for by the product owner: the player should be able to see what their choices led to.
+
+When a level closes, "Four months on" lists each month before Owen's review: what the month was about, the percentage of the wage it paid, the amount, and a line on what happened. The last report uses the same rows for the whole year.
+
+- **A percentage and a sentence. No ranking.** There is no best, normal or worst, no tick, and no colour. Where a month paid less, the line may point at what was left open. It never says which option would have paid more.
+- **Only after the level is closed.** Its four decisions are recorded and cannot be taken again. This does let a player carry a lesson into the next level, and it means a second career starts with the answers to the first. That is accepted.
+- **The café's own takings still follow §11.1**: one figure for the level, and the month-by-month chart only in the last report.
+- The lines live in `registry/content/journeykeys/cafe.json` as `notes`, by letter or by a CEO scene's two-letter path. They are answer key until the level closes, so `check_journey_mirror.mjs` fails the build if one reaches the browser bundle.
+- A decision recorded before 27 December 2026 has no letter stored. A one-beat unit is told from its tier; a CEO scene shows its percentage with no line.
 
 ---
 
@@ -536,6 +548,10 @@ ADR-005 §11 stands, with one exception, stated as a rule:
 A branching scenario shows three options. Feedback there teaches which one was intended, and the learner stops deciding and starts guessing — which is the entire failure §11 exists to prevent. **L1, L2 and L3 stay silent. Nothing about them changes.**
 
 A free-text question shows nothing. There is no trio, no position, no length, no letter — nothing to correlate feedback with on the next question. Owen telling you what went well and one thing to work on is what a job interview _is_, and withholding it would make the fiction worse without making the instrument better.
+
+**Faces are not feedback (2026-12-27).** After a choice, whoever is there stays in view with one of six faces and says one line; then comes what happened next. The face is how that person feels in the moment, not a mark: a customer can be delighted by an answer that fixed nothing. Nothing is shown before the choice. `TestReactions_TheHappiestFaceIsNotATell` (backend) fails if the best-paid answer is alone in pleasing most at more than a quarter of the scenes. The faces and lines are in `src/buildings/cafe/reactions.ts`; Levels 1 and 2 are mirrored in `registry/content/journeys/cafe.json` so that a generated consequence agrees with the face already shown.
+
+What a decision paid is told when its level closes: §11.5.
 
 ### 12.2 What the amendment does not permit
 

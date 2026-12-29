@@ -20,6 +20,7 @@ import { currentIdentity, useIdentity } from "@/framework/player/identity";
 import { cardBlob, careerFacts } from "./careerCard";
 import { Modal } from "@/ui/Modal";
 import { Evaluation } from "@/ui/Evaluation";
+import { monthName } from "./books";
 import { ROLE_LABEL, STAGES, stageById } from "./journey";
 import { useJourneyStore, type StageOutcome } from "./journeyStore";
 import { YearBooks } from "./YearBooks";
@@ -68,8 +69,8 @@ export function Report({ onClose }: { onClose: () => void }) {
         </p>
 
         <p className="mt-3 text-sm leading-relaxed text-muted">
-          Nobody told you which choices were the good ones while you were making them. That is the
-          point of asking this way.
+          Nobody marked your choices while you were making them. That is the point of asking this
+          way.
         </p>
 
         <dl className="mt-6 grid grid-cols-3 gap-3 text-sm">
@@ -173,17 +174,9 @@ function article(role: string): string {
 
 type Salary = NonNullable<StageOutcome["salary"]>;
 
-/** Which way each category reads. */
-const CATEGORY: Record<Salary["lines"][number]["category"], { label: string; tone: string }> = {
-  best: { label: "Best choice", tone: "text-[#7cc48a]" },
-  normal: { label: "Normal choice", tone: "text-muted" },
-  worst: { label: "Worst choice", tone: "text-[#e08a82]" },
-};
-
 /**
  * The career's pay: the total, how much of it you were given, and what each
- * month's decision added. Shown once, here, at the door — the first moment a tier can
- * be read without changing a decision still to come.
+ * month's decision added, in the same words each level's own payslip used.
  */
 function salaryNote(s: Salary): string {
   const paid = s.paid ?? (s.credited ? s.total : 0);
@@ -228,19 +221,17 @@ function SalarySummary({ salary }: { salary: Salary }) {
             </div>
             <ul className="mt-1.5 space-y-1">
               {lines.map((l) => (
-                <li key={l.unitId} className="flex items-baseline gap-3 text-xs">
-                  <span
-                    className="min-w-0 flex-1 truncate text-text"
-                    title={decisionTitle(l.unitId)}
-                  >
-                    {decisionTitle(l.unitId)}
-                  </span>
-                  <span className={`shrink-0 ${CATEGORY[l.category].tone}`}>
-                    {CATEGORY[l.category].label} · {l.percent}% of {money(l.base)}
-                  </span>
-                  <span className="w-14 shrink-0 text-right tabular-nums text-text">
-                    {money(l.amount)}
-                  </span>
+                <li key={l.unitId} className="py-1 text-xs">
+                  <div className="flex items-baseline gap-3">
+                    <span className="min-w-0 flex-1 text-text">{monthName(l.unitId)}</span>
+                    <span className="shrink-0 tabular-nums text-muted">
+                      {l.percent}% of {money(l.base)}
+                    </span>
+                    <span className="w-14 shrink-0 text-right tabular-nums text-text">
+                      {money(l.amount)}
+                    </span>
+                  </div>
+                  {l.note && <p className="mt-0.5 pr-32 leading-relaxed text-muted">{l.note}</p>}
                 </li>
               ))}
             </ul>
@@ -249,18 +240,6 @@ function SalarySummary({ salary }: { salary: Salary }) {
       })}
     </section>
   );
-}
-
-/** A decision's name, from the scene or business scene it belongs to. */
-function decisionTitle(unitId: string): string {
-  for (const stage of STAGES) {
-    if (stage.pickUnitId === unitId) return "Choosing your successor";
-    const scene = stage.scenes?.find((x) => x.unitId === unitId);
-    if (scene) return scene.title;
-    const tree = stage.trees?.find((x) => x.unitId === unitId);
-    if (tree) return tree.title;
-  }
-  return unitId;
 }
 
 /**

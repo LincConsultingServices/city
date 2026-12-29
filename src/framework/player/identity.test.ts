@@ -11,6 +11,9 @@ vi.mock("@/framework/api", () => ({
 
 import { hydrateCityState, resetCityState } from "@/framework/city/cityState";
 import {
+  BEARDS,
+  HAIRSTYLES,
+  HAIRSTYLES_FOR,
   defaultIdentity,
   firstName,
   hydrateIdentity,
@@ -118,19 +121,28 @@ describe("the player's identity", () => {
 });
 
 describe("gender, build and face shape", () => {
-  it("offers each gender its own hairstyles, builds and faces, and no beard for women", () => {
+  it("moves a build or face only one gender has to the one in its place, and drops a beard", () => {
     const her = withGender(
       me({ beard: "full", hairStyle: "receding", build: "broad", face: "square" }),
       "female",
     );
     expect(her.gender).toBe("female");
     expect(her.beard).toBe("none");
-    expect(her.hairStyle).toBe("long");
-    expect(her.build).toBe("average");
-    expect(her.face).toBe("oval");
+    expect(her.build).toBe("curvy");
+    expect(her.face).toBe("round");
     expect(isIdentity(her)).toBe(true);
-    // A choice both genders share is kept.
+    // Hair only the other gender is offered goes back to the start; shared hair stays.
+    expect(her.hairStyle).toBe("long");
     expect(withGender(me({ hairStyle: "curly" }), "female").hairStyle).toBe("curly");
+    expect(withGender(her, "male").hairStyle).toBe("short");
+    // Hair saved before the styles were split is kept.
+    expect(withGender({ ...her, hairStyle: "buzz" }, "female").hairStyle).toBe("buzz");
+    // Any hairstyle is a valid character of either gender.
+    for (const { value } of HAIRSTYLES) {
+      expect(isIdentity(me({ hairStyle: value }))).toBe(true);
+      expect(isIdentity({ ...her, hairStyle: value })).toBe(true);
+    }
+    for (const { value } of BEARDS) expect(isIdentity(me({ beard: value }))).toBe(true);
     // And a woman with a beard is not a valid stored character.
     expect(isIdentity({ ...her, beard: "full" })).toBe(false);
   });
@@ -141,6 +153,9 @@ describe("gender, build and face shape", () => {
       expect(r.gender).toBe("female");
       expect(r.beard).toBe("none");
       expect(isIdentity(r)).toBe(true);
+      expect(HAIRSTYLES_FOR.female.map((h) => h.value)).toContain(r.hairStyle);
+      const him = randomIdentity("Asha", Math.random, "male");
+      expect(HAIRSTYLES_FOR.male.map((h) => h.value)).toContain(him.hairStyle);
     }
   });
 

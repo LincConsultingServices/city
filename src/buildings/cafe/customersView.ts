@@ -3,7 +3,7 @@
 // the same sorted container, so a customer crossing the floor passes in front of
 // the near tables and behind the counter run without any of it being special.
 //
-// One body per seat, each in its own clothes, recycled rather than spawned: the
+// One body per customer the room holds, recycled rather than spawned: the
 // texture bill is fixed however often the door goes. What they are carrying is
 // one more pair of tiny textures — a takeaway cup in the hand, and a plate and
 // mug on the table once they sit.
@@ -24,6 +24,9 @@ import {
 import type { Cardinal } from "@/world/assets";
 import { NO_GATES_OPEN, makeRoomGrid } from "./room";
 import { Z_CAST } from "./scene";
+import { seatAt } from "./room";
+import { SIT_FOOT, bakeSitting } from "./sitting";
+import { ON_TABLE, TABLE_H } from "./proportions";
 import {
   COLLECT_S,
   DOOR,
@@ -51,9 +54,6 @@ import type { World } from "./world";
 const WALK_SPEED = 46;
 const STEP_S = 0.28;
 const BOB_PX = 2;
-/** How high a table's top is above its cell, in world pixels (props.ts §table). */
-const TABLE_TOP = 30;
-
 /**
  * Their own clothes — the city's pedestrian palettes, which are all casual. The
  * white-shirted one is left out: in here a white shirt is the staff uniform.
@@ -80,6 +80,7 @@ interface Body {
   tex: PersonTextures;
   view: Container;
   body: Sprite;
+  shadow: Sprite;
   /** The takeaway cup in their hand, once they have collected their order. */
   cup: Sprite;
   /** Their plate and mug, on the table while they sit. */
@@ -95,6 +96,8 @@ interface Body {
   /** Their place in the queue or along the counter, 0 nearest the front. */
   slot: number;
   seat: Seat | null;
+  /** Them on the chair they are sitting on, or getting on or off. */
+  sitting: Texture | null;
   stays: boolean;
   carrying: boolean;
   hop: Hop | null;
@@ -141,9 +144,11 @@ export function createCustomers(
   // the grid they path on does not depend on what the player is doing with it.
   const grid: Grid = makeRoomGrid(NO_GATES_OPEN);
 
-  // One body per seat is the ceiling — a room that could seat everybody at once
-  // never has to decide who is left standing.
-  const bodies: Body[] = SEATS.map((_, i) => {
+  /** Baked the first time somebody takes a kind of seat, and kept. */
+  const sat = new Map<string, Texture>();
+
+  // As many people as the room ever holds at once, each used again and again.
+  const bodies: Body[] = Array.from({ length: crowdSize() }, (_, i) => {
     const tex = bakePersonTextures(renderer, SKINS[i % SKINS.length]);
     textures.push(...tex.all);
 
@@ -161,6 +166,7 @@ export function createCustomers(
 
     const plate = new Sprite(plateTex);
     plate.anchor.set(0.5, 0.5);
+    plate.scale.set(ON_TABLE);
     plate.visible = false;
     parent.addChild(plate);
 
@@ -172,6 +178,7 @@ export function createCustomers(
       tex,
       view: holder,
       body,
+      shadow,
       cup,
       plate,
       pixel: { x: start.x, y: start.y },
@@ -182,6 +189,7 @@ export function createCustomers(
       hold: 0,
       slot: i,
       seat: null,
+      sitting: null,
       stays: false,
       carrying: false,
       hop: null,
@@ -277,7 +285,23 @@ export function createCustomers(
   }
 
   /** Step from the floor onto the chair, facing the table, and put the plate down. */
+  function sittingOn(b: Body, chair: Cell): Texture | null {
+    const seat = seatAt(chair);
+    if (!seat) return null;
+    const i = bodies.indexOf(b);
+    const key = `${i} ${seat.style} ${seat.faces}`;
+    let t = sat.get(key);
+    if (!t) {
+      const palette = SKINS[i % SKINS.length];
+      t = bakeSitting(renderer, palette, seat.style, seat.faces, seat.faces);
+      sat.set(key, t);
+      textures.push(t);
+    }
+    return t;
+  }
+
   function sitDown(b: Body, seat: Seat): void {
+    b.sitting ??= sittingOn(b, seat.chair);
     const chair = mapToWorld(seat.chair.x, seat.chair.y);
     const table = mapToWorld(seat.table.x, seat.table.y);
     b.facing = facingFrom(seat.chair, seat.table);
@@ -286,7 +310,7 @@ export function createCustomers(
     // at one table each have their own plate.
     b.plate.position.set(
       table.x + (chair.x - table.x) * 0.22,
-      table.y - TABLE_TOP + (chair.y - table.y) * 0.22,
+      table.y - TABLE_H + (chair.y - table.y) * 0.22,
     );
     b.plate.zIndex = seat.table.x + seat.table.y + 0.25;
     b.plate.visible = true;
@@ -299,6 +323,7 @@ export function createCustomers(
   }
 
   function startHop(b: Body, to: Cell, then: Phase): void {
+    if (then === "seated") b.sitting = sittingOn(b, to);
     const target = mapToWorld(to.x, to.y);
     b.hop = { from: { ...b.pixel }, to: target, t: 0, then, cell: { ...to } };
   }
@@ -344,7 +369,10 @@ export function createCustomers(
             b.cell = cell;
             b.view.zIndex = cell.x + cell.y + Z_CUSTOMER;
             if (then === "seated" && b.seat) sitDown(b, b.seat);
-            else enter(b, then);
+            else {
+              b.sitting = null;
+              enter(b, then);
+            }
           }
           stand(b, elapsed, reduced);
           continue;
@@ -469,21 +497,24 @@ function walk(b: Body, dtS: number): void {
 }
 
 /**
- * Standing about, or sitting. Sitting is the standing frame squashed against the
- * chair, the same trick castView.ts uses for Owen — there is no seated frame in
- * the rig and one is not worth baking for a body nobody is asked to look at.
- * Seated, they eat: every few seconds a small dip toward the table.
+ * Standing about, or sitting (sitting.ts). They are on the chair from halfway
+ * through the glide onto it until halfway through the one off it. Seated, they
+ * eat: every few seconds a small dip toward the table.
  */
 function stand(b: Body, elapsed: number, reduced: boolean): void {
-  const seated = b.phase === "seated" && !b.hop;
-  b.body.texture = b.tex.idle[b.facing];
-  b.body.position.y = seated ? 4 : 0;
-  const rest = seated ? 0.82 : 1;
+  const down = b.hop ? (b.hop.then === "seated" ? b.hop.t : 1 - b.hop.t) : 1;
+  const on = b.phase === "seated" || b.hop ? b.sitting : null;
+  const seated = on !== null && down > 0.5;
+  b.body.texture = seated ? on : b.tex.idle[b.facing];
+  b.body.position.y = seated ? SIT_FOOT : 0;
+  // The chair throws its own shadow.
+  b.shadow.visible = !seated;
   const breath = 0.012 * Math.sin(elapsed * 2 + b.phaseOffset);
   const bite = seated
-    ? -0.04 * Math.pow(Math.max(0, Math.sin(elapsed * 1.3 + b.phaseOffset)), 12)
+    ? -0.03 * Math.pow(Math.max(0, Math.sin(elapsed * 1.3 + b.phaseOffset)), 12)
     : 0;
-  b.body.scale.set(b.facing === "W" ? -1 : 1, reduced ? rest : rest * (1 + breath + bite));
+  // Sitting is baked facing each way; standing, west is east turned over.
+  b.body.scale.set(!seated && b.facing === "W" ? -1 : 1, reduced ? 1 : 1 + breath + bite);
 }
 
 /** The cup rides in the hand on the side they are facing, and is hidden behind them. */

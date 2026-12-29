@@ -1,6 +1,6 @@
-// The pictures on Rosa's tour cards: each place in the bank drawn up close,
-// with numbered badges on its parts. The numbers match the parts listed in
-// tour.ts, in the same order.
+// The bank's places drawn up close, with numbered badges on their parts. The
+// numbers match the parts listed in places.ts, in the same order. Rosa's tour
+// uses the same pictures without the badges: it lists no parts.
 //
 // Flat drawings in the bank's own colours, on a 320 × 220 canvas.
 import type { ReactNode } from "react";
@@ -23,7 +23,7 @@ const GLOW = "#bfeaf5";
 /** A numbered badge on a part. */
 function N({ n, x, y }: { n: number; x: number; y: number }) {
   return (
-    <g>
+    <g data-badge>
       <circle cx={x} cy={y} r={11} fill={AMBER} stroke="#fff" strokeWidth={2.5} />
       <text
         x={x}
@@ -616,12 +616,26 @@ const PICTURES: Record<string, () => ReactNode> = {
   ),
 };
 
-/** The picture for a tour stop, by its station. */
-export function TourPicture({ station, className }: { station: string; className?: string }) {
+/** The picture of a place, by its station. */
+export function TourPicture({
+  station,
+  className = "",
+  badges = true,
+}: {
+  station: string;
+  className?: string;
+  /** Number its parts. */
+  badges?: boolean;
+}) {
   const draw = PICTURES[station];
   if (!draw) return null;
   return (
-    <svg viewBox="0 0 320 220" className={className} role="img" aria-hidden="true">
+    <svg
+      viewBox="0 0 320 220"
+      className={`${className} ${badges ? "" : "[&_[data-badge]]:hidden"}`}
+      role="img"
+      aria-hidden="true"
+    >
       {draw()}
     </svg>
   );

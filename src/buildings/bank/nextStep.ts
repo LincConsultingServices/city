@@ -10,7 +10,7 @@
 // how to see it, never what you should do with your money (the same rule as
 // cast.ts).
 import { firstVisitStep } from "@/framework/bank/firstVisit";
-import type { Panel } from "./roomStore";
+import type { Panel, TicketService } from "./roomStore";
 import { recordTried, useBankProgress, type ChapterId } from "./chapters";
 
 export interface NextStep {
@@ -35,6 +35,15 @@ export interface NextStep {
  */
 export type Explored =
   "tour" | "printer" | "atmcash" | "spot" | "savings" | "credit" | "grow" | "loancost";
+
+/** The queue ticket in your hand. */
+export interface HeldTicket {
+  /** As the screen shows it: "A-048". */
+  label: string;
+  service: TicketService;
+  /** The screen has called it to its window. */
+  called: boolean;
+}
 
 /** Where you stand with the bank, as far as the tour cares. */
 export interface TourState {
@@ -63,6 +72,8 @@ export interface TourState {
   reviewReady?: boolean;
   /** You have sat the review before and not passed it. */
   reviewRetry?: boolean;
+  /** Taking one is half of a step at a window: the card moves on to the window. */
+  ticket?: HeldTicket | null;
   explored: ReadonlySet<Explored>;
 }
 
@@ -90,6 +101,17 @@ export function bankNextStep(st: TourState): NextStep | null {
     };
   }
   const first = firstVisitStep(st.hasAccount, st.deposited);
+  if (first && st.hasAccount && st.ticket?.service === "cash") {
+    const { label, called } = st.ticket;
+    return {
+      heading: "Next",
+      line: called
+        ? `Ticket ${label} is up. Mei at window 1 will take your cash.`
+        : `You have ticket ${label}. Go to window 1: Mei will take your cash when the screen calls it.`,
+      station: "st_window1",
+      chapter: 3,
+    };
+  }
   if (first) {
     return {
       heading: st.hasAccount ? "Next" : "First visit",
@@ -123,6 +145,17 @@ export function bankNextStep(st: TourState): NextStep | null {
       line: "The ATMs by the wall work with your card and PIN. Take some cash out: the machine shows you how the first time.",
       station: "st_atm",
       chapter: 4,
+    };
+  }
+  if (st.heldCheque && st.ticket?.service === "desk") {
+    const { label, called } = st.ticket;
+    return {
+      heading: "In your pocket",
+      line: called
+        ? `Ticket ${label} is up. Omar at window 2 will take your cheque.`
+        : `You have ticket ${label}. Go to window 2: Omar will take your cheque when the screen calls it.`,
+      station: "st_window2",
+      chapter: 5,
     };
   }
   if (st.heldCheque) {
@@ -168,7 +201,12 @@ export function bankNextStep(st: TourState): NextStep | null {
   if (!st.hasLoans && !(tried("credit") && tried("loancost"))) {
     return {
       heading: "Try next",
-      line: "Sofia at Loans can show you your credit score, and what a loan would cost you in total, before anyone signs anything.",
+      // Two things at one desk: once one is done, only the other is left to say.
+      line: tried("credit")
+        ? "You've seen your credit score. Sofia at Loans can also show you what a loan would cost you in total, before anyone signs anything."
+        : tried("loancost")
+          ? "You've seen what a loan costs in total. Sofia at Loans can also show you your credit score."
+          : "Sofia at Loans can show you your credit score, and what a loan would cost you in total, before anyone signs anything.",
       station: "st_loans",
       chapter: 8,
     };

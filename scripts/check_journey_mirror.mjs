@@ -46,6 +46,22 @@ const keys = existsSync(keyPath) ? JSON.parse(readFileSync(keyPath, "utf8")) : {
 const problems = [];
 const leaks = [];
 
+// How each choice is taken is in both copies too: the browser draws the face,
+// and the server's writer has to know what face the player has just seen.
+const reactions = readFileSync(join(repo, "src/buildings/cafe/reactions.ts"), "utf8").replace(
+  /\s+/g,
+  " ",
+);
+
+// What the earnings report says about a decision points at what was left undone.
+// It arrives from the server once the level is closed, and never ships.
+for (const [unitId, unit] of Object.entries(keys.units ?? {})) {
+  for (const [choice, note] of Object.entries(unit.notes ?? {})) {
+    if (bundle.includes(note) || reactions.includes(note))
+      leaks.push(`${unitId}.${choice} — earnings note is in the bundle`);
+  }
+}
+
 // Every line the server thinks it is grading must be a line the browser shows.
 for (const stage of pack.stages ?? []) {
   for (const scene of stage.scenes ?? []) {
@@ -76,6 +92,10 @@ for (const stage of pack.stages ?? []) {
     for (const [letter, text] of Object.entries(scene.consequences ?? {})) {
       if (!bundle.includes(text)) problems.push(`${scene.unitId}.consequence.${letter}`);
     }
+    for (const [letter, r] of Object.entries(scene.reactions ?? {})) {
+      if (!reactions.includes(`mood: "${r.mood}", says: ${JSON.stringify(r.says)}`))
+        problems.push(`${scene.unitId}.reaction.${letter} (reactions.ts)`);
+    }
     for (const field of ["prompt", "stage"]) {
       if (scene[field] && !bundle.includes(scene[field])) {
         problems.push(`${scene.unitId}.${field}`);
@@ -105,7 +125,7 @@ for (const stage of pack.stages ?? []) {
 // the two failures by a distance: a drifted mirror shows the player one line and
 // grades another, but a leak shows the player the answer.
 if (leaks.length) {
-  console.error("ANSWER KEY IN THE BUNDLE. An open scene's grading rubric reached the browser:\n");
+  console.error("ANSWER KEY IN THE BUNDLE. Text only the server may hold reached the browser:\n");
   for (const l of leaks) console.error(`  - ${l}`);
   console.error(
     `\n${leaks.length} leak(s). Those texts are what the grader scores against —` +

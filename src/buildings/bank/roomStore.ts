@@ -2,13 +2,15 @@
 // interior. Same split as the Café and MAISON — the Pixi ticker writes through
 // `getState()`, React reads through selectors, and setters are identity-guarded
 // because the ticker calls them every frame.
+import type { RoadmapView } from "./road";
 import { create } from "zustand";
 import type { Cell } from "@/lib/pathfinding";
 import type { TimePassed } from "@/framework/api";
 import { audio } from "@/framework/audio/audioManager";
 import { SPAWN, stationById, zoneAt, type ZoneId } from "./room";
 import { staffAtStation, type StaffId } from "./cast";
-import { useBankProgress, type ChapterId } from "./chapters";
+import { placeSeenKey, recordSeen, useBankProgress, type ChapterId } from "./chapters";
+import { placeDue } from "./places";
 import { closedLine, stationOpen } from "./stages";
 
 /** What is open over the room. */
@@ -40,8 +42,9 @@ export type Panel =
   | { kind: "account_type" }
   | { kind: "lost_card" }
   | { kind: "report_scam" }
-  | { kind: "chapters" }
   | { kind: "tour" }
+  /** A place's picture card, the first time it is used (places.ts). */
+  | { kind: "place"; station: string }
   | { kind: "skip_tour" }
   | { kind: "hale_review" }
   | { kind: "hale_summary" }
@@ -103,8 +106,8 @@ interface RoomState {
   note: Announcement;
   /** The station the "Next" card points at, lit up in the room and on the map. */
   guideStation: string | null;
-  /** Where Rosa's tour points the camera; null follows the player. */
-  tourFocus: Cell | null;
+  /** Which task that is for: a new one lights the spotlight again (spotlight.ts). */
+  guideTask: string | null;
   /** Rosa's walking tour, while it runs: which stop, and whether its card is open. */
   tour: TourRun | null;
   /** Where Rosa is walking to, as a station; null sends her back to her desk. */
@@ -120,6 +123,8 @@ interface RoomState {
    * chapter finished still offers its own.
    */
   checksLater: number;
+  /** The roadmap (Roadmap.tsx), while it is up. It never stops the room. */
+  roadmap: RoadmapView | null;
   announcement: Announcement;
 
   setCharCell: (cell: Cell) => void;
@@ -130,10 +135,10 @@ interface RoomState {
   setPanel: (panel: Panel | null) => void;
   setWalkTo: (cell: Cell | null) => void;
   setQueue: (queue: Queue) => void;
-  setGuideStation: (id: string | null) => void;
-  setTourFocus: (cell: Cell | null) => void;
+  setGuideStation: (id: string | null, task?: string) => void;
   setTour: (tour: TourRun | null) => void;
   setRosaGoal: (station: string | null) => void;
+  setRoadmap: (view: RoadmapView | null) => void;
   putOffChecks: (upTo: number) => void;
   announce: (text: string) => void;
   /** Say something on screen AND to a screen reader. */
@@ -152,11 +157,12 @@ const fresh = () => ({
   queue: { serving: FIRST_SERVING, ticket: null, service: null, calledTo: null },
   note: { text: "", seq: 0 },
   guideStation: null,
-  tourFocus: null,
+  guideTask: null,
   tour: null,
   rosaGoal: null,
   doneCard: null,
   checksLater: 0,
+  roadmap: null,
   announcement: { text: "", seq: 0 },
 });
 
@@ -178,11 +184,14 @@ export const useRoomStore = create<RoomState>((set) => ({
   setPanel: (panel) => set({ panel }),
   setWalkTo: (walkTo) => set({ walkTo }),
   setQueue: (queue) => set({ queue }),
-  setGuideStation: (guideStation) =>
-    set((s) => (s.guideStation === guideStation ? s : { guideStation })),
-  setTourFocus: (tourFocus) => set({ tourFocus }),
+  setGuideStation: (guideStation, task) =>
+    set((s) => {
+      const guideTask = guideStation === null ? null : `${task ?? ""}:${guideStation}`;
+      return s.guideTask === guideTask ? s : { guideStation, guideTask };
+    }),
   setTour: (tour) => set({ tour }),
   setRosaGoal: (rosaGoal) => set((s) => (s.rosaGoal === rosaGoal ? s : { rosaGoal })),
+  setRoadmap: (roadmap) => set({ roadmap }),
   putOffChecks: (upTo) => set((s) => ({ checksLater: Math.max(s.checksLater, upTo) })),
   announce: (text) => set((s) => ({ announcement: { text, seq: s.announcement.seq + 1 } })),
   say: (text) =>
@@ -292,6 +301,23 @@ export function actHere(): boolean {
     s.say(closedLine(id, done));
     return false;
   }
+  // The first time here, its picture card comes first, and leads on to the
+  // place itself. It counts as seen once it is up, however it is closed.
+  const card = placeDue(id, useBankProgress.getState());
+  if (card) {
+    recordSeen(placeSeenKey(card.station));
+    audio.play("ui_open");
+    s.setPanel({ kind: "place", station: card.station });
+    s.announce(card.title);
+    return true;
+  }
+  return openPlace(id);
+}
+
+/** Use a place that is open to you: straight from `actHere`, or from its card. */
+export function openPlace(id: string | null): boolean {
+  const s = useRoomStore.getState();
+  s.setPanel(null);
   const person = id ? staffAtStation(id) : undefined;
   if (person) {
     audio.play("ui_open");

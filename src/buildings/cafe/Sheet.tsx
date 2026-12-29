@@ -47,12 +47,15 @@ export function Sheet({
   speaker = null,
   line,
   head,
+  held = false,
   children,
 }: {
   label: string;
   speaker?: Speaker | null;
   line?: string;
   head?: ReactNode;
+  /** It is about them, so they stay lit when the line is done and you stay out of it. */
+  held?: boolean;
   children: ReactNode;
 }) {
   const shown = useTyped(line ?? "");
@@ -81,13 +84,13 @@ export function Sheet({
               look={speaker.look}
               artId={speaker.id}
               className={`animate-slide-up h-[min(46vh,22rem)] w-auto drop-shadow-[0_18px_30px_rgb(0_0_0/0.55)] transition-[filter,transform] duration-300 ${
-                typing ? "" : "brightness-[0.6] saturate-[0.8]"
+                typing || held ? "" : "brightness-[0.6] saturate-[0.8]"
               }`}
             />
             <Portrait
               look={you.look}
               className={`animate-slide-up hidden h-[min(42vh,20rem)] w-auto -scale-x-100 drop-shadow-[0_18px_30px_rgb(0_0_0/0.55)] transition-[filter] duration-300 sm:block ${
-                typing ? "brightness-[0.6] saturate-[0.8]" : ""
+                typing || held ? "brightness-[0.6] saturate-[0.8]" : ""
               }`}
             />
           </div>
@@ -105,7 +108,7 @@ export function Sheet({
               {speaker.role && <span className="text-[11px] text-ink/70">{speaker.role}</span>}
             </div>
           )}
-          {speaker && !typing && (
+          {speaker && !typing && !held && (
             <div className="absolute -top-4 right-6 z-10 hidden rounded-lg border-2 border-[#d9c9a3]/70 bg-surface-2 px-4 py-1 shadow-lg sm:block">
               <span className="font-display text-base font-semibold text-gold">{you.name}</span>
             </div>

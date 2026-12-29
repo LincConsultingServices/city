@@ -311,7 +311,7 @@ describe("the salary at the door", () => {
       unitId: "cafe.l1.s1",
       stageId: "cafe.l1",
       base: 100,
-      category: "best",
+      note: "You found out she'd want it on every visit.",
       percent: 120,
       amount: 120,
     },
@@ -319,7 +319,7 @@ describe("the salary at the door", () => {
       unitId: "cafe.l1.s2",
       stageId: "cafe.l1",
       base: 100,
-      category: "worst",
+      note: "The right drink went out quickly.",
       percent: 80,
       amount: 80,
     },
@@ -327,7 +327,7 @@ describe("the salary at the door", () => {
       unitId: "cafe.succession.pick",
       stageId: "cafe.succession",
       base: 500,
-      category: "normal",
+      note: "",
       percent: 100,
       amount: 500,
     },
@@ -338,11 +338,13 @@ describe("the salary at the door", () => {
     render(<Report onClose={() => {}} />);
     expect(screen.getByText("$700")).toBeInTheDocument();
     expect(screen.getByText(/paid at every review/)).toBeInTheDocument();
-    expect(screen.getByText("Customer Scene 1 — Customer Needs")).toBeInTheDocument();
-    expect(screen.getByText("Choosing your successor")).toBeInTheDocument();
-    expect(screen.getByText(/Best choice · 120% of \$100/)).toBeInTheDocument();
-    expect(screen.getByText(/Worst choice · 80% of \$100/)).toBeInTheDocument();
-    expect(screen.getByText(/Normal choice · 100% of \$500/)).toBeInTheDocument();
+    expect(screen.getByText("The oat milk request")).toBeInTheDocument();
+    expect(screen.getByText("Choosing who gets it")).toBeInTheDocument();
+    expect(screen.getByText("120% of $100")).toBeInTheDocument();
+    expect(screen.getByText("80% of $100")).toBeInTheDocument();
+    expect(screen.getByText("100% of $500")).toBeInTheDocument();
+    expect(screen.getByText("The right drink went out quickly.")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/best choice|worst choice|normal choice/i);
   });
 
   it("keeps what was earned when you leave early, with no bonus", () => {

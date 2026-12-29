@@ -7,7 +7,14 @@
 // its layers, and gives everything back on the way out. Like the Café and
 // MAISON, the whole room fits on screen, so it is framed once and stays framed.
 import { useEffect } from "react";
-import { Container, Graphics, Sprite, Texture, type FederatedPointerEvent } from "pixi.js";
+import {
+  AlphaFilter,
+  Container,
+  Graphics,
+  Sprite,
+  Texture,
+  type FederatedPointerEvent,
+} from "pixi.js";
 import { currentIdentity, paletteFor } from "@/framework/player/identity";
 import { TILE_H, TILE_W, mapToWorld, roundCell, worldToMap } from "@/lib/iso";
 import { findPath, type Cell } from "@/lib/pathfinding";
@@ -44,28 +51,29 @@ import {
   stationNear,
 } from "./room";
 import { actHere, ticketLabel, useRoomStore } from "./roomStore";
+import {
+  CAMERA_LOOK_EASE,
+  cameraOffset,
+  edgeArrow,
+  followCamera,
+  newCamera,
+  type Bounds,
+} from "@/framework/interior/camera";
+import { drawEdgeArrow } from "@/framework/interior/edgeArrow";
+import { spotArea, spotlightOff, stepSpotlight } from "./spotlight";
 import { STAFF, STILL_CUSTOMERS, WALKING_CUSTOMERS, type StaffMember } from "./cast";
 
 const WALK_SPEED = 175; // px/sec — the city's pace
 const CUSTOMER_SPEED = 70; // unhurried; nobody runs in a bank
 const ROSA_SPEED = 120; // on her tour: brisk, so she is waiting when you arrive
 const STEP_S = 0.18;
-/**
- * The camera. The bank is the biggest room in the city — framed whole it shrank
- * every person in it to a few pixels — so it is shot close and follows you, the
- * way the street does, and stops at the walls.
- */
-const CAMERA_ZOOM_MAX = 1.5;
-const CAMERA_ZOOM_MIN = 0.85;
-/** Screen pixels the room is designed to fill at zoom 1: about seven tiles across. */
-const CAMERA_FRAME_W = 1000;
-const CAMERA_FRAME_H = 580;
-/** How quickly the camera catches up with you (per second). */
-const CAMERA_EASE = 6;
-/** Keep you a little below centre, so more of the room ahead of you shows. */
-const CAMERA_LEAD_Y = -50;
-/** The room's extent in world pixels, walls and signs included. */
-const ROOM_BOUNDS = (() => {
+/** The player's own small light in a dark hall: how much of the dark it lifts, and its size. */
+const OWN_LIGHT = 0.6;
+const OWN_LIGHT_R = 70;
+/** Screen pixels Rosa's bubble takes at the bottom while she walks you round. */
+const TOUR_BUBBLE_H = 190;
+/** The room's extent in world pixels, walls and signs included: the camera stops here. */
+const ROOM_BOUNDS: Bounds = (() => {
   const left = mapToWorld(-1, ROOM_H).x - TILE_W / 2;
   const right = mapToWorld(ROOM_W, -1).x + TILE_W / 2;
   const top = mapToWorld(-1, -1).y - 190; // the back wall and the sign over it
@@ -78,6 +86,26 @@ const GUIDE_ARROW_Y = 46;
 /** Where a sitting player's feet hang, over the bench's cell, in world pixels. */
 const SEAT_HEIGHT = 9;
 const MOVE_KEYS = new Set(["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright"]);
+
+/** The dark of the hall round the spotlight: the bank's navy, nearly black. */
+const SPOT_DARK = 0x060b18;
+
+/** A pool of light: full in the middle, with a soft edge. */
+function bakeLightTexture(): Texture {
+  const R = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = R * 2;
+  const g = canvas.getContext("2d");
+  if (g) {
+    const fade = g.createRadialGradient(R, R, R * 0.55, R, R, R);
+    fade.addColorStop(0, "rgba(255,255,255,1)");
+    fade.addColorStop(0.5, "rgba(255,255,255,0.5)");
+    fade.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = fade;
+    g.fillRect(0, 0, R * 2, R * 2);
+  }
+  return Texture.from(canvas);
+}
 
 /** A customer walking their loop of errands. */
 interface Walker {
@@ -251,6 +279,32 @@ export function BankCanvas({ onReady }: { onReady?: () => void }) {
       };
       placeGuide();
 
+      // The spotlight (spotlight.ts): one dark sheet over the room with the light
+      // rubbed out of it, and an arrow at the edge while the place is out of view.
+      // The sheet needs its own layer (the filter) or it would rub out the room too.
+      const lightTex = bakeLightTexture();
+      baked.push(lightTex);
+      const darkness = new Container();
+      darkness.eventMode = "none";
+      darkness.visible = false;
+      const darkLayer = new AlphaFilter({ alpha: 0 });
+      darkness.filters = [darkLayer];
+      const sheet = new Sprite(Texture.WHITE);
+      sheet.tint = SPOT_DARK;
+      const light = () => {
+        const s = new Sprite(lightTex);
+        s.anchor.set(0.5);
+        s.blendMode = "erase";
+        return s;
+      };
+      const placeLight = light();
+      const ownLight = light();
+      ownLight.alpha = OWN_LIGHT;
+      darkness.addChild(sheet, placeLight, ownLight);
+      const edge = drawEdgeArrow(BANK_PALETTE.next, 0xffffff);
+      root.addChild(darkness, edge);
+      let spot = spotlightOff();
+
       // Rosa, on her tour: she walks to a spot beside the next stop's marker
       // and waits there facing it; when the tour ends she walks back to her desk.
       const rosa = staffFigs.find((f) => f.member.id === "rosa");
@@ -387,9 +441,8 @@ export function BankCanvas({ onReady }: { onReady?: () => void }) {
       const usesWheelchair = paletteFor(currentIdentity(), "casual").wheelchair === true;
       let lastW = 0;
       let lastH = 0;
-      let zoom = 1;
-      const cam = { x: 0, y: 0 };
-      let cameraSet = false;
+      // Shot close, and it follows you (framework/interior/camera.ts).
+      const cam = newCamera();
 
       const moveWalker = (w: Walker, dt: number) => {
         if (w.wait > 0) {
@@ -580,39 +633,71 @@ export function BankCanvas({ onReady }: { onReady?: () => void }) {
           lastH = sh;
           backdrop.width = sw;
           backdrop.height = sh;
-          zoom = Math.max(
-            CAMERA_ZOOM_MIN,
-            Math.min(CAMERA_ZOOM_MAX, sw / CAMERA_FRAME_W, sh / CAMERA_FRAME_H),
-          );
-          world.scale.set(zoom);
         }
 
-        // Follow the player, eased, and clamped so the view never shows beyond
-        // the walls. On an axis where the whole room fits, it is centred.
-        const halfW = sw / 2 / zoom;
-        const halfH = sh / 2 / zoom;
-        const clampAxis = (v: number, lo: number, hi: number, half: number) =>
-          hi - lo <= half * 2 ? (lo + hi) / 2 : Math.max(lo + half, Math.min(hi - half, v));
-        // Rosa's tour points the camera at a desk; otherwise it follows you.
-        const focus = useRoomStore.getState().tourFocus;
-        const target = focus ? mapToWorld(focus.x, focus.y) : charPixel;
-        const goalX = clampAxis(target.x, ROOM_BOUNDS.left, ROOM_BOUNDS.right, halfW);
-        const goalY = clampAxis(
-          target.y + CAMERA_LEAD_Y,
-          ROOM_BOUNDS.top,
-          ROOM_BOUNDS.bottom,
-          halfH,
+        const room = useRoomStore.getState();
+        spot = stepSpotlight(
+          spot,
+          {
+            task: room.guideTask,
+            arrived: room.guideStation !== null && room.nearStationId === room.guideStation,
+            // Nor under the roadmap, which covers half of it.
+            locked: room.inputLocked || room.roadmap !== null,
+            moving: movedX !== 0 || movedY !== 0,
+            reduced,
+          },
+          dt,
         );
-        if (!cameraSet || reduced) {
-          cam.x = goalX;
-          cam.y = goalY;
-          cameraSet = true;
-        } else {
-          const k = Math.min(1, dt * CAMERA_EASE);
-          cam.x += (goalX - cam.x) * k;
-          cam.y += (goalY - cam.y) * k;
+        const area = room.guideStation ? spotArea(room.guideStation) : null;
+
+        // A new task: a look over at where it happens. Otherwise it follows you.
+        followCamera(
+          cam,
+          spot.looking && area ? area : charPixel,
+          ROOM_BOUNDS,
+          { w: sw, h: sh },
+          dt,
+          { cut: reduced, ease: spot.looking ? CAMERA_LOOK_EASE : undefined },
+        );
+        const zoom = cam.zoom;
+        const offset = cameraOffset(cam, { w: sw, h: sh });
+        world.scale.set(zoom);
+        world.position.set(offset.x, offset.y);
+
+        darkness.visible = spot.dark > 0;
+        const onScreen = (p: { x: number; y: number }) => ({
+          x: world.position.x + p.x * zoom,
+          y: world.position.y + p.y * zoom,
+        });
+        if (darkness.visible) {
+          darkLayer.alpha = spot.dark;
+          sheet.width = sw;
+          sheet.height = sh;
+          // With nowhere to light (the task is done), the pool fades where it was.
+          if (area) {
+            const p = onScreen(area);
+            placeLight.position.set(p.x, p.y);
+            placeLight.width = area.rx * 2 * zoom;
+            placeLight.height = area.ry * 2 * zoom;
+          }
+          const you = onScreen(charPixel);
+          ownLight.position.set(you.x, you.y - 20 * zoom);
+          ownLight.width = ownLight.height = OWN_LIGHT_R * 2 * zoom;
         }
-        world.position.set(sw / 2 - cam.x * zoom, sh / 2 - cam.y * zoom);
+        const arrow =
+          area &&
+          spot.phase !== "off" &&
+          spot.phase !== "settle" &&
+          !room.inputLocked &&
+          !room.roadmap
+            ? edgeArrow(onScreen(area), { w: sw, h: sh }, room.tour ? TOUR_BUBBLE_H : 0)
+            : null;
+        edge.visible = arrow !== null && !spot.looking;
+        if (arrow) {
+          edge.position.set(arrow.x, arrow.y);
+          edge.rotation = arrow.angle;
+          edge.scale.set(reduced ? 1 : 1 + 0.08 * Math.sin(elapsed * 3.2));
+        }
       };
       app.ticker.add(tick);
 

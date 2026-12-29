@@ -18,9 +18,11 @@ import { BankMapPanel, BankMinimap } from "./BankMap";
 import { STAFF_ASKS, staffById, type StaffId } from "./cast";
 import {
   actHere,
+  openPlace,
   resetRoomState,
   tickQueue,
   ticketLabel,
+  type TicketService,
   useRoomStore,
   type Panel,
 } from "./roomStore";
@@ -64,9 +66,12 @@ import {
   useBankProgress,
   withoutAccount,
 } from "./chapters";
-import { ChaptersPanel, ChaptersPill, QuickCheck, QuickCheckOffer } from "./QuickCheck";
+import { QuickCheck, QuickCheckOffer } from "./QuickCheck";
+import { Roadmap } from "./Roadmap";
 import { WaitingSeat } from "./WaitingSeat";
 import { WalkingTour } from "./WalkingTour";
+import { PlaceCard } from "./PlaceCard";
+import { placeAt } from "./places";
 import { StageCompleteCard } from "@/ui/StageCompleteCard";
 import { TimePassedCard } from "./TimePassedCard";
 import { stagesDue } from "./bankTime";
@@ -81,6 +86,9 @@ import { skipTour, startTour, TOUR } from "./tour";
 const QUEUE_STEP_MS = 3000;
 /** How long a station's note stays on screen. */
 const NOTE_MS = 6500;
+/** A line of news under the Next card. The room behind it can be light or dark. */
+const STATUS_PILL =
+  "mt-2 w-fit rounded-full border border-line/70 bg-surface/90 px-3 py-1.5 text-xs text-text shadow-sm backdrop-blur";
 /**
  * The bank's sound while you are inside: its own music in place of the
  * street's, and the hall's chimes, announcements and counting machine.
@@ -106,6 +114,9 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
   const note = useRoomStore((s) => s.note);
   const queue = useRoomStore((s) => s.queue);
   const tour = useRoomStore((s) => s.tour);
+  const roadmap = useRoomStore((s) => s.roadmap);
+  /** The roadmap, up by itself after a chapter: the next card waits for it. */
+  const peeking = roadmap?.kind === "peek";
 
   useEffect(() => {
     resetRoomState();
@@ -182,6 +193,14 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
         scamComing: Boolean(account?.cardIssuedAt) && !account?.scam,
         reviewReady: reviewIsOpen && !passedReview,
         reviewRetry: (account?.reviews.length ?? 0) > 0 && !passedReview,
+        ticket:
+          queue.ticket !== null && queue.service !== null
+            ? {
+                label: ticketLabel(queue.ticket, queue.service),
+                service: queue.service,
+                called: queue.calledTo !== null,
+              }
+            : null,
         // Cash out of the ATM counts however it was noticed, as it does for the
         // chapter: the card must not send you back to a stage you finished.
         explored: progress.chapters.has(4) ? new Set([...explored, "atmcash" as const]) : explored,
@@ -258,7 +277,7 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
   const timeDue =
     progressIn && bankLoaded && !timeStuck ? stagesDue(account, rules, progress.chapters) : null;
   const passTimeNow =
-    timeDue !== null && ready && doneCard === null && !unrecorded && !panel && !tour;
+    timeDue !== null && ready && doneCard === null && !unrecorded && !panel && !tour && !peeking;
   // Held from the asking until the card is up. The bank is read again before the
   // card opens, and without this the next stage's card would slip in between
   // and be counted as seen.
@@ -277,9 +296,10 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
     if (!showDone || doneCard === null) return;
     useRoomStore.setState({ panel: { kind: "stage_done", chapter: doneCard }, doneCard: null });
   }, [showDone, doneCard]);
-  // The order, when several are due at once: Stage complete, then the months
+  // The order, when several are due at once: Stage complete, then the roadmap
+  // moving you on to the next stop, then the months
   // that pass, then the scene (Marcus), then the quick check, then the next stage's card.
-  const doneWaiting = doneCard !== null || unrecorded || timeDue !== null || passing;
+  const doneWaiting = doneCard !== null || unrecorded || timeDue !== null || passing || peeking;
   const offer = due !== null && !moment && !panel && !tour && !doneWaiting ? due : null;
   const introFor =
     progressIn &&
@@ -300,8 +320,8 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
   // The room and the map light up whatever the card points at.
   useEffect(() => {
     if (tour) return; // the tour puts the marker on its own stops
-    useRoomStore.getState().setGuideStation(guide?.station ?? null);
-  }, [guide?.station, tour === null]); // eslint-disable-line react-hooks/exhaustive-deps
+    useRoomStore.getState().setGuideStation(guide?.station ?? null, `chapter ${guide?.chapter}`);
+  }, [guide?.station, guide?.chapter, tour === null]); // eslint-disable-line react-hooks/exhaustive-deps
   // The one thing that changes the account on its own is a cheque clearing.
   // When it is due, read the bank again, so the money shows up without the
   // player having to leave and come back.
@@ -369,6 +389,12 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
         if (useRoomStore.getState().inputLocked) return;
+        // Esc puts the roadmap away first; again, and you leave.
+        if (useRoomStore.getState().roadmap) {
+          audio.play("ui_close");
+          useRoomStore.getState().setRoadmap(null);
+          return;
+        }
         leave();
         return;
       }
@@ -473,7 +499,7 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
           </div>
         )}
         {clearsAt && (
-          <p className="mt-2 text-xs text-muted">
+          <p className={STATUS_PILL}>
             Cheque clearing · ready about{" "}
             {clearsAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
           </p>
@@ -488,9 +514,6 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
           />
         )}
         {account && <PassbookPill balance={account.balance} />}
-        {account && (
-          <ChaptersPill onOpen={() => useRoomStore.getState().setPanel({ kind: "chapters" })} />
-        )}
         {account && passedReview && somethingRunning(deposits, loans) && rules?.stageMonths && (
           <button
             disabled={bankBusy}
@@ -512,7 +535,7 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
           </button>
         )}
         {queue.ticket !== null && (
-          <p className="mt-1 text-xs tabular-nums text-text">
+          <p className={`${STATUS_PILL} tabular-nums`}>
             Your ticket {ticketLabel(queue.ticket, queue.service)}
             <span className="text-muted">
               {queue.calledTo !== null
@@ -535,11 +558,12 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
         <span className="rounded bg-line/50 px-1.5 py-0.5 text-xs text-muted">Esc</span>
       </button>
 
-      {shownNote && !panel && (
+      {shownNote && !panel && !roadmap && (
         <div
           className={`pointer-events-none absolute left-1/2 z-10 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 animate-slide-up ${
-            // Clear of the waiting-area card while you are sitting down.
-            seated ? "bottom-72" : "bottom-40"
+            // Clear of the waiting-area card while you are sitting down, and of
+            // the card for the place you are standing at.
+            seated || (prompt && intro) ? "bottom-72" : "bottom-40"
           }`}
         >
           <p className="rounded-2xl border border-line/70 bg-surface/90 px-4 py-3 text-sm leading-relaxed text-text shadow-lg backdrop-blur">
@@ -548,11 +572,11 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
         </div>
       )}
 
-      {seated && !panel && !tour && (
+      {seated && !panel && !tour && !roadmap && (
         <WaitingSeat queue={queue} clearsAt={clearsAt} onStand={() => void actHere()} />
       )}
 
-      {prompt && !panel && !tour && !seated && (
+      {prompt && !panel && !tour && !seated && !roadmap && (
         <div
           key={nearStationId ?? "exit"}
           className="pointer-events-none absolute bottom-24 left-1/2 z-10 -translate-x-1/2 animate-slide-up"
@@ -617,6 +641,13 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
 
       {panel && (
         <div className="pointer-events-auto">
+          {panel.kind === "place" && (
+            <PlaceCard
+              place={placeAt(panel.station)!}
+              onUse={() => void openPlace(panel.station)}
+              onClose={close}
+            />
+          )}
           {panel.kind === "talk" && <Conversation staff={panel.staff} onClose={close} />}
           {panel.kind === "rates" && <RatesBoard onClose={close} />}
           {panel.kind === "leaflets" && <Leaflets onClose={close} />}
@@ -661,7 +692,10 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
                   ? `Next: chapter ${panel.chapter + 1}, ${chapterById((panel.chapter + 1) as ChapterId).title}.`
                   : undefined
               }
-              onGo={close}
+              onGo={() => {
+                close();
+                useRoomStore.getState().setRoadmap({ kind: "peek", from: panel.chapter });
+              }}
             />
           )}
           {panel.kind === "time_passed" && <TimePassedCard passed={panel.passed} onGo={close} />}
@@ -672,14 +706,6 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
           {panel.kind === "hale_summary" && <SummaryCard onClose={close} />}
           {panel.kind === "hale_year" && <YearInMoneyPanel onClose={close} />}
           {panel.kind === "hale_query" && <QueryTransaction onClose={close} />}
-          {panel.kind === "chapters" && (
-            <ChaptersPanel
-              onClose={close}
-              onCheck={(chapter) =>
-                useRoomStore.getState().setPanel({ kind: "quick_check", chapter })
-              }
-            />
-          )}
           {panel.kind === "quick_check" && (
             <QuickCheck key={panel.chapter} chapter={panel.chapter} onClose={close} />
           )}
@@ -687,6 +713,20 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
       )}
 
       {!panel && <WalkingTour />}
+
+      <Roadmap
+        progress={progress}
+        leadingTo={guide?.chapter ?? null}
+        hidden={
+          !ready ||
+          !progressIn ||
+          !bankLoaded ||
+          panel !== null ||
+          (moment !== null && !doneWaiting) ||
+          (tour?.card ?? false)
+        }
+        onCheck={(chapter) => useRoomStore.getState().setPanel({ kind: "quick_check", chapter })}
+      />
 
       <p aria-live="polite" className="sr-only">
         {announcement.text}
@@ -767,6 +807,10 @@ function Conversation({ staff, onClose }: { staff: StaffId; onClose: () => void 
     scamToReport: scamToReport(account),
     scamIgnored: account?.scam === "ignored",
     calledTo: queue.calledTo,
+    waiting:
+      queue.ticket !== null && queue.service !== null && queue.calledTo === null
+        ? { label: ticketLabel(queue.ticket, queue.service), service: queue.service }
+        : null,
     heldCheques: cheques.filter((c) => c.direction === "in" && c.status === "held").length,
     hasLoan: Boolean(account?.activeLoan),
     chequeLeaves: account?.chequeLeaves ?? 0,
@@ -969,6 +1013,8 @@ interface DeskState {
   scamIgnored: boolean;
   /** The window your ticket has been called to, if any. */
   calledTo: number | null;
+  /** The ticket you hold that has not been called yet, as the screen shows it. */
+  waiting: { label: string; service: TicketService } | null;
   /** Received cheques not paid in yet. */
   heldCheques: number;
   hasLoan: boolean;
@@ -1071,7 +1117,9 @@ function deskServices(staff: StaffId, st: DeskState): { services: Service[]; not
         return {
           services: [],
           notice:
-            "Take an A ticket (cash) from the machine by the door. When the screen calls your number to window 1, I'll serve you.",
+            st.waiting?.service === "cash"
+              ? `You have ticket ${st.waiting.label}. Wait right here: I'll serve you as soon as the screen calls it.`
+              : "Take an A ticket (cash) from the machine by the door. When the screen calls your number to window 1, I'll serve you.",
         };
       }
       return {
@@ -1134,7 +1182,9 @@ function deskServices(staff: StaffId, st: DeskState): { services: Service[]; not
         return {
           services: [practise],
           notice:
-            "Take a B ticket (cheques & passbooks) and I'll call you to window 2. Or use the printer or the cheque drop box by the wall: no queue.",
+            st.waiting?.service === "desk"
+              ? `You have ticket ${st.waiting.label}. Wait right here: I'll serve you as soon as the screen calls it.`
+              : "Take a B ticket (cheques & passbooks) and I'll call you to window 2. Or use the printer or the cheque drop box by the wall: no queue.",
         };
       }
       const out: Service[] = [];

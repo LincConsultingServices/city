@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
 import { Portrait } from "./Portrait";
+import { BEARDS, CLOTHES, FACES_FOR, HAIRSTYLES } from "@/framework/player/identity";
 import { CAST, speakerFor } from "@/buildings/cafe/cast";
 import { CAFE_CAST, CAFE_CREW, CROWD, MAISON_CAST, PLAYER, paletteOf } from "./characters";
 
@@ -39,6 +40,49 @@ describe("the conversation portrait", () => {
     expect(paletteOf(CAFE_CAST.tomas.look).beard).toBe(false);
     expect(paletteOf(MAISON_CAST.elise.look).glasses).toBe(false);
     expect(paletteOf(CAFE_CAST.owen.look).outfit).toBe("suit");
+  });
+
+  it("draws every hairstyle, bare-headed and under each hat, with no two alike", () => {
+    for (const hat of [undefined, "cap", "toque"] as const) {
+      const drawn = HAIRSTYLES.map(({ value }) => {
+        const { container, unmount } = render(
+          <Portrait look={{ ...PLAYER.look, hairStyle: value, hat }} />,
+        );
+        const paths = [...container.querySelectorAll("path")].map((p) => p.getAttribute("d"));
+        unmount();
+        expect(paths.join(), `${value} has a broken path`).not.toMatch(/NaN|undefined/);
+        return paths.join();
+      });
+      if (!hat) expect(new Set(drawn).size).toBe(HAIRSTYLES.length);
+    }
+  });
+
+  it("draws every beard on every face shape, with no two alike", () => {
+    for (const { value: face } of FACES_FOR.male) {
+      const drawn = BEARDS.map(({ value }) => {
+        const beard = value === "none" ? undefined : value;
+        const { container, unmount } = render(<Portrait look={{ ...PLAYER.look, face, beard }} />);
+        const paths = [...container.querySelectorAll("path")].map((p) => p.getAttribute("d"));
+        unmount();
+        expect(paths.join(), `${value} has a broken path`).not.toMatch(/NaN|undefined/);
+        return paths.join();
+      });
+      expect(new Set(drawn).size).toBe(BEARDS.length);
+    }
+  });
+
+  it("shows the second colour on everything the player can wear", () => {
+    for (const { value: clothes, label } of CLOTHES) {
+      const [a, b] = [0x2f8f86, 0xf0954f].map((accent) => {
+        const { container, unmount } = render(
+          <Portrait look={{ ...PLAYER.look, clothes, accent }} />,
+        );
+        const fills = [...container.querySelectorAll("path")].map((p) => p.getAttribute("fill"));
+        unmount();
+        return fills.join();
+      });
+      expect(a, label).not.toBe(b);
+    }
   });
 
   it("dresses the staff in the uniform and Owen in a suit and tie", () => {

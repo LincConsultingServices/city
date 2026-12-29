@@ -82,20 +82,25 @@ export function awaitTransfer(activityId: string): Promise<TransferBeat | null> 
 export async function commitTransfer(
   followupId: string,
   optionId: string,
-): Promise<{ consequence: string; world?: Record<string, string> } | null> {
+): Promise<{ consequence: string; world?: Record<string, string>; mood?: string } | null> {
   try {
     const res = await api.commitFollowup(followupId, optionId);
     // A mission beat is always a chosen option, so it always has a consequence
     // — the optional field on the shared schema is the Café's open questions,
     // which do not come through here.
-    return { consequence: res.consequence ?? "", world: res.world };
+    return { consequence: res.consequence ?? "", world: res.world, mood: res.mood };
   } catch (e) {
     // A decision is a decision: committing the same option twice returns the
     // original, and the server says so with a 409 rather than a body we can use.
     // Anything else is a network or auth failure and reads the same way here.
     if (e instanceof ApiError && e.httpStatus === 409) {
-      const body = e.body as { consequence?: string; world?: Record<string, string> } | null;
-      if (body?.consequence) return { consequence: body.consequence, world: body.world };
+      const body = e.body as {
+        consequence?: string;
+        world?: Record<string, string>;
+        mood?: string;
+      } | null;
+      if (body?.consequence)
+        return { consequence: body.consequence, world: body.world, mood: body.mood };
     }
     return null;
   }

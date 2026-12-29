@@ -22,7 +22,12 @@ export type HairStyle =
   | "ponytail"
   | "long"
   | "bob"
-  | "receding"; // high forehead, the sides kept
+  | "receding" // higher at the temples
+  | "wavy" // to the shoulder, parted at the side
+  | "afro"
+  | "braids" // two plaits, over the shoulders
+  | "spiky"
+  | "fade"; // tall on top, cut close at the sides
 
 export type Clothes =
   | "uniform" // the café's white shirt and black bib apron
@@ -44,7 +49,7 @@ export interface CharacterLook {
   hairStyle: HairStyle;
   /** Iris colour. Defaults to a warm brown. */
   eyes?: number;
-  beard?: "full" | "stubble" | "goatee";
+  beard?: "stubble" | "moustache" | "goatee" | "circle" | "short" | "full" | "long";
   clothes: Clothes;
   /** The main garment's colour. */
   top: number;
@@ -64,7 +69,20 @@ export interface CharacterLook {
   sunglasses?: boolean;
   /** A tape measure around the neck. */
   tapeMeasure?: boolean;
-  expression?: "smile" | "grin" | "calm";
+  /**
+   * The first three are how somebody looks at rest, and are part of who they
+   * are. The rest are how they have just taken something you did.
+   */
+  expression?:
+    | "smile"
+    | "grin"
+    | "calm"
+    | "delighted"
+    | "pleased"
+    | "neutral"
+    | "unsure"
+    | "let_down"
+    | "upset";
   /** Uses a wheelchair — drawn seated in it, in the world and in portraits. */
   wheelchair?: boolean;
   /**
@@ -137,6 +155,7 @@ export function dressPlayer(
         legs: UNIFORM_APRON,
         hat: undefined,
         hatColor: undefined,
+        sunglasses: undefined,
         expression: "smile",
       };
     case "professional":
@@ -148,6 +167,7 @@ export function dressPlayer(
         legs: suit,
         hat: undefined,
         hatColor: undefined,
+        sunglasses: undefined,
         expression: "smile",
       };
     default:
@@ -816,6 +836,12 @@ export function paletteOf(look: CharacterLook): PersonPalette {
     accent: look.accent,
     hairStyle: look.hairStyle,
     beard: look.beard !== undefined && look.beard !== "stubble",
+    beardShape:
+      look.beard === "moustache" || look.beard === "long"
+        ? look.beard
+        : look.beard === "goatee" || look.beard === "circle"
+          ? "chin"
+          : undefined,
     glasses: look.glasses !== undefined && !look.glassesUp,
     wheelchair: look.wheelchair || undefined,
   };

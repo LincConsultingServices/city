@@ -10,6 +10,7 @@ import {
   STATION_OPENS,
   type TaskInput,
 } from "./stages";
+import { PLACES } from "./places";
 import { TOUR } from "./tour";
 import type { Explored } from "./nextStep";
 
@@ -82,46 +83,56 @@ describe("the bank's stages", () => {
   });
 });
 
-describe("Rosa's walking tour", () => {
-  it("stops at real places, each once, with a picture's worth of parts", () => {
-    const seen = new Set<string>();
-    for (const s of TOUR) {
-      expect(stationById(s.station), s.station).toBeTruthy();
-      expect(seen.has(s.station)).toBe(false);
-      seen.add(s.station);
-      expect(s.parts.length).toBeGreaterThanOrEqual(3);
-      expect(s.parts.length).toBeLessThanOrEqual(6);
-      for (const text of [s.walk, s.what, s.when, s.journey])
-        expect(text.length).toBeGreaterThan(5);
-    }
-  });
+const roomIds = new Set(STATIONS.map((s) => s.id));
 
-  it("begins at Rosa's desk and covers every place that opens later", () => {
-    expect(TOUR[0].station).toBe("st_welcome");
-    for (const id of Object.keys(STATION_OPENS)) {
+describe("the places' picture cards", () => {
+  it("are of real places, each once, with a picture's worth of parts", () => {
+    expect(new Set(PLACES.map((p) => p.station)).size).toBe(PLACES.length);
+    for (const p of PLACES) {
+      expect(roomIds.has(p.station), p.station).toBe(true);
+      expect(p.parts.length).toBeGreaterThanOrEqual(3);
+      expect(p.parts.length).toBeLessThanOrEqual(6);
+      for (const text of [p.what, p.when]) expect(text.length).toBeGreaterThan(5);
+    }
+    // Every place that opens at a chapter has one.
+    for (const id of Object.keys(STATION_OPENS))
       expect(
-        TOUR.some((s) => s.station === id),
+        PLACES.some((p) => p.station === id),
         id,
       ).toBe(true);
-    }
+  });
+});
+
+describe("Rosa's walking tour", () => {
+  const sights = TOUR.flatMap((s) => s.sights);
+
+  it("is five stops, from Rosa's desk to Daniel's, where chapter 2 begins", () => {
+    expect(TOUR).toHaveLength(5);
+    expect(TOUR[0].station).toBe("st_welcome");
+    expect(TOUR[4].station).toBe("st_accounts");
+    expect(TOUR[4].sights.at(-1)?.station).toBe("st_accounts");
+    for (const s of TOUR) expect(roomIds.has(s.station), s.station).toBe(true);
+  });
+
+  it("points out every place that has a card, each once", () => {
+    expect(sights.map((s) => s.station).sort()).toEqual(PLACES.map((p) => p.station).sort());
+  });
+
+  it("is short: a line for each place, and no more than 200 words in all", () => {
+    for (const s of sights) expect(s.line.split(/\s+/).length, s.line).toBeLessThanOrEqual(12);
+    const words = [...TOUR.map((s) => s.walk), ...sights.map((s) => s.line)].join(" ");
+    expect(words.split(/\s+/).length).toBeLessThanOrEqual(200);
   });
 
   it("stays in the bank's world: no talk of games, no advice", () => {
-    const all = TOUR.flatMap((s) => [
-      s.walk,
-      s.what,
-      s.when,
-      s.journey,
-      ...s.parts.map((p) => `${p.label} ${p.text}`),
-    ]);
+    const all = [
+      ...TOUR.map((s) => s.walk),
+      ...sights.map((s) => s.line),
+      ...PLACES.flatMap((p) => [p.what, p.when, ...p.parts.map((x) => `${x.label} ${x.text}`)]),
+    ];
     for (const line of all) {
       expect(line).not.toMatch(/\bgame\b|\bplay\b/i);
       expect(line).not.toMatch(/\byou should\b|\bbest\b|recommend/i);
     }
-  });
-
-  it("names only stations the room knows", () => {
-    const ids = new Set(STATIONS.map((s) => s.id));
-    for (const s of TOUR) expect(ids.has(s.station)).toBe(true);
   });
 });

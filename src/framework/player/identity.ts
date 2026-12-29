@@ -34,7 +34,7 @@ export type Gender = "male" | "female";
 export type Build = "slim" | "average" | "broad" | "curvy";
 /** Face shape. Men: oval, square, angular. Women: oval, round, heart. */
 export type FaceShape = "oval" | "square" | "angular" | "round" | "heart";
-export type Beard = "none" | "stubble" | "goatee" | "full";
+export type Beard = "none" | NonNullable<CharacterLook["beard"]>;
 export type Earrings = "none" | "studs" | "hoops";
 
 /** The clothes a player can choose for the street. Work clothes are the job's. */
@@ -46,7 +46,7 @@ export type CasualClothes = Extract<
 export interface PlayerIdentity {
   v: 1;
   name: string;
-  /** Decides which hairstyles, builds, face shapes and facial hair are offered. */
+  /** Decides which builds, face shapes and facial hair are offered. */
   gender: Gender;
   build: Build;
   face: FaceShape;
@@ -88,16 +88,17 @@ export interface Swatch {
 
 const sw = (value: number, label: string): Swatch => ({ value, label });
 
+/** Plain words for a shade, light to deep: never a food, a stone or a place. */
 export const SKIN_TONES: readonly Swatch[] = [
-  sw(0xf6dcc3, "Porcelain"),
-  sw(0xf0d9b5, "Fair"),
-  sw(0xe8c9a0, "Light"),
-  sw(0xdfba95, "Warm beige"),
-  sw(0xd9a066, "Tan"),
-  sw(0xc98e5a, "Golden brown"),
+  sw(0xf6dcc3, "Fair"),
+  sw(0xf0d9b5, "Light"),
+  sw(0xe8c9a0, "Light warm"),
+  sw(0xdfba95, "Medium"),
+  sw(0xd9a066, "Golden"),
+  sw(0xc98e5a, "Tan"),
   sw(0xa9714b, "Brown"),
-  sw(0x8d5a3b, "Deep brown"),
-  sw(0x6b4329, "Rich"),
+  sw(0x8d5a3b, "Dark brown"),
+  sw(0x6b4329, "Deep"),
 ];
 
 export const HAIR_COLOURS: readonly Swatch[] = [
@@ -122,16 +123,42 @@ export const EYE_COLOURS: readonly Swatch[] = [
   sw(0x6a7a86, "Grey"),
 ];
 
-export const HAIRSTYLES: readonly { value: HairStyle; label: string }[] = [
-  { value: "short", label: "Short" },
-  { value: "swept", label: "Swept back" },
-  { value: "buzz", label: "Buzz cut" },
-  { value: "curly", label: "Curly" },
-  { value: "bun", label: "Bun" },
-  { value: "ponytail", label: "Ponytail" },
-  { value: "long", label: "Long" },
-  { value: "bob", label: "Bob" },
-  { value: "receding", label: "Receding" },
+interface HairChoice {
+  value: HairStyle;
+  label: string;
+}
+
+const CURLY: HairChoice = { value: "curly", label: "Curly" };
+const AFRO: HairChoice = { value: "afro", label: "Afro" };
+
+/** The styles offered to each gender. The first is the one they start with. */
+export const HAIRSTYLES_FOR: Record<Gender, readonly HairChoice[]> = {
+  male: [
+    { value: "short", label: "Side part" },
+    { value: "swept", label: "Swept back" },
+    { value: "spiky", label: "Spiky" },
+    { value: "fade", label: "Fade" },
+    { value: "buzz", label: "Buzz cut" },
+    { value: "receding", label: "Short crop" },
+    CURLY,
+    AFRO,
+  ],
+  female: [
+    { value: "long", label: "Long" },
+    { value: "wavy", label: "Wavy" },
+    { value: "bob", label: "Bob" },
+    { value: "ponytail", label: "Ponytail" },
+    { value: "bun", label: "Bun" },
+    { value: "braids", label: "Braids" },
+    CURLY,
+    AFRO,
+  ],
+};
+
+/** Every style there is. A saved character may have any of them, whoever it is offered to now. */
+export const HAIRSTYLES: readonly HairChoice[] = [
+  ...HAIRSTYLES_FOR.male,
+  ...HAIRSTYLES_FOR.female.filter((h) => h !== CURLY && h !== AFRO),
 ];
 
 export const GENDERS: readonly { value: Gender; label: string }[] = [
@@ -139,42 +166,26 @@ export const GENDERS: readonly { value: Gender; label: string }[] = [
   { value: "female", label: "Female" },
 ];
 
-/** What each gender is offered. The first of each list is that gender's default. */
-export const HAIRSTYLES_FOR: Record<Gender, readonly { value: HairStyle; label: string }[]> = {
-  male: [
-    { value: "short", label: "Short" },
-    { value: "swept", label: "Swept back" },
-    { value: "buzz", label: "Buzz cut" },
-    { value: "curly", label: "Curly" },
-    { value: "receding", label: "Receding" },
-  ],
-  female: [
-    { value: "long", label: "Long" },
-    { value: "bob", label: "Bob" },
-    { value: "ponytail", label: "Ponytail" },
-    { value: "bun", label: "Bun" },
-    { value: "curly", label: "Curly" },
-  ],
-};
-
+// Builds are shown as pictures and never named: the words for them are remarks
+// about somebody's body. The first is each gender's default.
 export const BUILDS_FOR: Record<Gender, readonly { value: Build; label: string }[]> = {
   male: [
-    { value: "average", label: "Average" },
-    { value: "slim", label: "Slim" },
-    { value: "broad", label: "Broad" },
+    { value: "average", label: "Body shape 2" },
+    { value: "slim", label: "Body shape 1" },
+    { value: "broad", label: "Body shape 3" },
   ],
   female: [
-    { value: "average", label: "Average" },
-    { value: "slim", label: "Slim" },
-    { value: "curvy", label: "Curvy" },
+    { value: "average", label: "Body shape 2" },
+    { value: "slim", label: "Body shape 1" },
+    { value: "curvy", label: "Body shape 3" },
   ],
 };
 
 export const FACES_FOR: Record<Gender, readonly { value: FaceShape; label: string }[]> = {
   male: [
     { value: "oval", label: "Oval" },
-    { value: "square", label: "Square jaw" },
-    { value: "angular", label: "Angular" },
+    { value: "square", label: "Square" },
+    { value: "angular", label: "Diamond" },
   ],
   female: [
     { value: "oval", label: "Oval" },
@@ -184,10 +195,14 @@ export const FACES_FOR: Record<Gender, readonly { value: FaceShape; label: strin
 };
 
 export const BEARDS: readonly { value: Beard; label: string }[] = [
-  { value: "none", label: "None" },
+  { value: "none", label: "Clean shaven" },
   { value: "stubble", label: "Stubble" },
+  { value: "moustache", label: "Moustache" },
   { value: "goatee", label: "Goatee" },
+  { value: "circle", label: "Circle beard" },
+  { value: "short", label: "Short beard" },
   { value: "full", label: "Full beard" },
+  { value: "long", label: "Long beard" },
 ];
 
 export const CLOTHES: readonly { value: CasualClothes; label: string }[] = [
@@ -199,6 +214,17 @@ export const CLOTHES: readonly { value: CasualClothes; label: string }[] = [
   { value: "coat", label: "Coat & scarf" },
   { value: "blazer", label: "Blazer" },
 ];
+
+/** What the second colour is on each garment, so it is clear what it will change. */
+export const SECOND_COLOUR: Record<CasualClothes, string> = {
+  tee: "Collar and sleeve colour",
+  hoodie: "Hood colour",
+  shirt: "Collar and pocket colour",
+  cardigan: "Colour underneath",
+  bomber: "Collar and badge colour",
+  coat: "Scarf colour",
+  blazer: "Colour underneath",
+};
 
 export const OUTFIT_COLOURS: readonly Swatch[] = [
   sw(0x3d78d8, "Blue"),
@@ -239,9 +265,9 @@ export const SHOE_COLOURS: readonly Swatch[] = [
 
 export const SUIT_COLOURS: readonly Swatch[] = [
   sw(0x2f3a4f, "Navy"),
-  sw(0x2b3240, "Charcoal"),
+  sw(0x404146, "Charcoal"),
   sw(0x1d1f24, "Black"),
-  sw(0x5f6670, "Grey"),
+  sw(0x7a818c, "Grey"),
   sw(0x4a3a2e, "Brown"),
   sw(0x5a2430, "Burgundy"),
 ];
@@ -284,7 +310,7 @@ export function defaultIdentity(name = "", gender: Gender = "male"): PlayerIdent
     face: "oval",
     skin: l.skin,
     hairStyle: l.hairStyle,
-    hair: l.hair,
+    hair: 0x5a3a24,
     eyes: l.eyes ?? 0x4a6b8a,
     beard: "none",
     freckles: false,
@@ -306,19 +332,27 @@ export function defaultIdentity(name = "", gender: Gender = "male"): PlayerIdent
 const allowed = <T>(xs: readonly { value: T }[], v: T): boolean => xs.some((x) => x.value === v);
 
 /**
- * The same person as another gender: the choices only one gender has are moved
- * to that gender's first option; everything else — colours, clothes, name —
- * is kept.
+ * The same person as another gender. Everything both genders are offered is
+ * kept. A hairstyle, build or face shape only the other one has becomes this
+ * one's own: the hair they start with, the build or face in the same place.
  */
 export function withGender(id: PlayerIdentity, gender: Gender): PlayerIdentity {
+  const samePlace = <T>(from: readonly { value: T }[], to: readonly { value: T }[], v: T): T => {
+    if (allowed(to, v)) return v;
+    const i = from.findIndex((x) => x.value === v);
+    return (to[i] ?? to[0]).value;
+  };
+  const was = id.gender ?? gender;
   return {
     ...id,
     gender,
-    hairStyle: allowed(HAIRSTYLES_FOR[gender], id.hairStyle)
-      ? id.hairStyle
-      : HAIRSTYLES_FOR[gender][0].value,
-    build: allowed(BUILDS_FOR[gender], id.build) ? id.build : BUILDS_FOR[gender][0].value,
-    face: allowed(FACES_FOR[gender], id.face) ? id.face : FACES_FOR[gender][0].value,
+    hairStyle:
+      // A saved character keeps its hair, even one its gender is no longer offered.
+      allowed(was === gender ? HAIRSTYLES : HAIRSTYLES_FOR[gender], id.hairStyle)
+        ? id.hairStyle
+        : HAIRSTYLES_FOR[gender][0].value,
+    build: samePlace(BUILDS_FOR[was], BUILDS_FOR[gender], id.build),
+    face: samePlace(FACES_FOR[was], FACES_FOR[gender], id.face),
     beard: gender === "female" ? "none" : id.beard,
   };
 }
@@ -386,7 +420,6 @@ export function isIdentity(v: unknown): v is PlayerIdentity {
     oneOf(GENDERS, i.gender) &&
     oneOf(BUILDS_FOR[gender], i.build) &&
     oneOf(FACES_FOR[gender], i.face) &&
-    oneOf(HAIRSTYLES_FOR[gender], i.hairStyle) &&
     (gender === "male" || i.beard === "none") &&
     isColour(i.skin) &&
     oneOf(HAIRSTYLES, i.hairStyle) &&

@@ -16,6 +16,7 @@ const {
   checkDue,
   withoutAccount,
   introDue,
+  PLACES_BEFORE,
   fromBlob,
   recordChapters,
   recordCheck,
@@ -172,7 +173,8 @@ describe("saved progress", () => {
       intros: new Set(),
       // An old save: chapter 1 done means the tour was walked.
       tried: new Set(["tour"]),
-      seen: new Set(),
+      // From before the places had picture cards (places.ts).
+      seen: new Set([PLACES_BEFORE]),
     });
     expect(fromBlob(null).chapters.size).toBe(0);
   });

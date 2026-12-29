@@ -20,12 +20,14 @@ export interface StageIntro {
 export const STAGE_INTROS: Readonly<Record<ChapterId, StageIntro>> = {
   1: {
     hero: "welcome",
-    blurb:
-      "This is Meridian Bank. Rosa can walk you round first, so you know what every counter and machine is for.",
+    blurb: "This is Meridian Bank. Rosa can show you round first. It takes five short stops.",
     steps: [
       { icon: "welcome", text: "Talk to Rosa at the welcome desk by the door." },
-      { icon: "map", text: "Walk with her to each place: step onto its orange marker." },
-      { icon: "search", text: "See each one up close: what it is and when you'll use it." },
+      { icon: "map", text: "Walk with her round the hall: step onto each orange marker." },
+      {
+        icon: "search",
+        text: "See what each part of the bank is for. You'll get a closer look the first time you use it.",
+      },
     ],
     tip: "The tour is optional. Skip it now, and you can still ask Rosa for it on any visit.",
   },

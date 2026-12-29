@@ -71,6 +71,14 @@ import {
   type TruckTask,
 } from "@/framework/city/foodTruck";
 import { treeFor } from "./trees";
+import {
+  HANDOVER,
+  moodOf,
+  reactionToScene,
+  reactionToThird,
+  reactionToTree,
+  type Reaction,
+} from "./reactions";
 
 /** What a gate offers. Leaving is one of the three, not a failure state. */
 export type Road = "accept" | "retry" | "exit";
@@ -132,6 +140,10 @@ export interface SceneBeatVM {
 interface JourneyState extends Journey {
   /** The consequence sheet on screen, or null. */
   consequence: string | null;
+  /** How it was taken, and by whom. Only means something beside `consequence`. */
+  reaction: Reaction | null;
+  /** Who was handed the café, while that is on screen (HANDOVER). */
+  handedTo: string | null;
   /** The stage outcome on screen after a close, or null. */
   outcome: StageOutcome | null;
   /** True while a stage close is in flight, so a double-click cannot double-send. */
@@ -150,6 +162,8 @@ interface JourneyState extends Journey {
 const start = (): JourneyState => ({
   ...(loadJourney() ?? freshJourney()),
   consequence: null,
+  reaction: null,
+  handedTo: null,
   outcome: null,
   closing: false,
   transferBeat: null,
@@ -290,6 +304,7 @@ export function resumeJourney(): Journey {
     ...saved,
     truck: saved.truck,
     consequence: null,
+    handedTo: null,
     outcome: null,
     closing: false,
     transferBeat: null,
@@ -380,6 +395,7 @@ export async function choose(letter: string): Promise<void> {
     // authored consequences (validate_registry blocks a missing one), so this
     // is defensive, and an empty sheet is worse than no sheet.
     consequence: scene.consequences?.[letter] ?? null,
+    reaction: reactionToScene(scene.unitId, letter),
   });
   saveNow();
 
@@ -470,10 +486,12 @@ export async function answerSceneBeat(optionId: string): Promise<void> {
   rememberBeat(beat.unitId, beat.prompt, beat.options.find((o) => o.id === optionId)?.text ?? "");
 
   let consequence = "";
+  let mood: string | undefined;
   let patch: WorldPatch | undefined;
   try {
     const res = await api.commitFollowup(beat.followupId, optionId);
     consequence = (res.consequence ?? "").trim();
+    mood = res.mood;
     patch = res.world as WorldPatch | undefined;
   } catch {
     // The answer is recorded server-side or it is not; either way the room must
@@ -485,6 +503,7 @@ export async function answerSceneBeat(optionId: string): Promise<void> {
   // what a failed commit used to put on screen.
   useJourneyStore.setState((cur) => ({
     consequence: consequence || null,
+    reaction: { mood: moodOf(mood) },
     world: patch ? applyPatch(cur.world, patch) : cur.world,
   }));
   saveNow();
@@ -582,6 +601,7 @@ export async function answerScene(text: string): Promise<void> {
       { unitId: scene.unitId, text: trimmed },
     ],
     consequence: scene.fallbackConsequence ?? null,
+    reaction: null,
   });
   saveNow();
 
@@ -699,6 +719,10 @@ export function chooseTreeBeat(beat: "seed" | "follow", letter: string): void {
   // off the board, say), not the room as it was a moment ago.
   useJourneyStore.setState((cur) => ({
     consequence: choice.consequence,
+    reaction: reactionToTree(
+      tree.activityId,
+      beat === "seed" ? letter : `${s.taken.seed}.${letter}`,
+    ),
     world: choice.world ? applyPatch(cur.world, choice.world) : cur.world,
   }));
   takeBeat(beat, letter);
@@ -830,6 +854,9 @@ export async function chooseTransferBeat(optionId: string): Promise<void> {
   }
   useJourneyStore.setState((cur) => ({
     consequence: written.consequence,
+    reaction: beat.followupId
+      ? { mood: moodOf(written.mood), who: followupFor(beat.activityId)?.speakerId }
+      : reactionToThird(optionId),
     world: written.world ? applyPatch(cur.world, written.world as WorldPatch) : cur.world,
   }));
   saveNow();
@@ -838,7 +865,7 @@ export async function chooseTransferBeat(optionId: string): Promise<void> {
 function resolveFallback(
   activityId: string,
   optionId: string,
-): { consequence: string; world?: WorldPatch } | null {
+): { consequence: string; world?: WorldPatch; mood?: string } | null {
   const option = followupFor(activityId)?.options.find((o) => o.id === optionId);
   return option ? { consequence: option.consequence, world: option.world } : null;
 }
@@ -897,7 +924,11 @@ export function advance(): void {
   saveSoon();
 }
 
-/** Choose a successor. The last decision of the journey, and the only one with no undo. */
+/**
+ * Choose a successor. The last decision of the journey, and the only one with no
+ * undo — so the career moves past it at once, and how the three of them take it
+ * is shown over the top. A reload there finds the choice made, not asked again.
+ */
 export function pickSuccessor(key: string): void {
   const stage = currentStage();
   if (!stage.pickUnitId) return;
@@ -905,6 +936,10 @@ export function pickSuccessor(key: string): void {
     decided: [...s.decided, { unitId: stage.pickUnitId!, choice: key }],
   }));
   saveNow();
+  advance();
+  const taken = HANDOVER[key];
+  if (taken)
+    useJourneyStore.setState({ consequence: taken.line, reaction: taken.chosen, handedTo: key });
 }
 
 /**
@@ -916,7 +951,7 @@ export function pickSuccessor(key: string): void {
  * a gate resetting the stage under it.
  */
 export function dismissConsequence(): void {
-  useJourneyStore.setState({ consequence: null });
+  useJourneyStore.setState({ consequence: null, handedTo: null });
 }
 
 /** Whether the current stage has anything left to ask. */
@@ -1131,6 +1166,7 @@ export function takeRoad(road: Road): void {
     answers: road === "retry" ? [] : s.answers,
     outcome: null,
     consequence: null,
+    handedTo: null,
     // A beat owed on the stage being left must not follow the player into the
     // next one. Only `advance` cleared these, so a gate walked through mid-scene
     // carried a question across and rendered it on top of the new stage's panel.
@@ -1153,6 +1189,7 @@ export function goToNextStage(): void {
     truck: undefined,
     outcome: null,
     consequence: null,
+    handedTo: null,
     // Same reason as `takeRoad`: a beat still owed on the stage being left would
     // otherwise render on top of the next stage's own panel.
     sceneBeat: null,
@@ -1191,6 +1228,7 @@ export function resetJourney(): void {
     ...freshJourney(),
     truck: undefined,
     consequence: null,
+    handedTo: null,
     outcome: null,
     closing: false,
     transferBeat: null,

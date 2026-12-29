@@ -23,6 +23,8 @@ import {
 import type { StatementLine } from "@/framework/api";
 import { BANK_CAST } from "@/ui/characters";
 import { finishTicket, takeTicket, type TicketService } from "./roomStore";
+import { useBankProgress } from "./chapters";
+import { STATION_OPENS, stationOpen } from "./stages";
 import {
   NOTES,
   checkSlip,
@@ -59,6 +61,8 @@ function errorText(e: unknown): string {
 // ── The ticket machine ───────────────────────────────────────────────────────
 
 export function TicketMachine({ onClose }: { onClose: () => void }) {
+  // No tickets for a window that isn't open to you yet.
+  const deskOpen = useBankProgress((s) => stationOpen("st_window2", s.chapters));
   const pick = (service: TicketService) => {
     audio.play("ui_click");
     takeTicket(service);
@@ -80,11 +84,14 @@ export function TicketMachine({ onClose }: { onClose: () => void }) {
         </button>
         <button
           onClick={() => pick("desk")}
-          className="rounded-xl border border-line/70 p-4 text-left hover:border-gold/60"
+          disabled={!deskOpen}
+          className="rounded-xl border border-line/70 p-4 text-left hover:border-gold/60 disabled:opacity-60 disabled:hover:border-line/70"
         >
           <p className="font-semibold text-text">B · Cheques &amp; passbooks</p>
           <p className="text-xs text-muted">
-            Cheques, and bringing your passbook up to date, at window 2
+            {deskOpen
+              ? "Cheques, and bringing your passbook up to date, at window 2"
+              : `Window 2 opens in chapter ${STATION_OPENS.st_window2}`}
           </p>
         </button>
       </div>

@@ -67,10 +67,12 @@ Two safety rules sit on top: **the game never asks for a PIN outside the bank's 
 ### How the player is guided
 
 - **The "Next" card** (top left) always says the one next thing to do and lights an orange marker on that desk and on the bank map (M). Special cases jump the queue: a cheque in your pocket, a card waiting, a blocked card, a scam text to report.
-- **"Bank journey 7 / 10 · see what's left"** opens the chapter list: ticks for done chapters, an **Up next** tag, and one line on how to finish each remaining chapter.
+- **The roadmap**: a button at the right of the screen slides it up from the bottom. Ten stops on a winding road, each with its name and one short line: done ones are dark with a tick, the current one is lit in orange, the ones ahead are pale with a lock. Your own face stands on the stop you are at. After each chapter it comes up by itself for a few seconds and you move on to the next stop. Done chapters have their quick check there. Walking, Esc or a click anywhere else puts it away.
 - **Quick checks**: after each chapter, its staff member offers 2–3 questions ("Take the quick check" or "Later"). Only the first result is kept; no money depends on it.
 - **Desk introductions**: walking up to a desk shows who sits there and what they do; pressing E opens their options.
-- **Rosa's tour** is optional. "Skip the tour" is on the first card, at her desk, and "End the tour" is there all the way round. Skipping it finishes chapter 1 and opens Daniel's desk; "Show me around" gives it again on any visit.
+- **Rosa's tour** is optional. "Skip the tour" is on the first card, at her desk, and "End the tour" is there all the way round. Skipping it finishes chapter 1 and opens Daniel's desk; "Show me around" gives it again on any visit. It has five stops: by the door, the left wall, the back of the hall, the counters and the desks. Each stop shows a picture and one line for every place there.
+- **The spotlight**: when a new task starts, the hall goes dark except for the place the task happens, and the camera looks over at it and back. The hall stays dimmed while you walk there (an arrow at the edge of the screen points the way when it is out of view), goes properly dark again after 20 seconds, and is back to normal once you stand in the light. It follows the orange marker, on Rosa's tour too, and stays off under cards. For players who ask their device for less motion, the camera stays put.
+- **First time here**: the first time a player uses a place, its picture card opens before the place does, with its parts numbered. Each of the 14 cards shows once and is kept in the player's save. Rosa's own waits until the tour is taken or skipped.
 
 ---
 
@@ -116,27 +118,27 @@ The staff are the same art style as the café's people, in Meridian's blue unifo
 
 A blue-and-sand banking hall, seen from above at an angle, with its own slower music and sounds (ticket chime, printer, ATM, coins).
 
-| Place                          | What happens there                                                                               |
-| ------------------------------ | ------------------------------------------------------------------------------------------------ |
-| **Welcome desk** (Rosa)        | Help, the tour, chapter 1                                                                        |
-| **Ticket machine**             | A tickets for cash, B for cheques and passbooks; the screen over the counter calls numbers       |
-| **Window 1** (Mei)             | Deposits and withdrawals with slips                                                              |
-| **Window 2** (Omar)            | Cheques, clearing, cheque books, passbook printing, "spot the bad cheque"                        |
-| **Window 3**                   | Closed today (a sign)                                                                            |
-| **New Accounts** (Daniel)      | Open an account, card and PIN, send money, salary, change account type, lost card, report a scam |
-| **Savings & Deposits** (Farah) | Calculator, open a fixed or recurring deposit, my deposits                                       |
-| **Loans** (Sofia)              | Credit score, borrow (with a full quote first), my loan, repay                                   |
-| **Manager's office** (Mr Hale) | The review, summary card, my year in money, query a transaction                                  |
-| **Rates board**                | Every rate in one place                                                                          |
-| **Passbook printer**           | Print new passbook lines, no ticket                                                              |
-| **ATMs**                       | Balance and cash with card and PIN, no ticket                                                    |
-| **Cheque drop box**            | Pay in a cheque without queuing                                                                  |
-| **Form table**                 | Deposit and withdrawal slips                                                                     |
-| **Leaflet rack**               | Free guides to interest, cheques, cards and scams                                                |
-| **Waiting area**               | Seats while your ticket is called                                                                |
-| **Security guard** (Ben)       | By the door; safety tips                                                                         |
+| Place                          | What happens there                                                                                          |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| **Welcome desk** (Rosa)        | Help, the tour, chapter 1                                                                                   |
+| **Ticket machine**             | A tickets for cash, B for cheques and passbooks (from chapter 5); the screen over the counter calls numbers |
+| **Window 1** (Mei)             | Deposits and withdrawals with slips                                                                         |
+| **Window 2** (Omar)            | Cheques, clearing, cheque books, passbook printing, "spot the bad cheque"                                   |
+| **Window 3**                   | Closed today (a sign)                                                                                       |
+| **New Accounts** (Daniel)      | Open an account, card and PIN, send money, salary, change account type, lost card, report a scam            |
+| **Savings & Deposits** (Farah) | Calculator, open a fixed or recurring deposit, my deposits                                                  |
+| **Loans** (Sofia)              | Credit score, borrow (with a full quote first), my loan, repay                                              |
+| **Manager's office** (Mr Hale) | The review, summary card, my year in money, query a transaction                                             |
+| **Rates board**                | Every rate in one place                                                                                     |
+| **Passbook printer**           | Print new passbook lines, no ticket                                                                         |
+| **ATMs**                       | Balance and cash with card and PIN, no ticket                                                               |
+| **Cheque drop box**            | Pay in a cheque without queuing                                                                             |
+| **Form table**                 | Deposit and withdrawal slips                                                                                |
+| **Leaflet rack**               | Free guides to interest, cheques, cards and scams                                                           |
+| **Waiting area**               | Seats while your ticket is called                                                                           |
+| **Security guard** (Ben)       | By the door; safety tips                                                                                    |
 
-On screen: the bank's name and the area you're in, the **Next** card, a cheque-clearing time when one is clearing, the **quick-check offer**, the **Passbook** pill (balance), the **Bank journey** pill, your ticket number, a **minimap** (M opens the full bank map), and **Back to the street** (Esc).
+On screen: the bank's name and the area you're in, the **Next** card, a cheque-clearing time when one is clearing, the **quick-check offer**, the **Passbook** pill (balance), the **Roadmap** button, your ticket number (once you hold a ticket, the **Next** card and the light move from the ticket machine to its window), a **minimap** (M opens the full bank map), and **Back to the street** (Esc).
 
 ---
 
@@ -144,23 +146,23 @@ On screen: the bank's name and the area you're in, the **Next** card, a cheque-c
 
 ### In the game (`city/src/buildings/bank`)
 
-| Area                       | Files                                                                             | What they do                                                                     |
-| -------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| The room                   | `BankCanvas.tsx`, `room.ts`, `props.ts`, `scene.ts`, `ambience.ts`, `BankMap.tsx` | Draws the hall, desks and people; the places and zones; the map; music and sound |
-| The screen around the room | `Interior.tsx`, `roomStore.ts`, `feedback.tsx`, `PassbookPeek.tsx`                | The overlay, desk options, which panel is open, money-moving animations          |
-| People                     | `cast.ts`, `tour.ts`, `RosaTour.tsx`, `moments.ts`, `MomentCard.tsx`              | Staff, customers, Rosa's tour, scripted moments (Marcus walking in)              |
-| Account opening            | `AccountOpening.tsx`, `accountForm.ts`, `pocket.ts`                               | ID cards, the form, card and PIN                                                 |
-| Cash                       | `Counter.tsx`, `slip.ts`, `words.ts`, `money.ts`                                  | The slips, words-and-figures checks, deposits and withdrawals                    |
-| Passbook                   | `Passbook.tsx`                                                                    | The passbook and printer                                                         |
-| Cheques                    | `ChequeDesk.tsx`, `cheques.ts`                                                    | Paying in, writing, spotting bad cheques                                         |
-| ATM                        | `Atm.tsx`                                                                         | Card, PIN, balance, cash                                                         |
-| Moving money               | `Payments.tsx`, `usePayees.ts`                                                    | Transfers with the payee check, salary into the account                          |
-| Saving                     | `FarahDesk.tsx`                                                                   | Calculator and chart, open a deposit, my deposits                                |
-| Borrowing                  | `SofiaDesk.tsx`                                                                   | Credit score, loan quote, borrow, my loan                                        |
-| Account care and safety    | `AccountCare.tsx`, `scam.ts`, `ScamText.tsx`                                      | Account type, lost card, the scam text on the street, reporting it               |
-| Mr Hale                    | `HaleOffice.tsx`, `hale.ts`                                                       | Review, summary card, year in money, query a transaction                         |
-| The journey                | `chapters.ts`, `nextStep.ts`, `quickChecks.ts`, `QuickCheck.tsx`                  | Chapter rules and progress, the Next card, the quick checks and chapter list     |
-| Shared bank state          | `framework/bank/bankStore.ts`, `framework/bank/firstVisit.ts`                     | Talks to the server; the first-visit steps shared with the city's guide          |
+| Area                       | Files                                                                                                                 | What they do                                                                     |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| The room                   | `BankCanvas.tsx`, `room.ts`, `props.ts`, `scene.ts`, `ambience.ts`, `BankMap.tsx`                                     | Draws the hall, desks and people; the places and zones; the map; music and sound |
+| The screen around the room | `Interior.tsx`, `roomStore.ts`, `feedback.tsx`, `PassbookPeek.tsx`                                                    | The overlay, desk options, which panel is open, money-moving animations          |
+| People                     | `cast.ts`, `tour.ts`, `WalkingTour.tsx`, `places.ts`, `PlaceCard.tsx`, `spotlight.ts`, `moments.ts`, `MomentCard.tsx` | Staff, customers, Rosa's tour, scripted moments (Marcus walking in)              |
+| Account opening            | `AccountOpening.tsx`, `accountForm.ts`, `pocket.ts`                                                                   | ID cards, the form, card and PIN                                                 |
+| Cash                       | `Counter.tsx`, `slip.ts`, `words.ts`, `money.ts`                                                                      | The slips, words-and-figures checks, deposits and withdrawals                    |
+| Passbook                   | `Passbook.tsx`                                                                                                        | The passbook and printer                                                         |
+| Cheques                    | `ChequeDesk.tsx`, `cheques.ts`                                                                                        | Paying in, writing, spotting bad cheques                                         |
+| ATM                        | `Atm.tsx`                                                                                                             | Card, PIN, balance, cash                                                         |
+| Moving money               | `Payments.tsx`, `usePayees.ts`                                                                                        | Transfers with the payee check, salary into the account                          |
+| Saving                     | `FarahDesk.tsx`                                                                                                       | Calculator and chart, open a deposit, my deposits                                |
+| Borrowing                  | `SofiaDesk.tsx`                                                                                                       | Credit score, loan quote, borrow, my loan                                        |
+| Account care and safety    | `AccountCare.tsx`, `scam.ts`, `ScamText.tsx`                                                                          | Account type, lost card, the scam text on the street, reporting it               |
+| Mr Hale                    | `HaleOffice.tsx`, `hale.ts`                                                                                           | Review, summary card, year in money, query a transaction                         |
+| The journey                | `chapters.ts`, `nextStep.ts`, `quickChecks.ts`, `QuickCheck.tsx`, `road.ts`, `Roadmap.tsx`                            | Chapter rules and progress, the Next card, the quick checks                      |
+| Shared bank state          | `framework/bank/bankStore.ts`, `framework/bank/firstVisit.ts`                                                         | Talks to the server; the first-visit steps shared with the city's guide          |
 
 Every piece of logic has tests next to it (`*.test.ts`).
 

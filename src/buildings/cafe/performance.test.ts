@@ -21,9 +21,9 @@ describe("sprites on screen", () => {
     // where most of the headroom came from.
     const floor = 1;
     const props = FURNITURE.length + SIGNS.length;
-    // Worst case: everyone, the crew, a customer per seat each with a cup and a
+    // Worst case: everyone, the crew, every customer it holds each with a cup and a
     // plate, and the player.
-    const people = CAST.length + CREW.length + SEATS.length * 3 + 1;
+    const people = CAST.length + CREW.length + crowdSize() * 3 + 1;
     const effects = MAX_STEAM_PUFFS * 2 + 1; // two steam pools and the pigeon
     const overlays = 2; // the grade and the glow quads
     const total = floor + props + people + effects + overlays;
@@ -39,10 +39,11 @@ describe("sprites on screen", () => {
     // set for one conversation. It is a working café now: a staffed counter and
     // customers ordering, collecting and sitting, because a café with nobody in
     // it does not read as one. The ceiling is still about clutter rather than
-    // frame time: the cast and crew, plus at most five customers, never more
-    // than ten people around the player at once.
-    expect(castFor().length + CREW.length + crowdSize()).toBeLessThanOrEqual(10);
-    expect(crowdSize()).toBeLessThan(SEATS.length);
+    // frame time. It went from ten people to fifteen when the room went from five
+    // tables to thirteen: most of them are sitting down, out of the way.
+    expect(castFor().length + CREW.length + crowdSize()).toBeLessThanOrEqual(15);
+    // There is always somewhere left to sit.
+    expect(crowdSize()).toBeLessThan(SEATS.length / 2 + 1);
   });
 });
 
