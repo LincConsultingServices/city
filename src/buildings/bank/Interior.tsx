@@ -81,6 +81,7 @@ import { BankStageIntro } from "./BankStageIntro";
 import { HaleReview, QueryTransaction, SummaryCard, YearInMoneyPanel } from "./HaleOffice";
 import { reviewMissing, reviewOpen } from "./hale";
 import { skipTour, startTour, TOUR } from "./tour";
+import { WorkButton, WorkingLine } from "@/ui/Working";
 
 /** How often the queue moves while you hold a ticket. */
 const QUEUE_STEP_MS = 3000;
@@ -450,7 +451,7 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
 
       {!ready && (
         <div className="absolute inset-0 grid place-items-center bg-ink">
-          <p className="text-sm text-muted">The heavy doors swing open…</p>
+          <WorkingLine>The heavy doors swing open…</WorkingLine>
         </div>
       )}
 
@@ -515,12 +516,13 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
         )}
         {account && <PassbookPill balance={account.balance} />}
         {account && passedReview && somethingRunning(deposits, loans) && rules?.stageMonths && (
-          <button
+          <WorkButton
+            working="Moving to next month…"
             disabled={bankBusy}
             title="Let a month pass, so your deposits and your loan move on"
             onClick={() => {
               audio.play("ui_click");
-              closeMonth(account)
+              return closeMonth(account)
                 .then((passed) => {
                   if (passed.months > 0)
                     useRoomStore.getState().setPanel({ kind: "time_passed", passed });
@@ -532,7 +534,7 @@ export default function BankInterior({ manifest, onExit }: InteriorProps) {
             className="pointer-events-auto mt-2 block rounded-full border border-line/70 bg-surface/90 px-3 py-1.5 text-xs text-text shadow-sm backdrop-blur hover:border-gold/60 disabled:opacity-60"
           >
             Close the month
-          </button>
+          </WorkButton>
         )}
         {queue.ticket !== null && (
           <p className={`${STATUS_PILL} tabular-nums`}>

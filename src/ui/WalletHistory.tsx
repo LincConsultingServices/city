@@ -8,11 +8,12 @@
 // five dollars next to a week's name IS the tier, spelled out — so a row says
 // what it was for and what it was worth, in the city's own words, and the
 // player draws their own conclusions (the silent-tier contract, ui tests).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { api } from "@/framework/api";
 import { useEconomyStore } from "@/framework/economy/economyStore";
-import { Modal } from "./Modal";
+import { Modal, ModalHeader } from "./Modal";
 import type { CoinTransaction } from "@/framework/api";
+import { WorkingLine } from "@/ui/Working";
 
 /** The ledger's machine codes, in the city's words. */
 const REASONS: Record<string, string> = {
@@ -39,6 +40,7 @@ function when(iso: string): string {
 }
 
 export function WalletHistory({ onClose }: { onClose: () => void }) {
+  const titleId = useId();
   const coins = useEconomyStore((s) => s.coinBalance);
   const lifetime = useEconomyStore((s) => s.lifetimeCoins);
   const applyWallet = useEconomyStore((s) => s.applyWallet);
@@ -106,13 +108,16 @@ export function WalletHistory({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal onClose={onClose} width="md">
-      <h2 className="font-display text-xl font-semibold text-gold">Your wallet</h2>
-      <p className="mt-1 text-sm text-muted">
-        The cash in your pocket, and where it came from and went.
-      </p>
+    <Modal onClose={onClose} width="md" labelledBy={titleId}>
+      <ModalHeader
+        id={titleId}
+        icon="wallet"
+        title="Your wallet"
+        hint="The cash in your pocket, and where it came from and went."
+        onClose={onClose}
+      />
 
-      <div className="mt-5 flex items-baseline gap-3 rounded-xl border border-line/70 bg-surface-2/50 px-5 py-4">
+      <div className="flex items-baseline gap-2 rounded-xl border border-gold/40 bg-gold/10 px-5 py-4">
         <span aria-hidden className="font-display text-3xl text-coin">
           $
         </span>
@@ -128,13 +133,13 @@ export function WalletHistory({ onClose }: { onClose: () => void }) {
 
       {ledger && ledger.length > 0 && (
         <div className="mt-3 grid grid-cols-2 gap-2 text-center">
-          <div className="rounded-xl border border-line/60 bg-surface-2/40 p-2">
+          <div className="rounded-xl border border-success/30 bg-success/10 p-2.5">
             <p className="text-[11px] uppercase tracking-widest text-muted">Money in</p>
-            <p className="tabular-nums text-coin">+${totalIn}</p>
+            <p className="font-semibold tabular-nums text-success">+${totalIn}</p>
           </div>
-          <div className="rounded-xl border border-line/60 bg-surface-2/40 p-2">
+          <div className="rounded-xl border border-danger/30 bg-danger/5 p-2.5">
             <p className="text-[11px] uppercase tracking-widest text-muted">Money out</p>
-            <p className="tabular-nums text-text">-${totalOut}</p>
+            <p className="font-semibold tabular-nums text-danger">-${totalOut}</p>
           </div>
         </div>
       )}
@@ -147,9 +152,9 @@ export function WalletHistory({ onClose }: { onClose: () => void }) {
               key={f}
               onClick={() => setFilter(f)}
               aria-pressed={filter === f}
-              className={`rounded-full border px-2.5 py-0.5 text-xs ${
+              className={`rounded-full border px-3 py-1 text-xs ${
                 filter === f
-                  ? "border-gold bg-gold/15 text-text"
+                  ? "border-gold bg-gold/15 font-medium text-gold"
                   : "border-line/70 text-muted hover:text-text"
               }`}
             >
@@ -165,7 +170,7 @@ export function WalletHistory({ onClose }: { onClose: () => void }) {
           this browser.
         </p>
       ) : ledger === null ? (
-        <p className="mt-3 text-sm text-muted">Looking it up…</p>
+        <WorkingLine className="mt-3">Looking it up…</WorkingLine>
       ) : shown.length === 0 ? (
         <p className="mt-3 text-sm text-muted">
           {ledger.length === 0 ? "Nothing yet. Go and run something." : "Nothing here."}
@@ -184,7 +189,7 @@ export function WalletHistory({ onClose }: { onClose: () => void }) {
                   )}
                 </span>
                 <span
-                  className={`ml-auto shrink-0 tabular-nums ${row.amount < 0 ? "text-muted" : "text-coin"}`}
+                  className={`ml-auto shrink-0 font-medium tabular-nums ${row.amount < 0 ? "text-danger" : "text-success"}`}
                 >
                   {row.amount > 0 ? `+$${row.amount}` : `-$${Math.abs(row.amount)}`}
                 </span>

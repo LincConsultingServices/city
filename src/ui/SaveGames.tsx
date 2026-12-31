@@ -4,7 +4,11 @@
 // Each card shows the name the player gave it and where they were in the
 // story, with the money and badges at the time underneath. Loading puts all
 // of it back — cash, bank, badges and all — and reloads the page.
+import { Switch } from "./Switch";
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Splash } from "./Splash";
+import { WorkButton, WorkingLine } from "./Working";
 import { audio } from "@/framework/audio/audioManager";
 import type { SaveSlot, SaveState } from "@/framework/api";
 import {
@@ -41,6 +45,8 @@ type Pending =
 
 const btn =
   "rounded-lg border border-line/70 px-3 py-1.5 text-xs text-text hover:border-gold/60 disabled:opacity-50";
+const del =
+  "rounded-lg border border-danger/40 bg-danger/5 px-3 py-1.5 text-xs text-danger hover:border-danger disabled:opacity-50";
 const gold =
   "rounded-lg bg-gold px-3 py-1.5 text-xs font-medium text-ink hover:brightness-110 disabled:opacity-50";
 
@@ -50,6 +56,12 @@ export function SaveGames() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  /** What went wrong, said in the box where the click was. */
+  const [problem, setProblem] = useState<string | null>(null);
+  /** The page is about to reload into another game: the loading screen, already. */
+  const [leaving, setLeaving] = useState<string | null>(null);
+  /** The autosave switch is being turned on. */
+  const [switching, setSwitching] = useState(false);
 
   const refresh = useCallback(() => {
     listSaves()
@@ -61,25 +73,49 @@ export function SaveGames() {
   }, []);
   useEffect(refresh, [refresh]);
 
-  const run = async (what: () => Promise<unknown>, done: string) => {
+  const attempt = async (what: () => Promise<unknown>, then: () => void) => {
+    if (busy) return;
     setBusy(true);
     setNotice(null);
+    setProblem(null);
     try {
       await what();
       audio.play("ui_confirm");
-      setNotice(done);
-      setPending(null);
-      refresh();
+      then();
     } catch (e) {
       audio.play("ui_error");
-      setNotice(e instanceof Error ? e.message : "Something went wrong.");
+      setProblem(e instanceof Error ? e.message : "Something went wrong. Try again.");
     } finally {
       setBusy(false);
     }
   };
+  const run = (what: () => Promise<unknown>, done: string) =>
+    attempt(what, () => {
+      setNotice(done);
+      setPending(null);
+      refresh();
+    });
+  // Loading and restarting end in a reload, which takes a while of its own.
+  const leave = (what: () => Promise<unknown>, line: string) =>
+    attempt(what, () => setLeaving(line));
+
+  const turnOn = async () => {
+    setSwitching(true);
+    await run(() => setAutosave(true), "Autosave is on.");
+    setSwitching(false);
+  };
+
+  const ask = (p: Pending | null) => {
+    setProblem(null);
+    setPending(p);
+  };
 
   if (!slots || !state) {
-    return <p className="text-sm text-muted">{notice ?? "Opening your saves…"}</p>;
+    return notice ? (
+      <p className="text-sm text-muted">{notice}</p>
+    ) : (
+      <WorkingLine>Opening your saves…</WorkingLine>
+    );
   }
 
   const auto = slots.find((s) => s.slot === "auto");
@@ -87,6 +123,13 @@ export function SaveGames() {
 
   return (
     <div className="space-y-5">
+      {leaving &&
+        createPortal(
+          <div className="fixed inset-0 z-[100]">
+            <Splash line={leaving} />
+          </div>,
+          document.body,
+        )}
       {/* Autosave */}
       <section className="rounded-xl border border-line/60 bg-surface-2/40 p-4">
         <div className="flex items-center justify-between gap-4">
@@ -100,28 +143,23 @@ export function SaveGames() {
                   }.`}
             </p>
           </div>
-          <button
-            role="switch"
-            aria-checked={state.autosave}
+          <Switch
+            label="Autosave"
+            on={state.autosave}
             disabled={busy}
-            onClick={() =>
-              state.autosave
-                ? setPending({ kind: "autosave_off" })
-                : void run(() => setAutosave(true), "Autosave is on.")
-            }
-            className={`relative h-6 w-11 shrink-0 rounded-full transition ${state.autosave ? "bg-gold" : "bg-line"}`}
-          >
-            <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${state.autosave ? "left-[22px]" : "left-0.5"}`}
-            />
-          </button>
+            onChange={(on) => (on ? void turnOn() : ask({ kind: "autosave_off" }))}
+          />
         </div>
+        {switching && <WorkingLine className="mt-3">Turning autosave on…</WorkingLine>}
         {pending?.kind === "autosave_off" && (
           <Ask
             text="Turn autosave off? From now on, if you close the game without saving, everything since your last save is lost. Your last save is right now."
             yes="Turn it off"
-            onYes={() => void run(() => setAutosave(false), "Autosave is off.")}
-            onNo={() => setPending(null)}
+            working="Turning autosave off…"
+            busy={busy}
+            problem={problem}
+            onYes={() => run(() => setAutosave(false), "Autosave is off.")}
+            onNo={() => ask(null)}
           />
         )}
         {auto && (
@@ -129,15 +167,18 @@ export function SaveGames() {
             slot={auto}
             label="Autosave"
             busy={busy}
-            onLoad={() => setPending({ kind: "load", slot: auto })}
+            onLoad={() => ask({ kind: "load", slot: auto })}
           />
         )}
         {pending?.kind === "load" && pending.slot.slot === "auto" && (
           <Ask
             text="Load the autosave? The game goes back to that moment: money, bank, badges and story."
             yes="Load it"
-            onYes={() => void run(() => loadSlot("auto"), "Loading…")}
-            onNo={() => setPending(null)}
+            working="Loading your save…"
+            busy={busy}
+            problem={problem}
+            onYes={() => leave(() => loadSlot("auto"), "Opening your autosave…")}
+            onNo={() => ask(null)}
           />
         )}
       </section>
@@ -153,7 +194,11 @@ export function SaveGames() {
               pending && "slot" in pending && pending.slot.slot === s.slot ? pending : null;
             return (
               <li key={s.slot} className="rounded-xl border border-line/60 bg-surface-2/40 p-3">
-                <div className="flex items-start justify-between gap-3">
+                <div
+                  className={`flex justify-between gap-3 ${
+                    empty ? "items-center" : "flex-col sm:flex-row sm:items-center"
+                  }`}
+                >
                   <div className="min-w-0">
                     <p className="text-[10px] uppercase tracking-widest text-muted">
                       Slot {s.slot}
@@ -173,36 +218,43 @@ export function SaveGames() {
                     )}
                   </div>
                   {!here && (
-                    <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
-                      <button
-                        className={gold}
-                        disabled={busy}
-                        onClick={() =>
-                          setPending({ kind: "save", slot: s, name: empty ? "" : s.name })
-                        }
-                      >
-                        {empty ? "Save here" : "Overwrite"}
-                      </button>
-                      {!empty && (
+                    <div className="flex shrink-0 flex-wrap gap-1.5 sm:justify-end">
+                      {empty ? (
+                        <button
+                          className={gold}
+                          disabled={busy}
+                          onClick={() => ask({ kind: "save", slot: s, name: "" })}
+                        >
+                          Save here
+                        </button>
+                      ) : (
                         <>
                           <button
-                            className={btn}
+                            className={gold}
                             disabled={busy}
-                            onClick={() => setPending({ kind: "load", slot: s })}
+                            onClick={() => ask({ kind: "load", slot: s })}
                           >
                             Load
                           </button>
                           <button
                             className={btn}
                             disabled={busy}
-                            onClick={() => setPending({ kind: "rename", slot: s, name: s.name })}
+                            onClick={() => ask({ kind: "save", slot: s, name: s.name })}
                           >
-                            Rename
+                            Overwrite
                           </button>
                           <button
                             className={btn}
                             disabled={busy}
-                            onClick={() => setPending({ kind: "delete", slot: s })}
+                            onClick={() => ask({ kind: "rename", slot: s, name: s.name })}
+                          >
+                            Rename
+                          </button>
+                          {/* A little apart, so it is never the button you hit by mistake. */}
+                          <button
+                            className={`ml-2 ${del}`}
+                            disabled={busy}
+                            onClick={() => ask({ kind: "delete", slot: s })}
                           >
                             Delete
                           </button>
@@ -220,12 +272,14 @@ export function SaveGames() {
                     name={here.name}
                     placeholder={storyLabel()}
                     yes={empty ? "Save" : "Overwrite"}
+                    working={empty ? "Saving your game…" : "Saving over it…"}
                     busy={busy}
+                    problem={problem}
                     onChange={(name) => setPending({ ...here, name })}
                     onYes={() =>
-                      void run(() => saveToSlot(s.slot, here.name || storyLabel()), "Game saved.")
+                      run(() => saveToSlot(s.slot, here.name || storyLabel()), "Game saved.")
                     }
-                    onNo={() => setPending(null)}
+                    onNo={() => ask(null)}
                   />
                 )}
                 {here?.kind === "rename" && (
@@ -233,18 +287,23 @@ export function SaveGames() {
                     title="Rename this save"
                     name={here.name}
                     yes="Rename"
+                    working="Renaming it…"
                     busy={busy}
+                    problem={problem}
                     onChange={(name) => setPending({ ...here, name })}
-                    onYes={() => void run(() => renameSlot(s.slot, here.name), "Renamed.")}
-                    onNo={() => setPending(null)}
+                    onYes={() => run(() => renameSlot(s.slot, here.name), "Renamed.")}
+                    onNo={() => ask(null)}
                   />
                 )}
                 {here?.kind === "load" && (
                   <Ask
                     text={`Load “${s.name}”? The game goes back to that moment: money, bank, badges and story. Anything since then that isn't saved is lost.`}
                     yes="Load it"
-                    onYes={() => void run(() => loadSlot(s.slot), "Loading…")}
-                    onNo={() => setPending(null)}
+                    working="Loading your save…"
+                    busy={busy}
+                    problem={problem}
+                    onYes={() => leave(() => loadSlot(s.slot), `Opening “${s.name}”…`)}
+                    onNo={() => ask(null)}
                   />
                 )}
                 {here?.kind === "delete" && (
@@ -252,8 +311,11 @@ export function SaveGames() {
                     text={`Delete “${s.name}”? This can't be undone. Your game itself isn't affected.`}
                     yes="Delete it"
                     danger
-                    onYes={() => void run(() => deleteSlot(s.slot), "Save deleted.")}
-                    onNo={() => setPending(null)}
+                    working="Deleting it…"
+                    busy={busy}
+                    problem={problem}
+                    onYes={() => run(() => deleteSlot(s.slot), "Save deleted.")}
+                    onNo={() => ask(null)}
                   />
                 )}
               </li>
@@ -261,7 +323,7 @@ export function SaveGames() {
           })}
         </ul>
         <p role="status" className="mt-2 min-h-[1rem] text-xs text-muted">
-          {notice}
+          {notice ?? (pending ? null : problem)}
         </p>
       </section>
 
@@ -278,14 +340,17 @@ export function SaveGames() {
             text="Restart from the very beginning? Everything that isn't in a save is lost."
             yes="Yes, restart"
             danger
-            onYes={() => void run(() => restartGame(), "Restarting…")}
-            onNo={() => setPending(null)}
+            working="Restarting…"
+            busy={busy}
+            problem={problem}
+            onYes={() => leave(() => restartGame(), "Starting a new game…")}
+            onNo={() => ask(null)}
           />
         ) : (
           <button
-            onClick={() => setPending({ kind: "restart" })}
+            onClick={() => ask({ kind: "restart" })}
             disabled={busy}
-            className="mt-3 rounded-lg border border-[#c0584f]/60 px-4 py-2 text-sm text-[#e08a82] transition hover:bg-[#c0584f]/10 disabled:opacity-50"
+            className="mt-3 rounded-lg border border-danger/50 px-4 py-2 text-sm text-danger transition hover:bg-danger/10 disabled:opacity-50"
           >
             Restart…
           </button>
@@ -337,7 +402,9 @@ function NameIt({
   name,
   placeholder,
   yes,
+  working,
   busy,
+  problem,
   onChange,
   onYes,
   onNo,
@@ -346,9 +413,11 @@ function NameIt({
   name: string;
   placeholder?: string;
   yes: string;
+  working: string;
   busy: boolean;
+  problem: string | null;
   onChange: (name: string) => void;
-  onYes: () => void;
+  onYes: () => unknown;
   onNo: () => void;
 }) {
   return (
@@ -360,13 +429,18 @@ function NameIt({
         value={name}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && onYes()}
+        onKeyDown={(e) => e.key === "Enter" && void onYes()}
         className="mt-2 w-full rounded-lg border border-line/70 bg-surface-2/70 px-3 py-2 text-sm text-text outline-none focus:border-gold/70"
       />
+      {problem && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {problem}
+        </p>
+      )}
       <div className="mt-3 flex gap-2">
-        <button onClick={onYes} disabled={busy} className={gold}>
-          {busy ? "Saving…" : yes}
-        </button>
+        <WorkButton onClick={onYes} working={working} on={busy} className={gold}>
+          {yes}
+        </WorkButton>
         <button onClick={onNo} className={btn}>
           Cancel
         </button>
@@ -378,27 +452,41 @@ function NameIt({
 function Ask({
   text,
   yes,
+  working,
+  busy,
+  problem,
   danger,
   onYes,
   onNo,
 }: {
   text: string;
   yes: string;
+  /** What the button says while it is at it. */
+  working: string;
+  busy: boolean;
+  problem: string | null;
   danger?: boolean;
-  onYes: () => void;
+  onYes: () => unknown;
   onNo: () => void;
 }) {
   return (
     <div role="alertdialog" aria-label={text} className="mt-3 rounded-lg border border-line/70 p-3">
       <p className="text-sm leading-relaxed text-text">{text}</p>
+      {problem && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {problem}
+        </p>
+      )}
       <div className="mt-3 flex gap-2">
-        <button
+        <WorkButton
           autoFocus
+          working={working}
+          on={busy}
           onClick={onYes}
-          className={`rounded-lg px-4 py-1.5 text-sm font-medium transition hover:brightness-110 ${danger ? "bg-[#c0584f] text-white" : "bg-gold text-ink"}`}
+          className={`rounded-lg px-4 py-1.5 text-sm font-medium transition hover:brightness-110 ${danger ? "bg-danger text-white" : "bg-gold text-ink"}`}
         >
           {yes}
-        </button>
+        </WorkButton>
         <button
           onClick={() => {
             audio.play("ui_close");

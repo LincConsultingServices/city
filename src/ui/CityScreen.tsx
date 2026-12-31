@@ -15,12 +15,13 @@ import { getBuildingManifest } from "@/framework/building/registry";
 import { useEggStore } from "@/framework/eggStore";
 import { EGG_COUNT, KONAMI, konamiStep } from "@/lib/eggs";
 import { audio } from "@/framework/audio/audioManager";
-import { Modal } from "./Modal";
+import { Modal, ModalHeader } from "./Modal";
 import { Hud } from "./Hud";
 import { Minimap } from "./Minimap";
 import { OptionsMenu } from "./OptionsMenu";
 import { useSettings } from "@/framework/settings";
 import { attachMusic } from "@/framework/audio/musicController";
+import { Splash } from "./Splash";
 import { Toaster } from "./Toaster";
 import { Celebration } from "./Celebration";
 import { TrophyHall } from "./TrophyHall";
@@ -277,7 +278,7 @@ export function CityScreen() {
   ]);
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-ink">
+    <div className="theme-morning relative h-screen w-screen overflow-hidden bg-surface-2 text-text">
       <CityCanvas onReady={() => setWorldReady(true)} onProgress={setLoadPct} />
       {!worldReady && <CityLoader pct={loadPct} />}
 
@@ -312,7 +313,12 @@ export function CityScreen() {
           }}
         />
       )}
-      {!inInterior && passbookOpen && <Passbook onClose={() => setPassbookOpen(false)} />}
+      {/* The bank's own book, in the bank's own colours wherever it is opened. */}
+      {!inInterior && passbookOpen && (
+        <div className="theme-bank text-text">
+          <Passbook onClose={() => setPassbookOpen(false)} />
+        </div>
+      )}
       {!inInterior && walletOpen && <WalletHistory onClose={() => setWalletOpen(false)} />}
       {!inInterior && optionsOpen && (
         <OptionsMenu
@@ -352,10 +358,12 @@ export function CityScreen() {
         <div className="pointer-events-none absolute bottom-10 left-1/2 z-10 -translate-x-1/2 animate-slide-up">
           <button
             onClick={() => enterVenue(nearVenue)}
-            className="pointer-events-auto rounded-full border border-gold/60 bg-surface/90 px-5 py-2.5 text-sm text-text shadow-lg backdrop-blur"
+            className="pointer-events-auto rounded-full border border-gold bg-surface/95 px-5 py-2.5 text-sm text-text shadow-lg backdrop-blur"
           >
             Enter <span className="font-semibold text-gold">{nearVenue.displayName}</span>
-            <span className="ml-2 rounded bg-line/50 px-1.5 py-0.5 text-xs text-muted">E</span>
+            <span className="ml-2 rounded-md bg-gold px-2 py-0.5 text-xs font-bold text-ink">
+              E
+            </span>
           </button>
         </div>
       )}
@@ -381,11 +389,13 @@ export function CityScreen() {
       {/* A scenario venue owns its own panel — a storyline, not a level list —
           until it registers an interior, at which point the room replaces it. */}
       {!inInterior && openVenue && !playing && openVenue.kind === "scenario" && (
-        <MaisonPanel
-          venue={openVenue}
-          onClose={() => setOpenVenue(null)}
-          onPlay={(a) => setPlaying(a)}
-        />
+        <div className="theme-night text-text">
+          <MaisonPanel
+            venue={openVenue}
+            onClose={() => setOpenVenue(null)}
+            onPlay={(a) => setPlaying(a)}
+          />
+        </div>
       )}
       {/* The Shop's till: cash or the Meridian debit card. */}
       {!inInterior && openVenue && !playing && openVenue.kind === "shop" && (
@@ -396,11 +406,13 @@ export function CityScreen() {
       )}
 
       {playing && openVenue && (
-        <PlayerShell
-          activity={playing}
-          venueName={openVenue.displayName}
-          onClose={() => setPlaying(null)}
-        />
+        <div className={openVenue.kind === "scenario" ? "theme-night text-text" : undefined}>
+          <PlayerShell
+            activity={playing}
+            venueName={openVenue.displayName}
+            onClose={() => setPlaying(null)}
+          />
+        </div>
       )}
 
       {worldPanel === "billboard" && <BillboardPanel onClose={() => setWorldPanel(null)} />}
@@ -414,28 +426,7 @@ export function CityScreen() {
 function CityLoader({ pct }: { pct: number }) {
   const shown = Math.round(Math.min(1, Math.max(0, pct)) * 100);
   return (
-    <div className="absolute inset-0 z-20 grid place-items-center bg-ink">
-      <div className="w-[min(20rem,80vw)] text-center">
-        <h1 className="font-display text-3xl font-semibold tracking-wide text-gold">CEO CITY</h1>
-        <p className="mt-2 text-sm text-muted">
-          {shown < 100 ? "Laying out the streets…" : "Opening the gates…"}
-        </p>
-        <div
-          className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-surface-2"
-          role="progressbar"
-          aria-valuenow={shown}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="Loading the city"
-        >
-          <div
-            className="h-full rounded-full bg-gold transition-[width] duration-200 ease-out"
-            style={{ width: `${shown}%` }}
-          />
-        </div>
-        <p className="mt-2 text-xs tabular-nums text-muted">{shown}%</p>
-      </div>
-    </div>
+    <Splash line={shown < 100 ? "Laying out the streets…" : "Opening the gates…"} pct={shown} />
   );
 }
 
@@ -455,9 +446,8 @@ function BillboardPanel({ onClose }: { onClose: () => void }) {
   const [idx, setIdx] = useState(() => Math.floor(Math.random() * CITY_TIPS.length));
   return (
     <Modal onClose={onClose} width="sm" className="text-center">
-      <p className="text-xs uppercase tracking-widest text-muted">City Billboard</p>
-      <h2 className="mt-2 font-display text-xl font-semibold text-gold">Today's headline</h2>
-      <p className="mt-4 min-h-[3.5rem] text-sm text-text">{CITY_TIPS[idx]}</p>
+      <ModalHeader icon="news" title="Today's headline" hint="City Billboard" onClose={onClose} />
+      <p className="min-h-[3.5rem] text-base leading-relaxed text-text">{CITY_TIPS[idx]}</p>
       <div className="mt-5 flex justify-center gap-2">
         <button
           onClick={() => setIdx((i) => (i + 1) % CITY_TIPS.length)}
@@ -480,8 +470,12 @@ function FoundersPanel({ onClose }: { onClose: () => void }) {
   const found = useEggStore((s) => s.found);
   return (
     <Modal onClose={onClose} width="sm" className="text-center">
-      <p className="text-xs uppercase tracking-widest text-muted">Founders' Plaque</p>
-      <h2 className="mt-2 font-display text-2xl font-semibold text-gold">CEO CITY — EST. 2026</h2>
+      <ModalHeader
+        icon="star"
+        title="CEO CITY — EST. 2026"
+        hint="Founders' Plaque"
+        onClose={onClose}
+      />
       <p className="mt-4 text-sm text-muted">
         Raised brick by brick for CEO City, so learning a competency feels like walking into a
         building, not opening a form.
@@ -489,7 +483,7 @@ function FoundersPanel({ onClose }: { onClose: () => void }) {
       <p className="mt-3 text-xs text-muted">
         Sprite art from the wonderful CC0 isometric packs by Kenney (kenney.nl) — thank you.
       </p>
-      <p className="mt-4 text-xs text-gold/80">
+      <p className="mt-4 text-xs font-medium text-gold">
         Secrets discovered: {found.length}/{EGG_COUNT} — keep exploring.
       </p>
       <button
@@ -522,7 +516,7 @@ function InfoPanel({ venue, onClose }: { venue: CityBuilding; onClose: () => voi
   const c = copy[venue.kind] ?? { title: venue.displayName, body: "Coming soon." };
   return (
     <Modal onClose={onClose} width="sm" className="text-center">
-      <h2 className="font-display text-2xl font-semibold text-gold">{c.title}</h2>
+      <h2 className="font-display text-2xl font-semibold text-title">{c.title}</h2>
       <p className="mt-3 text-sm text-muted">{c.body}</p>
       <button
         onClick={onClose}
@@ -537,9 +531,11 @@ function InfoPanel({ venue, onClose }: { venue: CityBuilding; onClose: () => voi
 function ControlsHint() {
   return (
     // Bottom-right: the bottom-left corner is the map's.
-    <div className="pointer-events-none absolute bottom-4 right-4 z-10 rounded-lg border border-line/60 bg-surface/70 px-3 py-2 text-xs text-muted backdrop-blur">
-      <span className="text-text">WASD</span> / <span className="text-text">click</span> to move ·{" "}
-      <span className="text-text">E</span> to enter · <span className="text-text">M</span> map
+    <div className="pointer-events-none absolute bottom-4 right-4 z-10 rounded-xl border border-line/70 bg-surface/95 px-3 py-2 text-xs text-muted shadow-md shadow-text/10 backdrop-blur">
+      <span className="font-semibold text-text">WASD</span> /{" "}
+      <span className="font-semibold text-text">click</span> to move ·{" "}
+      <span className="font-semibold text-text">E</span> to enter ·{" "}
+      <span className="font-semibold text-text">M</span> map
     </div>
   );
 }

@@ -8,8 +8,9 @@
 // already have. Your wallet and phone and the cards in your pocket; your bank
 // card, passbook, cheque book and any cheque you haven't paid in yet; and what
 // you've bought at the Shop, which can be equipped. No selling, no capacity.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Modal } from "@/ui/Modal";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { Glyph, type GlyphName } from "@/ui/Glyph";
+import { Modal, ModalHeader } from "@/ui/Modal";
 import { audio } from "@/framework/audio/audioManager";
 import { api } from "@/framework/api";
 import type { OwnedItem } from "@/framework/api";
@@ -34,14 +35,15 @@ import {
   WalletInside,
 } from "./itemArt";
 import { SHAPE_CLASS, THUMB, type Shape } from "./shapes";
+import { WorkButton } from "@/ui/Working";
 
 type Category = "all" | "wallet" | "documents" | "shop";
 
-const CATEGORIES: { id: Category; label: string; glyph: string }[] = [
-  { id: "all", label: "All", glyph: "∞" },
-  { id: "wallet", label: "Wallet & cards", glyph: "▭" },
-  { id: "documents", label: "Documents", glyph: "▤" },
-  { id: "shop", label: "Shop items", glyph: "✦" },
+const CATEGORIES: { id: Category; label: string; glyph: GlyphName }[] = [
+  { id: "all", label: "All", glyph: "all" },
+  { id: "wallet", label: "Wallet & cards", glyph: "card" },
+  { id: "documents", label: "Documents", glyph: "paper" },
+  { id: "shop", label: "Shop items", glyph: "star" },
 ];
 
 interface Item {
@@ -57,7 +59,8 @@ interface Item {
   back?: ReactNode;
   /** The labels for the two sides, when there are two. */
   sides?: [string, string];
-  use?: { label: string; run: () => void };
+  /** `working` is said while `run` is still at it. */
+  use?: { label: string; working?: string; run: () => unknown };
   hint?: string;
 }
 
@@ -79,6 +82,7 @@ export function Inventory({
   const [category, setCategory] = useState<Category>("all");
   const [selected, setSelected] = useState<string>("wallet");
   const [flipped, setFlipped] = useState(false);
+  const titleId = useId();
   const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
@@ -309,10 +313,11 @@ export function Inventory({
         front: <ShopItemArt category={it.category} rarity={it.rarity} />,
         use: {
           label: on ? "Take off" : "Equip",
+          working: on ? "Taking it off…" : "Putting it on…",
           run: () => {
             const slot = it.slot || it.category;
             const req = on ? api.unequipSlot(slot) : api.equipItem(it.id);
-            void req
+            return req
               .then((r) => {
                 setEquipped(r.equipped ?? {});
                 audio.play("ui_confirm");
@@ -337,12 +342,21 @@ export function Inventory({
   };
 
   return (
-    <Modal onClose={onClose} width="lg" className="!max-w-5xl !p-0">
-      <div className="grid min-h-[520px] grid-cols-[64px_1fr] md:grid-cols-[64px_1fr_340px]">
+    <Modal onClose={onClose} width="lg" labelledBy={titleId} className="!max-w-5xl !p-0">
+      <ModalHeader
+        flush
+        id={titleId}
+        icon="bag"
+        title="Inventory"
+        hint={`${items.length} item${items.length === 1 ? "" : "s"}`}
+        onClose={onClose}
+        closeLabel="Close inventory"
+      />
+      <div className="grid min-h-[460px] grid-cols-[64px_1fr] md:grid-cols-[64px_1fr_320px] lg:grid-cols-[184px_1fr_320px]">
         {/* Categories */}
         <nav
           aria-label="Inventory categories"
-          className="flex flex-col items-center gap-2 border-r border-gold/30 bg-[#11151f] py-4"
+          className="flex flex-col items-center gap-1 border-r border-line/70 p-2.5 lg:items-stretch lg:p-4"
         >
           {CATEGORIES.map((c) => (
             <button
@@ -353,41 +367,31 @@ export function Inventory({
               }}
               aria-pressed={category === c.id}
               title={c.label}
-              className={`grid h-11 w-11 place-items-center rounded-full text-lg transition ${
+              className={`flex h-11 w-11 items-center justify-center gap-2.5 rounded-xl text-sm font-medium transition lg:w-auto lg:justify-start lg:px-3 ${
                 category === c.id
-                  ? "bg-gold text-ink"
-                  : "text-gold/70 hover:bg-gold/15 hover:text-gold"
+                  ? "bg-gold/15 text-gold"
+                  : "text-muted hover:bg-surface-2 hover:text-text"
               }`}
             >
-              {c.glyph}
+              <Glyph name={c.glyph} className="h-[18px] w-[18px]" />
+              <span className="sr-only lg:not-sr-only">{c.label}</span>
             </button>
           ))}
         </nav>
 
         {/* The grid */}
         <section className="p-5">
-          <div className="flex items-baseline justify-between">
-            <div>
-              <h2 className="font-display text-3xl font-semibold text-gold">Inventory</h2>
-              <p className="text-sm text-gold/70">
-                {CATEGORIES.find((c) => c.id === category)?.label}
-              </p>
-            </div>
-            <p className="text-sm text-gold/80">
-              {items.length} item{items.length === 1 ? "" : "s"}
-            </p>
-          </div>
-          <ul className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+          <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
             {shown.map((it) => (
               <li key={it.id}>
                 <button
                   onClick={() => pick(it.id)}
                   aria-pressed={current?.id === it.id}
                   aria-label={it.name}
-                  className={`relative grid aspect-square w-full place-items-center overflow-hidden rounded-lg border p-2 transition ${
+                  className={`relative grid aspect-square w-full place-items-center overflow-hidden rounded-xl border p-2 transition ${
                     current?.id === it.id
-                      ? "border-gold bg-gold/15 shadow-[0_0_0_2px_rgba(201,162,74,0.35)]"
-                      : "border-gold/30 bg-[#0e1220] hover:border-gold/60"
+                      ? "border-gold bg-gold/15 ring-2 ring-gold/40"
+                      : "border-line/70 bg-surface-2 hover:border-gold"
                   }`}
                 >
                   <div
@@ -400,12 +404,12 @@ export function Inventory({
                     {it.front}
                   </div>
                   {it.count !== undefined && (
-                    <span className="absolute bottom-1 right-1.5 text-sm font-bold text-white drop-shadow">
+                    <span className="absolute bottom-1 right-1 rounded-full bg-text px-1.5 text-[11px] font-bold text-surface">
                       x{it.count}
                     </span>
                   )}
                 </button>
-                <p className="mt-1 truncate text-center text-[11px] text-muted">{it.name}</p>
+                <p className="mt-1 truncate text-center text-xs text-text">{it.name}</p>
               </li>
             ))}
           </ul>
@@ -414,18 +418,9 @@ export function Inventory({
 
         {/* The detail panel */}
         {current && (
-          <aside className="col-span-2 flex flex-col border-t border-gold/30 bg-[#0e1220] p-5 md:col-span-1 md:border-l md:border-t-0">
-            <div className="flex justify-end">
-              <button
-                onClick={onClose}
-                aria-label="Close inventory"
-                className="grid h-9 w-9 place-items-center rounded-full border border-gold/60 text-gold hover:bg-gold/15"
-              >
-                ↩
-              </button>
-            </div>
+          <aside className="col-span-2 flex flex-col border-t border-line/70 bg-surface-2 p-5 md:col-span-1 md:border-l md:border-t-0">
             <div
-              className="mt-2 grid min-h-[210px] place-items-center"
+              className="grid min-h-[210px] place-items-center"
               style={{ perspective: "1000px" }}
             >
               <div
@@ -453,10 +448,8 @@ export function Inventory({
                 {flipped ? current.sides[1] : current.sides[0]}
               </p>
             )}
-            <p className="mt-3 text-[11px] uppercase tracking-widest text-gold/70">
-              {current.kind}
-            </p>
-            <h3 className="font-display text-2xl text-gold">{current.name}</h3>
+            <p className="mt-3 text-[11px] uppercase tracking-widest text-gold">{current.kind}</p>
+            <h3 className="font-display text-2xl text-title">{current.name}</h3>
             <p className="mt-2 text-sm leading-relaxed text-text/90">{current.description}</p>
             <dl className="mt-3 divide-y divide-line/40 border-y border-line/40 text-sm">
               {current.stats.map(([k, v]) => (
@@ -482,12 +475,14 @@ export function Inventory({
                 </button>
               )}
               {current.use && (
-                <button
+                <WorkButton
+                  key={current.id}
+                  working={current.use.working ?? "One moment…"}
                   onClick={current.use.run}
                   className="flex-1 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-ink hover:brightness-110"
                 >
                   {current.use.label}
-                </button>
+                </WorkButton>
               )}
             </div>
           </aside>

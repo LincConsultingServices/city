@@ -4,8 +4,9 @@
 // Paying by card is where the bank meets the rest of the city: the price comes
 // out of your account (with your PIN), the item and the payment land together
 // or not at all, and the line shows up in your passbook as a card payment.
-import { useCallback, useEffect, useState } from "react";
-import { Modal } from "./Modal";
+import { useCallback, useEffect, useId, useState } from "react";
+import { Glyph, type GlyphName } from "./Glyph";
+import { Modal, ModalHeader } from "./Modal";
 import { audio } from "@/framework/audio/audioManager";
 import { api, ApiError } from "@/framework/api";
 import type { ShopItemView } from "@/framework/api";
@@ -17,6 +18,7 @@ import {
   usableCard,
   useBankStore,
 } from "@/framework/bank/bankStore";
+import { WorkButton, WorkingLine } from "@/ui/Working";
 
 const primary =
   "rounded-full bg-gold px-4 py-2 text-sm font-semibold text-ink hover:brightness-110 disabled:opacity-50";
@@ -30,7 +32,16 @@ const CATEGORY: Record<string, string> = {
   PET: "Companion",
 };
 
+const PICTURE: Record<string, { icon: GlyphName; colour: string }> = {
+  SKIN: { icon: "shirt", colour: "bg-[#f5dcc0]" },
+  HAT: { icon: "hat", colour: "bg-[#cfe0f5]" },
+  BACKGROUND: { icon: "picture", colour: "bg-[#d6ead9]" },
+  PET: { icon: "paw", colour: "bg-[#ecdcf0]" },
+};
+
 export function ShopTill({ onClose }: { onClose: () => void }) {
+  const titleId = useId();
+  const cash = useEconomyStore((s) => s.coinBalance);
   const [items, setItems] = useState<ShopItemView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [buying, setBuying] = useState<ShopItemView | null>(null);
@@ -60,34 +71,58 @@ export function ShopTill({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal onClose={onClose} width="lg">
-      <h2 className="font-display text-xl font-semibold text-gold">The Shop</h2>
-      <p className="mt-1 text-sm text-muted">Pay with cash, or with your Meridian debit card.</p>
-      {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
-      {items === null && !error && <p className="mt-4 text-sm text-muted">Opening the till…</p>}
+    <Modal onClose={onClose} width="lg" labelledBy={titleId}>
+      <ModalHeader
+        id={titleId}
+        icon="bag"
+        title="The Shop"
+        hint="Pay with cash, or with your Meridian debit card."
+        onClose={onClose}
+        closeLabel="Leave the shop"
+      />
+      {cash !== null && (
+        <p className="text-right text-sm font-medium text-muted">
+          Cash in your pocket: <span className="tabular-nums text-gold">${cash}</span>
+        </p>
+      )}
+      {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+      {items === null && !error && <WorkingLine className="mt-4">Opening the till…</WorkingLine>}
       {items && (
-        <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+        <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {items.map((it) => (
             <li
               key={it.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-line/60 bg-surface-2/50 p-3"
+              className="flex flex-col items-center gap-2 rounded-2xl border border-line/70 bg-surface p-3 text-center"
             >
-              <div className="min-w-0">
-                <p className="truncate font-semibold text-text">{it.name}</p>
-                <p className="text-xs text-muted">
-                  {CATEGORY[it.category] ?? it.category} ·{" "}
-                  {it.priceCoins === 0 ? "free" : `$${it.priceCoins}`}
+              <div
+                className={`grid h-20 w-full place-items-center rounded-xl text-[#1f2c44]/70 ${
+                  PICTURE[it.category]?.colour ?? "bg-surface-2"
+                } ${it.locked && !it.owned ? "opacity-50" : ""}`}
+              >
+                <Glyph name={PICTURE[it.category]?.icon ?? "bag"} className="h-9 w-9" />
+              </div>
+              <div className="w-full min-w-0 flex-1">
+                <p className="truncate font-semibold text-text" title={it.name}>
+                  {it.name}
                 </p>
+                <p className="text-xs text-muted">{CATEGORY[it.category] ?? it.category}</p>
               </div>
               {it.owned ? (
-                <span className="text-xs uppercase tracking-widest text-muted">Yours</span>
+                <span className="py-2 text-sm font-medium text-success">Yours</span>
               ) : it.locked ? (
-                <span className="text-xs text-muted" title="Earn the badge that unlocks it">
-                  Locked
+                <span
+                  className="flex items-center gap-1.5 py-2 text-xs text-muted"
+                  title="Earn the badge that unlocks it"
+                >
+                  <Glyph name="lock" className="h-3.5 w-3.5" /> Earn its badge first
                 </span>
               ) : (
-                <button className={primary} onClick={() => setBuying(it)}>
-                  Buy
+                <button
+                  className={primary}
+                  onClick={() => setBuying(it)}
+                  aria-label={`Buy ${it.name}, ${it.priceCoins === 0 ? "free" : `$${it.priceCoins}`}`}
+                >
+                  {it.priceCoins === 0 ? "Free" : `Buy · $${it.priceCoins}`}
                 </button>
               )}
             </li>
@@ -159,10 +194,13 @@ function Checkout({ item, onDone }: { item: ShopItemView; onDone: () => void }) 
 
   return (
     <Modal onClose={onDone} width="sm">
-      <h2 className="font-display text-xl font-semibold text-gold">{item.name}</h2>
-      <p className="mt-1 text-sm text-muted">
-        {item.priceCoins === 0 ? "Free" : `$${item.priceCoins}`}
-      </p>
+      <ModalHeader
+        icon={PICTURE[item.category]?.icon ?? "bag"}
+        title={item.name}
+        hint={item.priceCoins === 0 ? "Free" : `$${item.priceCoins}`}
+        onClose={onDone}
+        closeLabel="Back to the shelves"
+      />
 
       {paid ? (
         <>
@@ -178,7 +216,7 @@ function Checkout({ item, onDone }: { item: ShopItemView; onDone: () => void }) 
           {item.priceCoins > 0 && (
             <div className="mt-4 grid gap-2">
               <button
-                className={`rounded-xl border p-3 text-left ${method === "cash" ? "border-gold bg-gold/10" : "border-line/70"}`}
+                className={`rounded-xl border p-3 text-left disabled:opacity-60 ${method === "cash" ? "border-gold bg-gold/10" : "border-line/70"}`}
                 onClick={() => setMethod("cash")}
                 disabled={cash < item.priceCoins}
               >
@@ -189,7 +227,7 @@ function Checkout({ item, onDone }: { item: ShopItemView; onDone: () => void }) 
                 </p>
               </button>
               <button
-                className={`rounded-xl border p-3 text-left ${method === "card" ? "border-gold bg-gold/10" : "border-line/70"}`}
+                className={`rounded-xl border p-3 text-left disabled:opacity-60 ${method === "card" ? "border-gold bg-gold/10" : "border-line/70"}`}
                 onClick={() => setMethod("card")}
                 disabled={!canCard}
               >
@@ -227,13 +265,20 @@ function Checkout({ item, onDone }: { item: ShopItemView; onDone: () => void }) 
             <button className={secondary} onClick={onDone}>
               Back
             </button>
-            <button
+            <WorkButton
+              working={
+                item.priceCoins === 0
+                  ? "Wrapping it up…"
+                  : method === "card"
+                    ? "Checking your card…"
+                    : "Counting your cash…"
+              }
               className={primary}
               disabled={busy || !method || (method === "card" && pin.length !== 4)}
               onClick={pay}
             >
-              {busy ? "Paying…" : item.priceCoins === 0 ? "Take it" : `Pay $${item.priceCoins}`}
-            </button>
+              {item.priceCoins === 0 ? "Take it" : `Pay $${item.priceCoins}`}
+            </WorkButton>
           </div>
         </>
       )}

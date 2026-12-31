@@ -21,6 +21,7 @@ import {
 import type { QuoteMonth, TermDeposit } from "@/framework/api";
 import { BANK_CAST } from "@/ui/characters";
 import { markTried } from "./nextStep";
+import { WorkButton } from "@/ui/Working";
 
 const primary =
   "rounded-full bg-gold px-5 py-2 text-sm font-semibold text-ink hover:brightness-110 disabled:opacity-60";
@@ -416,13 +417,14 @@ export function OpenDeposit({ kind, onClose }: { kind: Kind; onClose: () => void
         <button className={secondary} onClick={onClose}>
           Not now
         </button>
-        <button className={primary} disabled={busy || !last} onClick={submit}>
-          {busy
-            ? "Opening…"
-            : kind === "fd"
-              ? `Lock away $${n || 0}`
-              : `Start saving $${n || 0} a month`}
-        </button>
+        <WorkButton
+          working={kind === "fd" ? "Locking it away…" : "Setting up your savings…"}
+          className={primary}
+          disabled={busy || !last}
+          onClick={submit}
+        >
+          {kind === "fd" ? `Lock away $${n || 0}` : `Start saving $${n || 0} a month`}
+        </WorkButton>
       </div>
     </Modal>
   );
@@ -467,7 +469,8 @@ export function MyDeposits({ onClose }: { onClose: () => void }) {
               <button autoFocus className={secondary} onClick={() => setConfirm(null)}>
                 Keep it running
               </button>
-              <button
+              <WorkButton
+                working="Taking your money out…"
                 className={primary}
                 disabled={busy}
                 onClick={async () => {
@@ -480,7 +483,7 @@ export function MyDeposits({ onClose }: { onClose: () => void }) {
                 }}
               >
                 Take it out now
-              </button>
+              </WorkButton>
             </>
           )}
         </div>

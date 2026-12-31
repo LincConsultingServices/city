@@ -34,6 +34,7 @@ import {
   type ChequeValues,
   type PracticeCheque,
 } from "./cheques";
+import { WorkButton } from "@/ui/Working";
 
 const SIGNATURE_FONT = '"Segoe Script", "Brush Script MT", "Snell Roundhand", cursive';
 const primary =
@@ -291,9 +292,14 @@ export function PayInCheque({
           Not now
         </button>
         {held.length > 0 && (
-          <button className={primary} disabled={busy || !cheque} onClick={payIn}>
-            {busy ? "Paying in…" : dropBox ? "Drop it in the box" : "Hand it to Omar"}
-          </button>
+          <WorkButton
+            working={dropBox ? "Dropping it in…" : "Omar is paying it in…"}
+            className={primary}
+            disabled={busy || !cheque}
+            onClick={payIn}
+          >
+            {dropBox ? "Drop it in the box" : "Hand it to Omar"}
+          </WorkButton>
         )}
       </div>
     </Modal>
@@ -489,9 +495,14 @@ export function CashACheque({ onClose }: { onClose: () => void }) {
         <button className={secondary} onClick={onClose}>
           Not now
         </button>
-        <button className={primary} disabled={busy} onClick={submit}>
-          {busy ? "Omar is checking…" : "Hand the cheque to Omar"}
-        </button>
+        <WorkButton
+          working="Omar is checking…"
+          className={primary}
+          disabled={busy}
+          onClick={submit}
+        >
+          Hand the cheque to Omar
+        </WorkButton>
       </div>
     </Modal>
   );
@@ -553,7 +564,8 @@ export function ChequeBookRequest({ onClose }: { onClose: () => void }) {
             <button className={secondary} onClick={onClose}>
               Not now
             </button>
-            <button
+            <WorkButton
+              working="Omar is getting your cheque book…"
               className={primary}
               disabled={busy}
               onClick={async () => {
@@ -567,7 +579,7 @@ export function ChequeBookRequest({ onClose }: { onClose: () => void }) {
               }}
             >
               Yes, please
-            </button>
+            </WorkButton>
           </>
         ) : (
           <button autoFocus className={primary} onClick={onClose}>

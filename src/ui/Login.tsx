@@ -7,6 +7,7 @@ import {
   type AuthOutcome,
 } from "@/framework/auth/firebase";
 import { isConfigured } from "@/framework/config/appConfig";
+import { Spinner } from "./Working";
 
 // The way into CEO City: sign in, create an account, or get back into one.
 // Accounts are CEO City's own (its own Firebase project). Three modes on one
@@ -40,9 +41,11 @@ export function Login() {
   };
 
   const finish = (res: AuthOutcome) => {
+    // On success AuthProvider moves the app into the city by itself, a moment
+    // later: the button keeps saying so until it does.
+    if (res.ok) return;
     setBusy(null);
-    // On success AuthProvider moves the app into the city by itself.
-    if (!res.ok && res.status !== "cancelled") setError(res.message);
+    if (res.status !== "cancelled") setError(res.message);
   };
 
   async function onSubmit(e: FormEvent) {
@@ -241,19 +244,25 @@ export function Login() {
           <button
             type="submit"
             disabled={busy !== null || !isConfigured()}
-            className="mt-5 w-full rounded-lg bg-gold py-2.5 font-medium text-ink transition hover:brightness-110 disabled:opacity-60"
+            aria-busy={busy === "form" || undefined}
+            className={`mt-5 w-full rounded-lg bg-gold py-2.5 font-medium text-ink transition hover:brightness-110 ${busy === "form" ? "cursor-progress" : "disabled:opacity-60"}`}
           >
-            {busy === "form"
-              ? mode === "reset"
-                ? "Sending…"
-                : mode === "signup"
-                  ? "Creating your account…"
-                  : "Entering…"
-              : mode === "reset"
-                ? "Send reset link"
-                : mode === "signup"
-                  ? "Create account"
-                  : "Enter the city"}
+            {busy === "form" ? (
+              <span className="inline-flex items-center justify-center gap-2">
+                <Spinner />
+                {mode === "reset"
+                  ? "Sending your link…"
+                  : mode === "signup"
+                    ? "Creating your account…"
+                    : "Signing you in…"}
+              </span>
+            ) : mode === "reset" ? (
+              "Send reset link"
+            ) : mode === "signup" ? (
+              "Create account"
+            ) : (
+              "Enter the city"
+            )}
           </button>
 
           {mode !== "reset" && (
@@ -267,9 +276,10 @@ export function Login() {
                 type="button"
                 onClick={() => void google()}
                 disabled={busy !== null || !isConfigured()}
-                className="flex w-full items-center justify-center gap-2 rounded-lg border border-line/80 bg-surface-2 py-2.5 text-sm text-text transition hover:border-gold/60 disabled:opacity-60"
+                aria-busy={busy === "google" || undefined}
+                className={`flex w-full items-center justify-center gap-2 rounded-lg border border-line/80 bg-surface-2 py-2.5 text-sm text-text transition hover:border-gold/60 ${busy === "google" ? "cursor-progress" : "disabled:opacity-60"}`}
               >
-                <GoogleMark />
+                {busy === "google" ? <Spinner /> : <GoogleMark />}
                 {busy === "google" ? "Opening Google…" : "Continue with Google"}
               </button>
             </>

@@ -13,7 +13,8 @@ import { useTruck } from "@/framework/city/foodTruck";
 import { formatHour } from "@/lib/daycycle";
 import { useCountUp } from "./useCountUp";
 import { audio } from "@/framework/audio/audioManager";
-import { Icon } from "./Icon";
+import { Glyph } from "./Glyph";
+import { WorkButton } from "@/ui/Working";
 
 // Persistent minimal HUD (PRD §9.1). Coin balance is server-authoritative; until
 // the economy endpoints land (§21 BE-1) it shows "—" — never fake data. The
@@ -102,11 +103,11 @@ export function Hud({
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
       {/* Top-left: avatar chip */}
-      <div className="pointer-events-auto absolute left-4 top-4 flex items-center gap-2 rounded-full border border-line/70 bg-surface/80 py-1 pl-1 pr-3 backdrop-blur">
+      <div className="pointer-events-auto absolute left-4 top-4 flex items-center gap-2 rounded-full border border-line/70 bg-surface/95 shadow-md shadow-text/10 py-1 pl-1 pr-3 backdrop-blur">
         <div className="grid h-8 w-8 place-items-center rounded-full bg-gold font-semibold text-ink">
           {initial}
         </div>
-        <span className="max-w-[140px] truncate text-sm text-text">{shownName}</span>
+        <span className="max-w-[140px] truncate text-sm font-medium text-text">{shownName}</span>
       </div>
 
       {/* The one thing the city asks of you, under the chip that says who you
@@ -115,9 +116,9 @@ export function Hud({
           already the thing you are doing. */}
       {objective && !panelOpen && (
         <div className="pointer-events-none absolute left-4 top-16 max-w-[min(22rem,60vw)]">
-          <div className="rounded-2xl border border-gold/40 bg-surface/85 px-4 py-2.5 backdrop-blur">
+          <div className="rounded-2xl border border-l-4 border-line/70 border-l-gold bg-surface/95 px-4 py-2.5 shadow-md shadow-text/10 backdrop-blur">
             <p className="text-[11px] uppercase tracking-widest text-muted">{objective.label}</p>
-            <p className="mt-0.5 text-sm leading-relaxed text-text">{objective.line}</p>
+            <p className="mt-0.5 text-sm font-medium leading-relaxed text-text">{objective.line}</p>
             {way && !thereAlready && (
               <button
                 onClick={() => {
@@ -126,7 +127,7 @@ export function Hud({
                   w.setDestination(way);
                   w.requestWalk(true);
                 }}
-                className="pointer-events-auto mt-1 text-sm font-medium text-gold hover:brightness-110"
+                className="pointer-events-auto mt-1 text-sm font-semibold text-gold underline-offset-4 hover:underline"
               >
                 Walk me there
               </button>
@@ -136,20 +137,22 @@ export function Hud({
       )}
 
       {/* Top-right: clock + coins + logout */}
-      <div className="pointer-events-auto absolute right-4 top-4 flex items-center gap-2">
+      <div className="pointer-events-auto absolute right-4 top-4 flex items-center gap-1.5 sm:gap-2">
         <div
-          className="rounded-full border border-line/70 bg-surface/80 px-3 py-1.5 backdrop-blur"
+          className="rounded-full border border-line/70 bg-surface/95 shadow-md shadow-text/10 px-3 py-1.5 backdrop-blur"
           title="City time"
           role="timer"
           aria-label={`City time ${clock}`}
         >
-          <span className="text-sm font-semibold tabular-nums text-text">{clock}</span>
+          <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-text">
+            {clock}
+          </span>
         </div>
         <div className="relative">
           <button
             key={coins ?? "empty"}
             onClick={() => onWallet?.()}
-            className="flex animate-pop-in items-center gap-1.5 rounded-full border border-line/70 bg-surface/80 px-3 py-1.5 backdrop-blur transition hover:border-gold/60"
+            className="flex animate-pop-in items-center gap-1.5 rounded-full border border-line/70 bg-surface/95 shadow-md shadow-text/10 px-3 py-1.5 backdrop-blur transition hover:border-gold/60"
             title={
               coins === null
                 ? "Your wallet isn't connected yet"
@@ -181,7 +184,7 @@ export function Hud({
         {typeof bank === "number" && (
           <div
             key={`bank-${bank}`}
-            className="flex animate-pop-in items-center gap-1.5 rounded-full border border-gold/40 bg-surface/80 px-3 py-1.5 backdrop-blur"
+            className="flex animate-pop-in items-center gap-1.5 rounded-full border border-gold/60 bg-surface/95 px-3 py-1.5 shadow-md shadow-text/10 backdrop-blur"
             title="In your Meridian Bank account"
             aria-label={`Bank balance $${bank}`}
           >
@@ -197,12 +200,12 @@ export function Hud({
             const on = audio.toggle();
             if (on) audio.play("ui_click"); // confirm it works the moment it's on
           }}
-          className="grid h-9 w-9 place-items-center rounded-full border border-line/70 bg-surface/80 text-muted backdrop-blur transition hover:text-text"
+          className="grid h-9 w-9 place-items-center rounded-full border border-line/70 bg-surface/95 shadow-md shadow-text/10 text-muted backdrop-blur transition hover:text-text"
           aria-label={soundOn ? "Mute sound" : "Unmute sound"}
           aria-pressed={soundOn}
           title={soundOn ? "Sound on" : "Sound off"}
         >
-          <Icon name={soundOn ? "audio-on" : "audio-off"} className="h-4 w-4" />
+          <Glyph name={soundOn ? "sound" : "mute"} className="h-[18px] w-[18px]" />
         </button>
         {onInventory && (
           <button
@@ -210,28 +213,11 @@ export function Hud({
               audio.play("ui_open");
               onInventory();
             }}
-            className="flex h-9 items-center gap-1.5 rounded-full border border-line/70 bg-surface/80 px-3 text-sm text-muted backdrop-blur transition hover:border-gold/60 hover:text-text"
+            className="flex h-9 items-center gap-1.5 rounded-full border border-line/70 bg-surface/95 shadow-md shadow-text/10 px-3 text-sm text-muted backdrop-blur transition hover:border-gold/60 hover:text-text"
             aria-label="Inventory"
             title="Inventory (I)"
           >
-            <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden>
-              <path
-                d="M6 7V6a4 4 0 0 1 8 0v1"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-              />
-              <rect
-                x="3.5"
-                y="7"
-                width="13"
-                height="10"
-                rx="2"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-              />
-            </svg>
+            <Glyph name="bag" className="h-[18px] w-[18px]" />
             <span className="hidden sm:inline">Inventory</span>
           </button>
         )}
@@ -241,34 +227,26 @@ export function Hud({
               audio.play("ui_open");
               onOptions();
             }}
-            className="grid h-9 w-9 place-items-center rounded-full border border-line/70 bg-surface/80 text-muted backdrop-blur transition hover:text-text"
+            className="grid h-9 w-9 place-items-center rounded-full border border-line/70 bg-surface/95 shadow-md shadow-text/10 text-muted backdrop-blur transition hover:text-text"
             aria-label="Options"
             title="Options"
           >
-            <GearIcon />
+            <Glyph name="gear" className="h-[18px] w-[18px]" />
           </button>
         )}
         {configured && (
-          <button
-            onClick={() => void signOutUser()}
-            className="rounded-full border border-line/70 bg-surface/80 px-3 py-1.5 text-sm text-muted backdrop-blur hover:text-text"
+          <WorkButton
+            working="Logging out…"
+            onClick={() => signOutUser()}
+            className="flex h-9 items-center gap-1.5 rounded-full border border-line/70 bg-surface/95 shadow-md shadow-text/10 px-3 text-sm text-muted backdrop-blur transition hover:text-text"
+            aria-label="Log out"
+            title="Log out"
           >
-            Log out
-          </button>
+            <Glyph name="leave" className="h-[18px] w-[18px]" />
+            <span className="hidden whitespace-nowrap sm:inline">Log out</span>
+          </WorkButton>
         )}
       </div>
     </div>
-  );
-}
-
-/**
- * A gear. Inline because the icon pack has none; drawn in currentColor so it
- * follows the button's colour exactly like the masked icons beside it.
- */
-function GearIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden fill="currentColor">
-      <path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.3 7.3 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.4l-.4 2.7a7.3 7.3 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .3.2.5.5.5h4c.3 0 .5-.2.5-.4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13ZM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" />
-    </svg>
   );
 }

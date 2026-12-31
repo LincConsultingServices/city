@@ -4,7 +4,16 @@
 // Kenney-sprite city: district ground + street tiles, stacked venue buildings,
 // filler blocks, props (trees/lamps/fountain) and ambient vehicles on road loops.
 import { useEffect, useRef } from "react";
-import { Application, Container, Graphics, Sprite, Text, Texture, type Renderer } from "pixi.js";
+import {
+  Application,
+  Container,
+  Graphics,
+  RenderLayer,
+  Sprite,
+  Text,
+  Texture,
+  type Renderer,
+} from "pixi.js";
 import { mapToWorld, worldToMap, roundCell, TILE_W, TILE_H } from "@/lib/iso";
 import { findPath, type Cell } from "@/lib/pathfinding";
 import { prefersReducedMotion } from "@/lib/motion";
@@ -183,12 +192,14 @@ export function CityCanvas({
       const objectiveMarkers = new Set<Graphics>();
       /** The guide box is pointing at the food truck, which is not a venue. */
       let truckWanted = false;
+      const signs: Container[] = [];
       const windowLights: Container[] = [];
       const venueNodes = new Map<string, Container>();
       for (const v of VENUES) {
         const parts = makeBuilding(v, windowTex);
         actors.addChild(parts.root);
         venueNodes.set(v.id, parts.root);
+        signs.push(parts.sign);
         if (v.interactable) {
           markers.push(parts.marker);
           markerVenues.push(v.id);
@@ -315,6 +326,12 @@ export function CityCanvas({
       vignette.blendMode = "multiply";
       vignette.alpha = 0;
       world.addChild(vignette);
+
+      // The name tags stay children of their buildings (they pop with them) but
+      // draw here, above the night: a white tag multiplied by it goes murky.
+      const signLayer = new RenderLayer();
+      world.addChild(signLayer);
+      signLayer.attach(...signs);
 
       // FX overlay (particles, glows, birds) draws above the y-sorted actors.
       const fx = new Container();
@@ -795,6 +812,8 @@ interface BuildingParts {
   root: Container;
   /** Entrance marker, self-centered so the ticker can pulse its scale. */
   marker: Graphics;
+  /** The name tag; drawn above the night tint so it reads after dark. */
+  sign: Container;
   /** Warm window glow (lit by nightness in the ticker). */
   lights: Container[];
   /** Where steam comes off the roof, from the root. */
@@ -837,12 +856,11 @@ function makeBuilding(v: CityBuilding, windowTex: Texture | null): BuildingParts
 
   // Name sign above the building. Was 14px white text with a 3px stroke (a 21%
   // halo) floating unbacked over tiles — it read as a debug overlay and vanished
-  // over light ground. Now a backed plate with the halo dropped to a hairline.
+  // over light ground. Now a white tag, the same as the menus and the map.
   const label = new Text({
     text: v.displayName,
     style: {
-      fill: 0xf3f6fb,
-      stroke: { color: 0x0f121a, width: 1 },
+      fill: 0x1f2c44,
       fontFamily: "Outfit, sans-serif",
       fontSize: 17,
       fontWeight: "600",
@@ -862,9 +880,9 @@ function makeBuilding(v: CityBuilding, windowTex: Texture | null): BuildingParts
   const plateH = label.height + padY * 2;
   const plate = new Graphics();
   plate
-    .roundRect(-plateW / 2, -plateH, plateW, plateH, 7)
-    .fill({ color: 0x11151f, alpha: 0.82 })
-    .stroke({ color: 0xe2be78, alpha: v.interactable ? 0.5 : 0.22, width: 1 });
+    .roundRect(-plateW / 2, -plateH, plateW, plateH, 10)
+    .fill({ color: 0xffffff, alpha: 0.96 })
+    .stroke({ color: v.interactable ? 0xe0a63c : 0xb9c6d6, width: 1.5 });
   sign.addChild(plate);
   label.position.set(lockW / 2, -padY);
   sign.addChild(label);
@@ -876,7 +894,7 @@ function makeBuilding(v: CityBuilding, windowTex: Texture | null): BuildingParts
     lock.anchor.set(0.5);
     lock.width = 11;
     lock.height = 11;
-    lock.tint = 0xc7cedb;
+    lock.tint = 0x4c5b74;
     lock.position.set(-plateW / 2 + padX + 4, -plateH / 2);
     sign.addChild(lock);
   }
@@ -915,7 +933,7 @@ function makeBuilding(v: CityBuilding, windowTex: Texture | null): BuildingParts
   marker.position.set(mx, my);
   c.addChild(marker);
 
-  return { root: c, marker, lights, steam: landmark?.steam };
+  return { root: c, marker, sign, lights, steam: landmark?.steam };
 }
 
 /** Compose a building visual scaled to its footprint, positioned at the footprint's

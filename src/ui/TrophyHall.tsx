@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/framework/api";
 import type { EarnedBadge, CompetencyProfile } from "@/framework/api/schemas";
 import { Icon, type IconName } from "./Icon";
-import { Modal } from "./Modal";
+import { Modal, ModalHeader } from "./Modal";
 import { Evaluation } from "./Evaluation";
+import { WorkingLine } from "@/ui/Working";
 
 // Trophy Hall (PRD §9.4) — the first F2 surface that needs NO new backend work:
 // GET /api/v1/badges and GET /api/v1/profile are both live. Earned badges stand
@@ -26,27 +27,21 @@ export function TrophyHall({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal onClose={onClose} width="lg">
-      <div className="flex items-start justify-between">
-        <div>
-          <h2 className="font-display text-3xl font-semibold text-gold">Trophy Hall</h2>
-          <p className="mt-1 text-xs text-muted">
-            {badges.length > 0
-              ? `${badges.length} badge${badges.length === 1 ? "" : "s"} earned`
-              : "Your shelves are waiting"}
-          </p>
-        </div>
-        <button
-          onClick={onClose}
-          className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-text"
-          aria-label="Leave"
-        >
-          <Icon name="cross" className="h-3.5 w-3.5" />
-        </button>
-      </div>
+      <ModalHeader
+        icon="trophy"
+        title="Trophy Hall"
+        hint={
+          badges.length > 0
+            ? `${badges.length} badge${badges.length === 1 ? "" : "s"} earned`
+            : "Your shelves are waiting"
+        }
+        onClose={onClose}
+        closeLabel="Leave"
+      />
 
       {/* ── Shelves ─────────────────────────────────────────────────────── */}
-      <section className="mt-5">
-        {badgesQ.isLoading && <p className="text-sm text-muted">Opening the cabinet…</p>}
+      <section>
+        {badgesQ.isLoading && <WorkingLine>Opening the cabinet…</WorkingLine>}
         {badgesQ.isError && (
           <p className="text-sm text-danger">
             {badgesQ.error instanceof ApiError
@@ -64,7 +59,8 @@ export function TrophyHall({ onClose }: { onClose: () => void }) {
           ) : (
             <EmptyShelf />
           ))}
-        <div className="mt-3 h-1 rounded-full bg-gradient-to-r from-transparent via-line to-transparent" />
+        {/* The shelf they stand on. */}
+        <div className="mt-3 h-2.5 rounded-sm bg-[#d9b27c] shadow-md shadow-text/10" />
       </section>
 
       {/* ── Progress board ──────────────────────────────────────────────── */}
@@ -72,7 +68,7 @@ export function TrophyHall({ onClose }: { onClose: () => void }) {
         <h3 className="font-display text-lg font-semibold text-text">Progress board</h3>
         <p className="text-xs text-muted">Where you stand in each competency.</p>
         <div className="mt-3 space-y-1.5">
-          {profileQ.isLoading && <p className="text-sm text-muted">Reading the board…</p>}
+          {profileQ.isLoading && <WorkingLine>Reading the board…</WorkingLine>}
           {profileQ.isError && (
             <p className="text-sm text-danger">
               {profileQ.error instanceof ApiError
@@ -103,7 +99,7 @@ export function TrophyHall({ onClose }: { onClose: () => void }) {
 const TIER_STYLE: Record<string, string> = {
   GOLD: "border-gold/70 bg-gold/10 text-gold",
   SILVER: "border-muted/60 bg-muted/10 text-text",
-  BRONZE: "border-[#b06a2c]/70 bg-[#b06a2c]/10 text-[#d08a4c]",
+  BRONZE: "border-[#b06a2c]/70 bg-[#b06a2c]/10 text-[#8f5220]",
   META: "border-accent/70 bg-accent/10 text-accent",
 };
 
@@ -123,11 +119,11 @@ function Trophy({ badge }: { badge: EarnedBadge }) {
     <div className={"rounded-xl border p-3 text-center " + style} title={badge.description ?? ""}>
       <Icon name={TIER_ICON[tier] ?? "medal"} className="mx-auto h-7 w-7" />
       <p className="mt-1 text-sm font-semibold leading-tight">{badge.name}</p>
-      <p className="mt-0.5 text-[11px] opacity-70">
+      <p className="mt-0.5 text-[11px] text-muted">
         {[badge.competencyCode, badge.level].filter(Boolean).join(" · ") || tier || "Badge"}
       </p>
       {awarded && !isNaN(awarded.getTime()) && (
-        <p className="mt-1 text-[10px] opacity-60">{awarded.toLocaleDateString()}</p>
+        <p className="mt-1 text-[11px] text-muted">{awarded.toLocaleDateString()}</p>
       )}
     </div>
   );
@@ -144,7 +140,7 @@ function EmptyShelf() {
           >
             <Icon
               name={["trophy", "medal", "medal-alt"][i] as IconName}
-              className="h-7 w-7 opacity-20"
+              className="h-7 w-7 text-muted/40"
             />
           </div>
         ))}

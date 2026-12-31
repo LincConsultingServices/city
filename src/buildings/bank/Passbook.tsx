@@ -17,6 +17,7 @@ import type { StatementLine } from "@/framework/api";
 import { BankCardArt } from "./AccountOpening";
 import { lineWhen } from "./bankTime";
 import { useState } from "react";
+import { WorkButton } from "@/ui/Working";
 
 const KIND: Record<string, string> = {
   open: "Account opened",
@@ -269,7 +270,8 @@ export function CloseAccount({ onClose }: { onClose: () => void }) {
         >
           Keep my account
         </button>
-        <button
+        <WorkButton
+          working="Closing your account…"
           disabled={busy}
           onClick={async () => {
             try {
@@ -281,8 +283,8 @@ export function CloseAccount({ onClose }: { onClose: () => void }) {
           }}
           className="rounded-full bg-red-400/90 px-4 py-2 text-sm font-semibold text-ink hover:brightness-110 disabled:opacity-60"
         >
-          {busy ? "Closing…" : "Close the account"}
-        </button>
+          Close the account
+        </WorkButton>
       </div>
     </Modal>
   );

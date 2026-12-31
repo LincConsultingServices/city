@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 const signIn = vi.fn();
 const signUp = vi.fn();
@@ -29,6 +29,19 @@ describe("the CEO City sign-in screen", () => {
     type("Password", "secret1");
     fireEvent.click(screen.getByRole("button", { name: "Enter the city" }));
     await waitFor(() => expect(signIn).toHaveBeenCalledWith("asha@example.com", "secret1", true));
+  });
+
+  it("says it is signing you in, and keeps saying so until the city opens", async () => {
+    let answer!: (r: { ok: boolean }) => void;
+    signIn.mockReturnValue(new Promise((res) => (answer = res)));
+    render(<Login />);
+    type("Email", "asha@example.com");
+    type("Password", "secret1");
+    fireEvent.click(screen.getByRole("button", { name: "Enter the city" }));
+    const button = await screen.findByRole("button", { name: "Signing you in…" });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    await act(async () => answer({ ok: true }));
+    expect(screen.getByRole("button", { name: "Signing you in…" })).toBeInTheDocument();
   });
 
   it("shows why a sign-in failed", async () => {

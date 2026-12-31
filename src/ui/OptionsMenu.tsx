@@ -7,15 +7,17 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { audio, type AudioSettings } from "@/framework/audio/audioManager";
 import { useSettings } from "@/framework/settings";
 import { SaveGames } from "./SaveGames";
+import { Switch } from "./Switch";
 import { useWorldStore } from "@/world/worldStore";
-import { Modal, ModalClose } from "./Modal";
+import { Glyph, type GlyphName } from "./Glyph";
+import { Modal, ModalHeader } from "./Modal";
 
 type Section = "audio" | "map" | "save";
 
-const SECTIONS: Array<{ id: Section; label: string }> = [
-  { id: "audio", label: "Audio" },
-  { id: "map", label: "Map" },
-  { id: "save", label: "Game save" },
+const SECTIONS: Array<{ id: Section; label: string; icon: GlyphName }> = [
+  { id: "audio", label: "Audio", icon: "sound" },
+  { id: "map", label: "Map", icon: "map" },
+  { id: "save", label: "Game save", icon: "save" },
 ];
 
 export function OptionsMenu({
@@ -30,18 +32,13 @@ export function OptionsMenu({
   const titleId = useId();
 
   return (
-    <Modal onClose={onClose} width="lg" labelledBy={titleId} className="!p-0">
-      <div className="flex items-center justify-between border-b border-line/60 px-6 py-4">
-        <h2 id={titleId} className="font-display text-xl font-semibold text-gold">
-          Options
-        </h2>
-        <ModalClose onClose={onClose} />
-      </div>
+    <Modal onClose={onClose} width="lg" labelledBy={titleId} className="!max-w-4xl !p-0">
+      <ModalHeader flush id={titleId} icon="gear" title="Options" onClose={onClose} />
 
       <div className="flex flex-col sm:flex-row">
         <nav
           aria-label="Options sections"
-          className="flex gap-1 border-b border-line/60 p-3 sm:w-44 sm:flex-col sm:border-b-0 sm:border-r"
+          className="flex gap-1 border-b border-line/60 p-3 sm:w-48 sm:shrink-0 sm:flex-col sm:border-b-0 sm:border-r"
         >
           {SECTIONS.map((s) => (
             <button
@@ -51,18 +48,19 @@ export function OptionsMenu({
                 setSection(s.id);
               }}
               aria-current={section === s.id ? "page" : undefined}
-              className={`rounded-lg px-3 py-2 text-left text-sm transition ${
+              className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition ${
                 section === s.id
                   ? "bg-gold/15 text-gold"
                   : "text-muted hover:bg-surface-2 hover:text-text"
               }`}
             >
+              <Glyph name={s.icon} className="h-[18px] w-[18px]" />
               {s.label}
             </button>
           ))}
         </nav>
 
-        <div className="min-h-[18rem] flex-1 p-6">
+        <div className="min-h-[21rem] min-w-0 flex-1 p-6">
           {section === "audio" && <AudioSection />}
           {section === "map" && <MapSection onOpenMap={onOpenMap} />}
           {section === "save" && <SaveGames />}
@@ -210,37 +208,6 @@ function Row({
   );
 }
 
-function Switch({
-  label,
-  on,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  on: boolean;
-  disabled?: boolean;
-  onChange: (on: boolean) => void;
-}) {
-  return (
-    <button
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!on)}
-      className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition disabled:cursor-not-allowed ${
-        on ? "border-gold/70 bg-gold/80" : "border-line bg-surface-2"
-      }`}
-    >
-      <span
-        className={`absolute top-0.5 h-[18px] w-[18px] rounded-full bg-text shadow transition-all ${
-          on ? "left-[22px] bg-ink" : "left-0.5"
-        }`}
-      />
-    </button>
-  );
-}
-
 function Slider({
   label,
   value,
@@ -274,7 +241,11 @@ function Slider({
         onChange={(e) => onChange(Number(e.target.value) / 100)}
         onPointerUp={onCommit}
         onKeyUp={onCommit}
-        className="mt-2 w-full cursor-pointer accent-[#e2be78] disabled:cursor-not-allowed"
+        className="mt-3 w-full disabled:cursor-not-allowed"
+        // The part already turned up is filled, so the level reads at a glance.
+        style={{
+          background: `linear-gradient(90deg, rgb(var(--c-gold)) ${Math.round(value * 100)}%, rgb(var(--c-line)) 0)`,
+        }}
       />
     </div>
   );

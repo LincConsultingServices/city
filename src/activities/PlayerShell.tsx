@@ -13,7 +13,8 @@ import { SortOrderRenderer } from "./renderers/SortOrderRenderer";
 import { BudgetRenderer } from "./renderers/BudgetRenderer";
 import { DecisionTreeRenderer } from "./renderers/DecisionTreeRenderer";
 import { Icon } from "@/ui/Icon";
-import { Modal } from "@/ui/Modal";
+import { Modal, ModalClose } from "@/ui/Modal";
+import { WorkButton } from "@/ui/Working";
 
 /**
  * Content kinds that run under the SILENT-TIER contract (docs/maison.md §11):
@@ -125,13 +126,7 @@ export function PlayerShell({
             {venueName} · {kindOf(activity.activityType)}
           </p>
         </div>
-        <button
-          onClick={onClose}
-          className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-text"
-          aria-label="Quit"
-        >
-          <Icon name="cross" className="h-3.5 w-3.5" />
-        </button>
+        <ModalClose onClose={onClose} label="Quit" />
       </div>
 
       <div className="py-5">{body}</div>
@@ -139,13 +134,14 @@ export function PlayerShell({
       {!response && !unscored && (
         <div className="flex items-center justify-between border-t border-line pt-3">
           {error ? <span className="text-sm text-danger">{error}</span> : <span />}
-          <button
+          <WorkButton
+            working="Handing it in…"
             onClick={onSubmit}
             disabled={!result || submitting}
             className="rounded-lg bg-gold px-5 py-2 font-medium text-ink transition hover:brightness-110 disabled:opacity-50"
           >
-            {submitting ? "Submitting…" : "Submit"}
-          </button>
+            Submit
+          </WorkButton>
         </div>
       )}
     </Modal>

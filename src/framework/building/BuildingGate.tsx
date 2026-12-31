@@ -1,5 +1,6 @@
 import { Suspense, lazy, useMemo } from "react";
 import type { BuildingManifest } from "./manifest";
+import { WorkingLine } from "@/ui/Working";
 
 // Generic building-interior mount (PRD §7.2: "lazy-load interior module (or
 // overlay)"). Any manifest with a non-null `interior` gets lazy-loaded and
@@ -20,16 +21,16 @@ export function BuildingGate({
   if (!Interior) return null; // overlay mode: the caller renders its own panel
 
   return (
-    <Suspense fallback={<EnteringOverlay />}>
+    <Suspense fallback={<EnteringOverlay name={manifest.displayName} />}>
       <Interior manifest={manifest} onExit={onExit} />
     </Suspense>
   );
 }
 
-function EnteringOverlay() {
+function EnteringOverlay({ name }: { name: string }) {
   return (
-    <div className="absolute inset-0 z-20 grid place-items-center bg-ink">
-      <p className="text-sm text-muted">Entering…</p>
+    <div className="absolute inset-0 z-20 grid place-items-center bg-surface-2">
+      <WorkingLine>Going into {name}…</WorkingLine>
     </div>
   );
 }

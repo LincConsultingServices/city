@@ -34,17 +34,19 @@ export function PhaseHistory({ onClose }: { onClose: () => void }) {
   // that registered first wins, which was the room walking the player out.
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-ink/60 p-4 backdrop-blur-sm">
+    <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-scrim/50 p-4 backdrop-blur-sm">
       <div
         role="dialog"
         aria-modal="true"
         aria-label="What you have answered so far"
-        className="animate-slide-up flex max-h-[min(44rem,92vh)] w-[min(42rem,100%)] flex-col rounded-2xl border border-line/70 bg-surface/95 shadow-2xl"
+        className="animate-slide-up flex max-h-[min(44rem,92vh)] w-[min(42rem,100%)] flex-col rounded-2xl border border-line bg-surface text-text shadow-2xl"
       >
         <header className="flex items-start justify-between gap-4 border-b border-line/50 px-6 py-4">
           <div>
             <p className="text-xs uppercase tracking-widest text-muted">Your career so far</p>
-            <p className="mt-1 font-display text-lg text-text">What you have answered</p>
+            <p className="mt-1 font-display text-xl font-semibold text-title">
+              What you have answered
+            </p>
           </div>
           {/*
             The same close affordance every other panel in the building uses —
@@ -98,7 +100,7 @@ export function PhaseHistory({ onClose }: { onClose: () => void }) {
                       {phase.questions.map((q) => (
                         <div key={q.unitId}>
                           {q.title && (
-                            <p className="text-[11px] uppercase tracking-widest text-gold/80">
+                            <p className="text-[11px] uppercase tracking-widest text-gold">
                               {q.title}
                             </p>
                           )}
@@ -117,7 +119,7 @@ export function PhaseHistory({ onClose }: { onClose: () => void }) {
                       {phase.feedback && (
                         <div className="rounded-lg bg-surface/60 p-3">
                           {phase.band && (
-                            <p className="text-[11px] uppercase tracking-widest text-gold/80">
+                            <p className="text-[11px] uppercase tracking-widest text-gold">
                               {phase.band}
                             </p>
                           )}

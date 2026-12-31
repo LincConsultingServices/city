@@ -56,7 +56,7 @@ export function Waiting({
     <div
       role="status"
       aria-live="polite"
-      className={`pointer-events-auto absolute inset-0 grid animate-fade-in place-items-center bg-ink/80 backdrop-blur-sm ${className}`}
+      className={`pointer-events-auto absolute inset-0 grid animate-fade-in place-items-center bg-surface/85 backdrop-blur-sm ${className}`}
     >
       <div className="flex flex-col items-center gap-5">
         <Cup />

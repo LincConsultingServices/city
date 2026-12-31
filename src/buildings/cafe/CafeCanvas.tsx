@@ -730,9 +730,10 @@ export function CafeCanvas({
         })();
         marker.update(elapsed, next?.at ?? null, next?.name ?? "");
         crew.update(dt, curCell, without(shift.tillYours ? CREW_OFF_TILL : CREW_IDS), shift.still);
-        const { consequence, reaction } = useJourneyStore.getState();
+        const { consequence, reaction, thinking } = useJourneyStore.getState();
         // Only over the person it belongs to: Tomas may have brought it to you
         // and Priya be the one with something to say.
+        // And not while they are still thinking about it: the face is the answer.
         const theirs = !reaction?.who || reaction.who === shift.due?.who;
         walkIn.update(
           dt,
@@ -741,7 +742,7 @@ export function CafeCanvas({
             arrive: (key) => useRoomStore.getState().setCustomerAtTill(key),
             bell: ringBell,
           },
-          consequence !== null && reaction && theirs ? reaction.mood : null,
+          consequence !== null && !thinking && reaction && theirs ? reaction.mood : null,
         );
         customers.update(dt, useRoomStore.getState().world, {
           closed: shift.doorShut,

@@ -28,32 +28,35 @@ import {
 import { useWorldStore } from "@/world/worldStore";
 import { destinationAt, isPlace, placesToGo, routeTo, type Destination } from "@/world/navigation";
 import { audio } from "@/framework/audio/audioManager";
+import { ModalHeader } from "./Modal";
 
 const SPAN = GRID_W + GRID_H;
 
 const COLORS = {
-  void: "#151a24",
-  road: "#5b6270",
-  roadLine: "#7a8190",
-  park: "#8fb978",
-  tree: "#5e8f4f",
-  filler: "#8a8173",
-  fillerTop: "#a39a8b",
-  venue: "#e2be78",
-  venueEdge: "#8a6a2a",
-  you: "#3d78d8",
-  mark: "#ffc65c",
-  ink: "#1d1a14",
+  void: "#dcecf6",
+  road: "#929cad",
+  park: "#a9d18b",
+  tree: "#79ad62",
+  filler: "#c3b9a8",
+  fillerTop: "#cfc6b7",
+  venue: "#e3b765",
+  venueRight: "#c89a45",
+  venueTop: "#fffaf0",
+  door: "#b07a12",
+  you: "#2f7de0",
+  mark: "#e08a1e",
+  ink: "#4a2c06",
+  label: "#1f2c44",
 } as const;
 
 /** A soft ground colour per district, so the quarters read apart at a glance. */
 const GROUND: Record<District, string> = {
-  downtown: "#cbc3b4",
-  market: "#d6c7a6",
-  campus: "#b9caa0",
-  tech: "#bcc6cf",
-  industrial: "#bdb5a8",
-  civic: "#c3cfae",
+  downtown: "#e3dfd3",
+  market: "#f0dcb4",
+  campus: "#cfe3b8",
+  tech: "#cfdcec",
+  industrial: "#ddd0c3",
+  civic: "#d6e6c2",
 };
 
 // ── Projection ───────────────────────────────────────────────────────────────
@@ -92,8 +95,150 @@ const blockedBy = (() => {
   return { filler, venue, tree };
 })();
 
+/**
+ * A venue standing on its plot: a small block with a pale roof. The Café and
+ * the bank look like themselves instead — a cup on the roof, a row of columns —
+ * so the two places a new player needs are found without reading a word.
+ */
+function drawVenue(ctx: CanvasRenderingContext2D, v: (typeof VENUES)[number], s: number): void {
+  const xs = v.footprintTiles.map((t) => t.x);
+  const ys = v.footprintTiles.map((t) => t.y);
+  const x0 = Math.min(...xs) - 0.5;
+  const y0 = Math.min(...ys) - 0.5;
+  const x1 = Math.max(...xs) + 0.5;
+  const y1 = Math.max(...ys) + 0.5;
+  const cafe = v.kind === "cafe";
+  const bank = v.kind === "bank";
+  const h = s * (bank ? 2.6 : 2);
+  const at = (x: number, y: number, up: number): [number, number] => {
+    const { px, py } = project(x, y, s);
+    return [px, py - up];
+  };
+  const face = (points: [number, number][], fill: string) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.closePath();
+    ctx.fill();
+  };
+  const [left, right, top] = cafe
+    ? ["#2f7356", "#c27a55", "#faf0da"]
+    : bank
+      ? ["#f7f2e6", "#cfc8b9", "#5b7391"]
+      : [COLORS.venue, COLORS.venueRight, COLORS.venueTop];
+  face([at(x0, y1, h), at(x1, y1, h), at(x1, y1, 0), at(x0, y1, 0)], left);
+  face([at(x1, y0, h), at(x1, y1, h), at(x1, y1, 0), at(x1, y0, 0)], right);
+  face([at(x0, y0, h), at(x1, y0, h), at(x1, y1, h), at(x0, y1, h)], top);
+
+  if (bank) {
+    ctx.strokeStyle = "#7f8ea6";
+    ctx.lineWidth = Math.max(1, s * 0.28);
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const x = x0 + ((i + 0.5) / 5) * (x1 - x0);
+      ctx.moveTo(...at(x, y1, h * 0.92));
+      ctx.lineTo(...at(x, y1, h * 0.06));
+    }
+    ctx.stroke();
+  }
+  if (cafe) {
+    const [cx, cy] = at((x0 + x1) / 2, (y0 + y1) / 2, h);
+    const r = s * 0.95;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#2f7356";
+    ctx.lineWidth = Math.max(1, s * 0.22);
+    ctx.beginPath();
+    ctx.arc(cx + r, cy - r * 0.7, r * 0.42, -Math.PI / 2, Math.PI / 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - r, cy - r * 1.3);
+    ctx.lineTo(cx + r, cy - r * 1.3);
+    ctx.lineTo(cx + r * 0.6, cy + r * 0.2);
+    ctx.lineTo(cx - r * 0.6, cy + r * 0.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#5d3821";
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - r * 1.3, r, r * 0.32, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const overlap = (a: Box, b: Box): number =>
+  Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
+  Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+
+/**
+ * Every place's name on a white tag, none of them over another. Each tag takes
+ * the first spot that is clear — under its building, a line lower, over it, then to a side —
+ * because some places are next-door neighbours and one fixed spot hides a name.
+ * `marks` (you, and your marker) are kept clear as well.
+ */
+function drawLabels(
+  ctx: CanvasRenderingContext2D,
+  s: number,
+  width: number,
+  marks: readonly Cell[],
+): void {
+  const size = Math.max(10, Math.min(14, Math.round(s * 2.5)));
+  ctx.font = `600 ${size}px Outfit, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const h = size + 8;
+  const places = VENUES.filter(isPlace).map((v) => {
+    const n = v.footprintTiles.length;
+    const { px, py } = project(
+      v.footprintTiles.reduce((a, t) => a + t.x, 0) / n,
+      v.footprintTiles.reduce((a, t) => a + t.y, 0) / n,
+      s,
+    );
+    return { v, px, py, body: { x: px - s * 2.4, y: py - s * 4, w: s * 4.8, h: s * 5.6 } };
+  });
+  const taken: Box[] = marks.map((m) => {
+    const { px, py } = project(m.x, m.y, s);
+    return { x: px - s * 1.6, y: py - s * 2, w: s * 3.2, h: s * 3 };
+  });
+  for (const p of places) {
+    const w = ctx.measureText(p.v.displayName).width + 16;
+    const spots = [
+      { x: p.px, y: p.py + s * 1.6 + h / 2 },
+      { x: p.px, y: p.py + s * 1.6 + h * 1.6 },
+      { x: p.px, y: p.py - s * 4 - h / 2 },
+      { x: p.px + s * 2.6 + w / 2, y: p.py - s },
+      { x: p.px - s * 2.6 - w / 2, y: p.py - s },
+    ].map((c) => ({
+      x: Math.min(width - w - 2, Math.max(2, c.x - w / 2)),
+      y: Math.min(width / 2 - h - 2, Math.max(2, c.y - h / 2)),
+      w,
+      h,
+    }));
+    const cost = (b: Box) =>
+      taken.reduce((sum, t) => sum + overlap(b, t) * 4, 0) +
+      places.reduce((sum, o) => (o === p ? sum : sum + overlap(b, o.body)), 0);
+    const box = spots.reduce((best, b) => (cost(b) < cost(best) ? b : best));
+    taken.push(box);
+    const landmark = p.v.kind === "cafe" || p.v.kind === "bank";
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = landmark ? "#e0a63c" : "#b9c6d6";
+    ctx.lineWidth = landmark ? 2 : 1;
+    ctx.beginPath();
+    ctx.roundRect(box.x, box.y, box.w, box.h, h / 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = COLORS.label;
+    ctx.fillText(p.v.displayName, box.x + w / 2, box.y + h / 2 + 0.5);
+  }
+}
+
 /** The city without anyone in it. Baked once per size. */
-function bakeCity(width: number, dpr: number, labels: boolean): HTMLCanvasElement {
+function bakeCity(width: number, dpr: number): HTMLCanvasElement {
   const s = width / SPAN;
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * dpr);
@@ -123,40 +268,25 @@ function bakeCity(width: number, dpr: number, labels: boolean): HTMLCanvasElemen
     }
   }
 
-  // Venues on top, gold, with an edge so they stand off the blocks around them.
-  for (const v of VENUES) {
-    for (const t of v.footprintTiles) {
-      ctx.fillStyle = isPlace(v) ? COLORS.venue : COLORS.fillerTop;
-      diamond(ctx, t.x, t.y, s, 0.98);
-      ctx.fill();
-    }
+  // Venues on top, back to front, each with its door marked on the ground.
+  const byDepth = [...VENUES].sort(
+    (a, b) => a.entranceTile.x + a.entranceTile.y - (b.entranceTile.x + b.entranceTile.y),
+  );
+  for (const v of byDepth) {
     if (isPlace(v)) {
-      ctx.fillStyle = COLORS.venueEdge;
-      diamond(ctx, v.entranceTile.x, v.entranceTile.y, s, 0.45);
+      ctx.fillStyle = COLORS.door;
+      diamond(ctx, v.entranceTile.x, v.entranceTile.y, s, 0.55);
       ctx.fill();
+      drawVenue(ctx, v, s);
+    } else {
+      ctx.fillStyle = COLORS.fillerTop;
+      for (const t of v.footprintTiles) {
+        diamond(ctx, t.x, t.y, s, 0.98);
+        ctx.fill();
+      }
     }
   }
 
-  if (labels) {
-    ctx.font = `600 ${Math.max(10, Math.round(s * 1.15))}px Outfit, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    for (const v of VENUES) {
-      if (!isPlace(v)) continue;
-      const cx = v.footprintTiles.reduce((a, t) => a + t.x, 0) / v.footprintTiles.length;
-      const cy = v.footprintTiles.reduce((a, t) => a + t.y, 0) / v.footprintTiles.length;
-      const { px, py } = project(cx, cy, s);
-      const text = v.displayName;
-      const w = ctx.measureText(text).width + 10;
-      const h = Math.max(14, s * 1.6);
-      ctx.fillStyle = "rgba(21,26,36,0.82)";
-      ctx.beginPath();
-      ctx.roundRect(px - w / 2, py - s * 1.6 - h / 2, w, h, 4);
-      ctx.fill();
-      ctx.fillStyle = "#f3eadb";
-      ctx.fillText(text, px, py - s * 1.6);
-    }
-  }
   return canvas;
 }
 
@@ -170,6 +300,7 @@ function drawLive(
   dest: Destination | null,
   route: readonly Cell[],
   hover: Destination | null,
+  labels: boolean,
 ): void {
   const s = width / SPAN;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -178,10 +309,11 @@ function drawLive(
   ctx.scale(dpr, dpr);
 
   drawRoute(ctx, route, s);
+  if (labels) drawLabels(ctx, s, width, dest ? [you, dest.cell] : [you]);
 
   if (hover && (!dest || hover.cell.x !== dest.cell.x || hover.cell.y !== dest.cell.y)) {
     const { px, py } = project(hover.cell.x, hover.cell.y, s);
-    ctx.strokeStyle = "rgba(255,198,92,0.7)";
+    ctx.strokeStyle = "rgba(176,96,12,0.85)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.ellipse(px, py, s * 1.2, s * 0.6, 0, 0, Math.PI * 2);
@@ -296,8 +428,8 @@ function drawRadar(
 
   // Soften the rim, so the map fades into its frame rather than being cut off.
   const fade = ctx.createRadialGradient(R, R, R * 0.62, R, R, R);
-  fade.addColorStop(0, "rgba(21,26,36,0)");
-  fade.addColorStop(1, "rgba(21,26,36,0.55)");
+  fade.addColorStop(0, "rgba(255,255,255,0)");
+  fade.addColorStop(1, "rgba(255,255,255,0.4)");
   ctx.fillStyle = fade;
   ctx.fillRect(0, 0, RADAR_D, RADAR_D);
   ctx.restore();
@@ -338,7 +470,7 @@ function RadarCanvas({
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const dpr = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
-  const city = useMemo(() => bakeCity(SPAN * RADAR_S, dpr, false), [dpr]);
+  const city = useMemo(() => bakeCity(SPAN * RADAR_S, dpr), [dpr]);
   const shown = useRef<{ px: number; py: number } | null>(null);
   const live = useRef({ dest, route });
   live.current = { dest, route };
@@ -402,20 +534,20 @@ export function Minimap({
               audio.play("ui_open");
               onOpen();
             }}
-            className="group pointer-events-auto relative rounded-full border-2 border-line/80 bg-surface/80 p-[3px] shadow-xl backdrop-blur transition hover:border-gold/70"
+            className="group pointer-events-auto relative rounded-full border border-line bg-surface p-[6px] shadow-xl backdrop-blur transition hover:border-gold/70"
             aria-label="Open the city map"
             title="Open the map (M)"
           >
             <RadarCanvas you={you} dest={dest} route={route} />
-            {/* A thin gold inner rim, the HUD's accent, so the map has a frame. */}
-            <span className="pointer-events-none absolute inset-[3px] rounded-full ring-1 ring-inset ring-gold/30" />
-            <span className="pointer-events-none absolute -right-0.5 -top-0.5 rounded-full border border-line/70 bg-surface/95 px-1.5 py-0.5 text-[10px] text-muted transition group-hover:text-text">
+            {/* A thin inner rim, so the map sits in its frame. */}
+            <span className="pointer-events-none absolute inset-[6px] rounded-full ring-1 ring-inset ring-text/15" />
+            <span className="pointer-events-none absolute -right-0.5 -top-0.5 rounded-full border border-line bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-text shadow transition group-hover:text-text">
               M
             </span>
           </button>
           {dest && (
-            <span className="max-w-[11rem] truncate rounded-full border border-line/70 bg-surface/85 px-2.5 py-0.5 text-[11px] text-muted backdrop-blur">
-              To <span className="text-gold">{dest.label}</span>
+            <span className="max-w-[11rem] truncate rounded-full border border-line/70 bg-surface/95 px-2.5 py-0.5 text-[11px] text-muted shadow-md shadow-text/10">
+              To <span className="font-medium text-gold">{dest.label}</span>
             </span>
           )}
         </div>
@@ -470,30 +602,23 @@ function MapPanel({
 
   return (
     <div
-      className="pointer-events-auto absolute inset-0 z-30 grid place-items-center bg-ink/70 p-4 backdrop-blur-sm animate-fade-in"
+      className="pointer-events-auto absolute inset-0 z-30 grid place-items-center bg-[rgb(var(--c-scrim)/var(--scrim-a))] p-4 backdrop-blur-sm animate-fade-in"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-label="City map"
-        className="flex max-h-full w-[min(64rem,100%)] flex-col overflow-hidden rounded-2xl border border-line/70 bg-surface/95 shadow-2xl"
+        className="flex max-h-full w-[min(64rem,100%)] flex-col overflow-hidden rounded-2xl border border-line bg-surface text-text shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-4 border-b border-line/60 px-5 py-3">
-          <div>
-            <h2 className="font-display text-lg font-semibold text-gold">City map</h2>
-            <p className="text-xs text-muted">
-              Click anywhere to mark where you want to go — the arrow at your feet will point the
-              way.
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="rounded-full border border-line/70 px-3 py-1.5 text-xs text-muted hover:text-text"
-          >
-            Close <span className="ml-1 rounded bg-line/50 px-1.5 py-0.5 text-[10px]">Esc</span>
-          </button>
-        </div>
+        <ModalHeader
+          flush
+          icon="map"
+          title="City map"
+          hint="Click anywhere to mark where you want to go. The arrow at your feet will point the way."
+          onClose={onClose}
+          closeLabel="Close the map"
+        />
 
         <div className="min-h-0 overflow-auto p-4">
           <div ref={frame} className="w-full">
@@ -504,7 +629,7 @@ function MapPanel({
               route={route}
               hover={hover}
               labels
-              className="cursor-crosshair rounded-xl"
+              className="cursor-crosshair rounded-xl border border-line/70"
               onMouseMove={(e) => setHover(pick(e))}
               onMouseLeave={() => setHover(null)}
               onClick={(e) => mark(pick(e))}
@@ -617,7 +742,7 @@ function MapCanvas({
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const dpr = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
-  const city = useMemo(() => bakeCity(width, dpr, labels), [width, dpr, labels]);
+  const city = useMemo(() => bakeCity(width, dpr), [width, dpr]);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -625,14 +750,14 @@ function MapCanvas({
     if (!canvas || !ctx) return;
     canvas.width = city.width;
     canvas.height = city.height;
-    drawLive(ctx, city, width, dpr, you, dest, route, hover);
-  }, [city, width, dpr, you, dest, route, hover]);
+    drawLive(ctx, city, width, dpr, you, dest, route, hover, labels);
+  }, [city, width, dpr, you, dest, route, hover, labels]);
 
   return (
     <canvas
       ref={ref}
       className={`block ${className}`}
-      style={{ width, height: width / 2, background: COLORS.void }}
+      style={{ width, height: width / 2, background: `linear-gradient(${COLORS.void}, #eef6ee)` }}
       onMouseMove={onMouseMove}
       onMouseLeave={onMouseLeave}
       onClick={onClick}

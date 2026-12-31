@@ -41,6 +41,7 @@ import { amountInWords } from "./words";
 import { MoneyMove, Receipt } from "./feedback";
 import { PassbookPeek } from "./PassbookPeek";
 import { interestLine } from "./money";
+import { WorkButton } from "@/ui/Working";
 
 const SIGNATURE_FONT = '"Segoe Script", "Brush Script MT", "Snell Roundhand", cursive';
 const primary =
@@ -317,9 +318,9 @@ export function Slip({ kind, onClose }: { kind: SlipKind; onClose: () => void })
         <button className={secondary} onClick={onClose}>
           Not now
         </button>
-        <button className={primary} disabled={busy} onClick={submit}>
-          {busy ? "Mei is counting…" : "Hand the slip to Mei"}
-        </button>
+        <WorkButton working="Mei is counting…" className={primary} disabled={busy} onClick={submit}>
+          Hand the slip to Mei
+        </WorkButton>
       </div>
     </Modal>
   );
@@ -432,9 +433,15 @@ export function PassbookPrinter({
             <button className={secondary} onClick={onClose}>
               Not now
             </button>
-            <button autoFocus className={primary} disabled={busy} onClick={print}>
-              {busy ? "Printing…" : "Print my passbook"}
-            </button>
+            <WorkButton
+              working="Printing your passbook…"
+              autoFocus
+              className={primary}
+              disabled={busy}
+              onClick={print}
+            >
+              Print my passbook
+            </WorkButton>
           </div>
         </>
       ) : (

@@ -157,6 +157,8 @@ interface JourneyState extends Journey {
    * what every failure looks like, deliberately.
    */
   sceneBeat: SceneBeatVM | null;
+  /** An answer has just been given, and whoever heard it is taking it in. */
+  thinking: boolean;
 }
 
 const start = (): JourneyState => ({
@@ -168,6 +170,7 @@ const start = (): JourneyState => ({
   closing: false,
   transferBeat: null,
   sceneBeat: null,
+  thinking: false,
 });
 
 export const useJourneyStore = create<JourneyState>(() => start());
@@ -308,6 +311,7 @@ export function resumeJourney(): Journey {
     outcome: null,
     closing: false,
     transferBeat: null,
+    thinking: false,
   });
   if (saved.taken.seed && saved.taken.follow) {
     const item = currentItem();
@@ -368,6 +372,33 @@ export function leave(): void {
 
 // ── Deciding ─────────────────────────────────────────────────────────────────
 
+/** How long somebody takes over an answer, at the least. */
+export const THINK_MS = 800;
+let thoughts = 0;
+
+/**
+ * They are thinking about what you said, until the returned function is called
+ * and never for less than a moment.
+ *
+ * EVERY answer goes through here, the authored ones that need no waiting as
+ * much as the generated ones that do. Shown for one kind only, it would tell
+ * the player which questions were written for them (ADR-006 §7.4); shown for
+ * all, it says only that the answer was heard.
+ */
+function think(): () => void {
+  const mine = ++thoughts;
+  const since = Date.now();
+  useJourneyStore.setState({ thinking: true });
+  return () => {
+    window.setTimeout(
+      () => {
+        if (mine === thoughts) useJourneyStore.setState({ thinking: false });
+      },
+      Math.max(0, THINK_MS - (Date.now() - since)),
+    );
+  };
+}
+
 /**
  * Commit a choice on the scene in front of the player.
  *
@@ -397,6 +428,8 @@ export async function choose(letter: string): Promise<void> {
     consequence: scene.consequences?.[letter] ?? null,
     reaction: reactionToScene(scene.unitId, letter),
   });
+  // Backing somebody else's answer is not saying something to anybody.
+  if (!isInterview(scene.unitId)) think()();
   saveNow();
 
   // An answer you backed, not a thing you did: the writer is told a letter is
@@ -483,6 +516,7 @@ export async function answerSceneBeat(optionId: string): Promise<void> {
   // Clear it first: the question is answered, and leaving it on screen while the
   // commit is in flight invites a second click on a different option.
   useJourneyStore.setState({ sceneBeat: null });
+  const heard = think();
   rememberBeat(beat.unitId, beat.prompt, beat.options.find((o) => o.id === optionId)?.text ?? "");
 
   let consequence = "";
@@ -506,6 +540,7 @@ export async function answerSceneBeat(optionId: string): Promise<void> {
     reaction: { mood: moodOf(mood) },
     world: patch ? applyPatch(cur.world, patch) : cur.world,
   }));
+  if (consequence) heard();
   saveNow();
 
   const world = useJourneyStore.getState().world;
@@ -516,6 +551,7 @@ export async function answerSceneBeat(optionId: string): Promise<void> {
   // is nothing to read AND nothing further to ask, the room moves on by itself
   // instead of stranding them with no sheet and no way forward.
   if (!consequence && !useJourneyStore.getState().sceneBeat) advance();
+  if (!consequence) heard();
 }
 
 /**
@@ -557,6 +593,7 @@ export async function answerSceneBeatText(text: string): Promise<void> {
   // clears it: a second submission against one question is a second answer to
   // something already answered.
   useJourneyStore.setState({ sceneBeat: null, consequence: null });
+  const heard = think();
   rememberBeat(beat.unitId, beat.prompt, trimmed);
 
   try {
@@ -573,6 +610,7 @@ export async function answerSceneBeatText(text: string): Promise<void> {
   // Nothing to read and nothing further to ask: the scene is over, so move on
   // rather than stranding the player with a blank panel.
   if (!useJourneyStore.getState().sceneBeat) advance();
+  heard();
 }
 
 /**
@@ -603,6 +641,7 @@ export async function answerScene(text: string): Promise<void> {
     consequence: scene.fallbackConsequence ?? null,
     reaction: null,
   });
+  think()();
   saveNow();
 
   // The scene's generated questions, asked for the moment the authored decision
@@ -726,6 +765,7 @@ export function chooseTreeBeat(beat: "seed" | "follow", letter: string): void {
     world: choice.world ? applyPatch(cur.world, choice.world) : cur.world,
   }));
   takeBeat(beat, letter);
+  think()();
   saveNow();
 }
 
@@ -828,6 +868,7 @@ export async function chooseTransferBeat(optionId: string): Promise<void> {
   if (!beat) return;
 
   useJourneyStore.setState((cur) => ({ taken: { ...cur.taken, transfer: optionId } }));
+  const heard = think();
   saveNow();
 
   const written = beat.followupId
@@ -848,6 +889,7 @@ export async function chooseTransferBeat(optionId: string): Promise<void> {
     );
   }
 
+  heard();
   if (!written) {
     advance();
     return;
@@ -1230,6 +1272,7 @@ export function resetJourney(): void {
     consequence: null,
     handedTo: null,
     outcome: null,
+    thinking: false,
     closing: false,
     transferBeat: null,
   });

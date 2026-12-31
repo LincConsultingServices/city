@@ -23,6 +23,7 @@ export default function TruckStreet() {
   const locked = useWorldStore((s) => s.inputLocked);
   const consequence = useJourneyStore((s) => s.consequence);
   const sceneBeat = useJourneyStore((s) => s.sceneBeat);
+  const thinking = useJourneyStore((s) => s.thinking);
   const said = useRef(0);
 
   // The career as it was left, whichever door it was left by.
@@ -36,7 +37,7 @@ export default function TruckStreet() {
   }, []);
 
   // Something to read or answer holds the street until it has been dealt with.
-  const owed = consequence !== null || sceneBeat !== null;
+  const owed = thinking || consequence !== null || sceneBeat !== null;
   useEffect(() => {
     if (owed && open === null) useTruck.setState({ open: "beat" });
   }, [owed, open]);
@@ -99,15 +100,17 @@ export default function TruckStreet() {
         <div className="pointer-events-none absolute bottom-10 left-1/2 z-10 -translate-x-1/2 animate-slide-up">
           <button
             onClick={() => act(place)}
-            className="pointer-events-auto rounded-full border border-gold/60 bg-surface/90 px-5 py-2.5 text-sm text-text shadow-lg backdrop-blur"
+            className="pointer-events-auto rounded-full border border-gold bg-surface/95 px-5 py-2.5 text-sm text-text shadow-lg backdrop-blur"
           >
             <span className="font-semibold text-gold">{streetPrompt(place, truckSave())}</span>
-            <span className="ml-2 rounded bg-line/50 px-1.5 py-0.5 text-xs text-muted">E</span>
+            <span className="ml-2 rounded-md bg-gold px-2 py-0.5 text-xs font-bold text-ink">
+              E
+            </span>
           </button>
         </div>
       )}
       {open !== null && (
-        <div className="pointer-events-none absolute inset-0 z-30">
+        <div className="theme-cafe pointer-events-none absolute inset-0 z-30 text-text">
           {atHatch && <TruckCloseUp />}
           {owed ? (
             <Decision speaker={speakerOf("ray")} onLabel="Carry on" />

@@ -19,6 +19,7 @@ import {
 } from "@/framework/bank/bankStore";
 import { DANIEL_REPORTED, SCAM_SENDER, SCAM_SIGNS, SCAM_TEXT } from "./scam";
 import { useRoomStore } from "./roomStore";
+import { WorkButton } from "@/ui/Working";
 
 const primary =
   "rounded-full bg-gold px-5 py-2 text-sm font-semibold text-ink hover:brightness-110 disabled:opacity-60";
@@ -113,7 +114,8 @@ export function ChangeAccountType({ onClose }: { onClose: () => void }) {
         <button className={secondary} onClick={onClose}>
           Keep it {now}
         </button>
-        <button
+        <WorkButton
+          working={`Changing to a ${to} account…`}
           className={primary}
           disabled={busy}
           onClick={async () => {
@@ -128,7 +130,7 @@ export function ChangeAccountType({ onClose }: { onClose: () => void }) {
           }}
         >
           Switch to {to}
-        </button>
+        </WorkButton>
       </div>
     </Modal>
   );
@@ -185,7 +187,8 @@ export function LostCard({ onClose }: { onClose: () => void }) {
         <button className={secondary} onClick={onClose}>
           {sure ? "Keep my card" : "I still have it"}
         </button>
-        <button
+        <WorkButton
+          working="Blocking your card…"
           className={primary}
           disabled={busy}
           onClick={async () => {
@@ -204,7 +207,7 @@ export function LostCard({ onClose }: { onClose: () => void }) {
           }}
         >
           {sure ? `Yes, block •••• ${last4}` : "Block my card"}
-        </button>
+        </WorkButton>
       </div>
     </Modal>
   );
@@ -253,9 +256,15 @@ export function ReportScam({ onClose }: { onClose: () => void }) {
             <button className={secondary} onClick={onClose}>
               Not now
             </button>
-            <button autoFocus className={primary} disabled={busy} onClick={() => void show()}>
+            <WorkButton
+              working="Daniel is reading it…"
+              autoFocus
+              className={primary}
+              disabled={busy}
+              onClick={() => show()}
+            >
               Show Daniel
-            </button>
+            </WorkButton>
           </div>
         </>
       ) : (

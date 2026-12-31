@@ -140,7 +140,10 @@ describe("a scenario scene's generated questions", () => {
     const { answerSceneBeat } = await import("./journeyStore");
     const pending = answerSceneBeat("o_1");
     expect(useJourneyStore.getState().sceneBeat).toBeNull();
+    // Nor is there nothing at all there: somebody is thinking about it.
+    expect(useJourneyStore.getState().thinking).toBe(true);
     await pending;
+    await vi.waitFor(() => expect(useJourneyStore.getState().thinking).toBe(false));
   });
 
   // A commit that never reaches the server must not strand the player on a

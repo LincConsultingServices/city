@@ -24,7 +24,7 @@
 // What is deliberately absent: a result view, a proficiency, a pass/fail line, a
 // spinner while the consequence is being written, and any mark distinguishing a
 // generated consequence from an authored one.
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { presentationOrder } from "@/lib/decisionTree";
 import { speakerFor, type CastId } from "./cast";
 import { ChoiceButton, Sheet, type Speaker } from "./Sheet";
@@ -46,11 +46,13 @@ import {
 } from "./journeyStore";
 import { currentStage } from "./journeyStore";
 import { treeFor } from "./trees";
+import { followupFor } from "./followups";
 import { speakerOf, walkInNow } from "./counterShift";
 import { CandidateInterview } from "./CandidateInterview";
 import { candidateSpeaker, isInterview, whoSaid } from "./candidates";
 import { HANDOVER, MOOD_WORD, withMood, type Reaction } from "./reactions";
 import { Portrait } from "@/ui/Portrait";
+import { ThinkingDots } from "@/ui/Working";
 
 export function Decision({
   speaker: whoElse = null,
@@ -65,6 +67,8 @@ export function Decision({
   const reaction = useJourneyStore((s) => s.reaction);
   const handedTo = useJourneyStore((s) => s.handedTo);
   const sceneBeat = useJourneyStore((s) => s.sceneBeat);
+  const thinking = useJourneyStore((s) => s.thinking);
+  const taken = useJourneyStore((s) => s.taken);
   const scene = currentScene();
 
   // Whose answer the line on screen is about, after an interview you gave.
@@ -79,6 +83,26 @@ export function Decision({
     const items = Object.entries(scene.choices ?? {}).map(([id, text]) => ({ id, text }));
     return presentationOrder(scene.unitId, [], items);
   }, [scene]);
+
+  // After every answer alike, before what came of it: see `think`.
+  if (thinking) {
+    // The third beat's own person, not whoever reacted to the second: which of
+    // the two it was must not depend on how fast the answer came back.
+    const item = currentItem();
+    const third =
+      item?.kind === "tree" && taken.transfer ? followupFor(item.tree.activityId) : null;
+    const hearing = third ? third.speakerId : reaction?.who;
+    return (
+      <Thinking
+        speaker={
+          (hearing && hearing !== "room" ? speakerOf(hearing) : null) ??
+          whoElse ??
+          walkInNow(stage, currentUnit())?.speaker ??
+          (scene && scene.speaker !== "room" ? speakerOf(scene.speaker) : null)
+        }
+      />
+    );
+  }
 
   // Reading the consequence and moving on are the same act. Clearing the sheet
   // without advancing would re-open the scene you just decided — which is what
@@ -163,6 +187,22 @@ export function Decision({
           ))}
         </ul>
       )}
+    </Sheet>
+  );
+}
+
+/** Whoever you just answered, taking it in. */
+function Thinking({ speaker }: { speaker: Speaker | null }) {
+  // Who it was when they started: the room may move on to the next scene
+  // underneath, and this must not turn into somebody else halfway.
+  const [who] = useState(speaker);
+  const name = who?.name === "Customer" ? "The customer" : who?.name;
+  return (
+    <Sheet label="They are thinking" speaker={who} held>
+      <div role="status" className="flex min-h-[3rem] items-center gap-3 text-sm text-muted">
+        <ThinkingDots />
+        {name ? `${name} is thinking about it…` : "Seeing what happens…"}
+      </div>
     </Sheet>
   );
 }

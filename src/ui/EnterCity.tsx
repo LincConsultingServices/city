@@ -11,6 +11,7 @@
 // button turns a question about who you are into a difficulty select, and takes
 // the whole season's register with it.
 import { useEffect, useRef, useState } from "react";
+import { MorningCity } from "./MorningCity";
 import { audio } from "@/framework/audio/audioManager";
 import { chooseTrack } from "@/framework/city/cityState";
 import type { Track } from "@/framework/city/track";
@@ -50,12 +51,14 @@ export function EnterCity({ onAnswered }: { onAnswered: () => void }) {
   };
 
   return (
-    <div className="absolute inset-0 z-30 grid place-items-center bg-ink/95 p-4 backdrop-blur">
+    <div className="absolute inset-0 z-30 grid place-items-center overflow-hidden p-4">
+      {/* The same morning the character was made in: the gate is the next step in. */}
+      <MorningCity className="absolute inset-0 h-full w-full" />
       <div
         role="dialog"
         aria-label="Entering CEO City"
         aria-live="polite"
-        className="w-[min(38rem,100%)] animate-slide-up rounded-2xl border border-line/70 bg-surface/95 p-7 shadow-2xl"
+        className="relative w-[min(38rem,100%)] animate-slide-up rounded-3xl border border-line/70 bg-surface p-7 shadow-2xl"
       >
         <p className="text-xs uppercase tracking-widest text-muted">CEO City · the gate</p>
 
@@ -66,7 +69,7 @@ export function EnterCity({ onAnswered }: { onAnswered: () => void }) {
         ) : (
           <>
             <p className="mb-4 mt-4 text-sm leading-relaxed text-muted">{ASK.stage}</p>
-            <p className="text-sm leading-relaxed text-text">
+            <p className="text-base font-medium leading-relaxed text-text">
               <span className="font-semibold text-gold">The warden: </span>“{ASK.prompt}”
             </p>
             <ul className="mt-5 space-y-2">
@@ -75,7 +78,7 @@ export function EnterCity({ onAnswered }: { onAnswered: () => void }) {
                   <button
                     ref={i === 0 ? first : undefined}
                     onClick={() => answer(option.track, option.says)}
-                    className="w-full rounded-xl border border-line/70 bg-surface-2/60 px-4 py-3 text-left text-sm leading-relaxed text-text transition hover:border-gold/60 hover:bg-surface-2"
+                    className="w-full rounded-xl border border-line/70 bg-surface-2/60 px-4 py-3 text-left text-sm leading-relaxed text-text transition hover:border-gold hover:bg-gold/10"
                   >
                     {option.text}
                   </button>

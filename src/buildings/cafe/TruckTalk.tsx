@@ -75,7 +75,7 @@ export function NoticeSheet({ id, onClose }: { id: "menu" | "cab"; onClose: () =
             className="flex items-baseline gap-3 border-b border-dashed border-line/50 pb-1.5 text-sm"
           >
             <span className="flex-1 text-text">{l.text}</span>
-            {l.detail && <span className="tabular-nums text-gold/90">{l.detail}</span>}
+            {l.detail && <span className="tabular-nums text-gold">{l.detail}</span>}
           </li>
         ))}
       </ul>

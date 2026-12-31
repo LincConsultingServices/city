@@ -5,9 +5,10 @@ vi.mock("@/framework/session/sync", () => ({
   readSession: (id: string) => (id === "cafe" ? cafe : null),
   sessionOwner: () => "u1",
 }));
-vi.mock("@/framework/api", () => ({ api: {} }));
+const apiSaves = vi.fn();
+vi.mock("@/framework/api", () => ({ api: { listSaves: () => apiSaves() } }));
 
-const { storyLabel } = await import("./saveGame");
+const { listSaves, storyLabel } = await import("./saveGame");
 const { useBankStore } = await import("@/framework/bank/bankStore");
 
 describe("what a save slot says about the story", () => {
@@ -41,5 +42,21 @@ describe("what a save slot says about the story", () => {
   it("adds MAISON when a season is under way", () => {
     localStorage.setItem("city.maison.v1", JSON.stringify({ decided: [{}, {}] }));
     expect(storyLabel()).toBe("MAISON · 2 beats");
+  });
+});
+
+describe("the save slots", () => {
+  it("reads the server's zero date as an empty slot, not as an ancient save", async () => {
+    const slot = { name: "", story: "", cash: 0, badges: 0 };
+    apiSaves.mockResolvedValue({
+      state: { autosave: true, dirty: false, anchored: false },
+      slots: [
+        { ...slot, slot: "1", savedAt: "0001-01-01T00:00:00Z" },
+        { ...slot, slot: "2" },
+        { ...slot, slot: "3", name: "Mine", savedAt: "2026-12-30T10:00:00Z" },
+      ],
+    });
+    const { slots } = await listSaves();
+    expect(slots.map((s) => s.savedAt)).toEqual([undefined, undefined, "2026-12-30T10:00:00Z"]);
   });
 });
