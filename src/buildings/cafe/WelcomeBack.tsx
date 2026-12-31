@@ -19,14 +19,14 @@ export function WelcomeBack({
   onClose: () => void;
 }) {
   return (
-    <div className="pointer-events-auto absolute inset-0 z-40 grid animate-fade-in place-items-center bg-ink/60 p-4 backdrop-blur-[2px]">
+    <div className="pointer-events-auto absolute inset-0 z-40 grid animate-fade-in place-items-center bg-scrim/50 p-4 backdrop-blur-[2px]">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="welcome-back-title"
-        className="w-[min(26rem,100%)] animate-pop-in rounded-2xl border-2 border-[#d9c9a3]/60 bg-[#151a24]/95 p-6 shadow-[0_28px_60px_-24px_rgb(0_0_0/0.9)]"
+        className="w-[min(26rem,100%)] animate-pop-in rounded-2xl border-2 border-line bg-surface p-6 text-text shadow-2xl"
       >
-        <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-gold/80">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-gold">
           {recap.posting}
         </p>
         <h2 id="welcome-back-title" className="mt-1 font-display text-2xl font-semibold text-gold">

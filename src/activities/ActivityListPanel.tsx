@@ -4,7 +4,8 @@ import type { LevelActivity } from "@/framework/api/schemas";
 import type { CityBuilding } from "@/world/cityMap";
 import { Icon } from "@/ui/Icon";
 import { kindOf } from "./kinds";
-import { Modal } from "@/ui/Modal";
+import { Modal, ModalHeader } from "@/ui/Modal";
+import { WorkingLine } from "@/ui/Working";
 
 // Framework activity-list (PRD §7.2): hostedActivities × live per-activity status
 // from the registry/progress APIs. This binds to the LIVE backend (GET
@@ -38,20 +39,16 @@ export function ActivityListPanel({
 
   return (
     <Modal onClose={onClose} width="md">
-      <div className="flex items-center justify-between">
-        <h2 className="font-display text-2xl font-semibold text-gold">{venue.displayName}</h2>
-        <button
-          onClick={onClose}
-          className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-text"
-          aria-label="Leave"
-        >
-          <Icon name="cross" className="h-3.5 w-3.5" />
-        </button>
-      </div>
-      {activities.length > 0 && <p className="mt-1 text-xs text-muted">Choose an activity</p>}
+      <ModalHeader
+        icon="pin"
+        title={venue.displayName}
+        hint={activities.length > 0 ? "Choose an activity" : undefined}
+        onClose={onClose}
+        closeLabel="Leave"
+      />
 
-      <div className="mt-5 space-y-2">
-        {q.isLoading && <p className="text-sm text-muted">Loading activities…</p>}
+      <div className="space-y-2">
+        {q.isLoading && <WorkingLine>Seeing what's on here…</WorkingLine>}
         {q.isError && !empty && (
           <p className="text-sm text-danger">
             Couldn&apos;t load what&apos;s on here. Try again in a moment.

@@ -21,6 +21,11 @@ module.exports = {
         success: "rgb(var(--c-success) / <alpha-value>)",
         danger: "rgb(var(--c-danger) / <alpha-value>)",
       },
+      textColor: {
+        // Gold as writing: the same as `gold` on dark, a readable one on light.
+        gold: "rgb(var(--c-gold-text) / <alpha-value>)",
+        title: "rgb(var(--c-title) / <alpha-value>)",
+      },
       fontFamily: {
         display: ["Fraunces", "Georgia", "serif"],
         body: ["Outfit", "system-ui", "sans-serif"],
@@ -34,6 +39,11 @@ module.exports = {
         "slide-up": {
           from: { opacity: "0", transform: "translateY(10px)" },
           to: { opacity: "1", transform: "translateY(0)" },
+        },
+        // Somebody thinking: each dot lifts in turn (ui/Working.tsx).
+        think: {
+          "0%, 60%, 100%": { opacity: "0.35", transform: "translateY(0)" },
+          "30%": { opacity: "1", transform: "translateY(-5px)" },
         },
         // A coin crossing the counter: --fly-x says how far, and which way.
         "coin-fly": {
@@ -99,6 +109,7 @@ module.exports = {
         "skyline-near": { to: { backgroundPosition: "-60px 0" } },
       },
       animation: {
+        think: "think 1.1s ease-in-out infinite",
         "fade-in": "fade-in 0.2s ease-out",
         "pop-in": "pop-in 0.22s cubic-bezier(0.34, 1.4, 0.64, 1)",
         "slide-up": "slide-up 0.25s ease-out",

@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("@/framework/api", async (orig) => ({
   ...(await orig<typeof import("@/framework/api")>()),
@@ -18,6 +18,7 @@ import {
   pickSuccessor,
   resetJourney,
   stageIsDone,
+  THINK_MS,
   useJourneyStore,
 } from "./journeyStore";
 import {
@@ -112,12 +113,36 @@ describe("on screen", () => {
   beforeEach(() => {
     localStorage.clear();
     resetJourney();
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+  /** Sit out the moment they take over your answer. */
+  const thinkItOver = () => act(() => void vi.advanceTimersByTime(THINK_MS + 50));
+
+  // The same for every kind of answer, so that the ones the server writes a
+  // reply to cannot be told from the ones already written.
+  it("has them think about every answer before they react to it", () => {
+    useJourneyStore.setState({ stageId: "cafe.l1", index: 2, role: "employee" });
+    void choose("b");
+    const { unmount } = render(<Decision />);
+    expect(screen.getByText("The customer is thinking about it…")).toBeInTheDocument();
+    expect(screen.queryByText("What happened next")).toBeNull();
+    thinkItOver();
+    expect(screen.getByText("What happened next")).toBeInTheDocument();
+    unmount();
+
+    resetJourney();
+    useJourneyStore.setState({ stageId: "cafe.l3", index: 3, role: "ceo" });
+    chooseTreeBeat("seed", "a");
+    render(<Decision />);
+    expect(screen.getByText("Marcus is thinking about it…")).toBeInTheDocument();
   });
 
   it("keeps the customer there with how they feel, and tells what came of it apart", () => {
     useJourneyStore.setState({ stageId: "cafe.l1", index: 2, role: "employee" });
     void choose("b");
     render(<Decision />);
+    thinkItOver();
     expect(screen.getByText(/The customer looks let down/)).toBeInTheDocument();
     expect(screen.getByText("“Okay. I understand. Goodnight.”")).toBeInTheDocument();
     expect(screen.getByText("What happened next")).toBeInTheDocument();
@@ -127,6 +152,7 @@ describe("on screen", () => {
     useJourneyStore.setState({ stageId: "cafe.l2", index: 1, role: "branch_manager" });
     void choose("a");
     render(<Decision />);
+    thinkItOver();
     expect(screen.getByText(/Tomas looks upset/)).toBeInTheDocument();
   });
 
@@ -142,11 +168,13 @@ describe("on screen", () => {
     expect(treeFor("C9-SCA-01")).not.toBeNull();
     chooseTreeBeat("seed", "a");
     const { unmount } = render(<Decision />);
+    thinkItOver();
     expect(screen.getByText(/Marcus looks pleased/)).toBeInTheDocument();
     unmount();
     useJourneyStore.setState({ consequence: null });
     chooseTreeBeat("follow", "c");
     render(<Decision />);
+    thinkItOver();
     expect(screen.getByText(/Priya looks unsure/)).toBeInTheDocument();
   });
 

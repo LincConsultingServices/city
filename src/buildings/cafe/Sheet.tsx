@@ -71,7 +71,7 @@ export function Sheet({
           read against any part of the room. */}
       <div
         aria-hidden
-        className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-ink/85 via-ink/45 to-transparent"
+        className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-scrim/70 via-scrim/35 to-transparent"
       />
 
       <div className="relative mx-auto flex w-[min(62rem,100%)] flex-col px-4 pb-5">
@@ -100,16 +100,16 @@ export function Sheet({
           role="dialog"
           aria-label={label}
           onClick={finish}
-          className="animate-slide-up pointer-events-auto relative z-10 flex max-h-[min(56vh,30rem)] flex-col rounded-2xl border-2 border-[#d9c9a3]/60 bg-[#151a24]/95 shadow-[0_28px_60px_-24px_rgb(0_0_0/0.9)] ring-1 ring-inset ring-white/[0.06] backdrop-blur-md"
+          className="animate-slide-up pointer-events-auto relative z-10 flex max-h-[min(56vh,30rem)] flex-col rounded-2xl border-2 border-line bg-surface text-text shadow-[0_28px_60px_-24px_rgb(var(--c-scrim)/0.9)]"
         >
           {speaker && (
-            <div className="absolute -top-4 left-6 z-10 flex items-baseline gap-2 rounded-lg border-2 border-[#d9c9a3]/70 bg-gold px-4 py-1 shadow-lg">
+            <div className="absolute -top-4 left-6 z-10 flex items-baseline gap-2 rounded-lg border-2 border-surface bg-gold px-4 py-1 shadow-lg">
               <span className="font-display text-base font-semibold text-ink">{speaker.name}</span>
-              {speaker.role && <span className="text-[11px] text-ink/70">{speaker.role}</span>}
+              {speaker.role && <span className="text-[11px] text-ink/85">{speaker.role}</span>}
             </div>
           )}
           {speaker && !typing && !held && (
-            <div className="absolute -top-4 right-6 z-10 hidden rounded-lg border-2 border-[#d9c9a3]/70 bg-surface-2 px-4 py-1 shadow-lg sm:block">
+            <div className="absolute -top-4 right-6 z-10 hidden rounded-lg border-2 border-surface bg-surface-2 px-4 py-1 shadow-lg sm:block">
               <span className="font-display text-base font-semibold text-gold">{you.name}</span>
             </div>
           )}
@@ -214,7 +214,7 @@ export function ChoiceButton({
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 active:scale-[0.99]",
         primary
           ? "border-gold/60 bg-gold/10 hover:bg-gold/20 focus-visible:border-gold/70"
-          : "border-line/70 bg-surface-2/50 hover:border-gold/50 hover:bg-surface-2 focus-visible:border-gold/60",
+          : "border-line bg-surface-2/60 hover:border-gold hover:bg-gold/10 focus-visible:border-gold/60",
       ].join(" ")}
     >
       <span

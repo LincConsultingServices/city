@@ -12,6 +12,7 @@ import { takeReview, useBankStore } from "@/framework/bank/bankStore";
 import { useEconomyStore } from "@/framework/economy/economyStore";
 import { CHAPTERS, recordChapters, useBankProgress } from "./chapters";
 import { explainLine, REVIEW_QUESTIONS, yearInMoney } from "./hale";
+import { WorkButton } from "@/ui/Working";
 
 const hale = BANK_CAST.gregory;
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -137,13 +138,14 @@ export function HaleReview({ onClose }: { onClose: () => void }) {
                 Next question
               </button>
             ) : (
-              <button
+              <WorkButton
+                working="Mr Hale is reading…"
                 disabled={busy || answers[3].trim().split(/\s+/).length < 3}
-                onClick={() => void submit()}
+                onClick={() => submit()}
                 className={button}
               >
-                {busy ? "Mr Hale is reading…" : "Hand it to Mr Hale"}
-              </button>
+                Hand it to Mr Hale
+              </WorkButton>
             )}
           </div>
         </>

@@ -23,6 +23,7 @@ import { useMaisonStore } from "./maisonStore";
 import { beatActivityId, beatPrompt, liveBeatAt, nextBeat, seasonComplete } from "./beats";
 import { SEASON_QUERY_KEY, fetchSeasonActivities } from "./seasonQuery";
 import { describeAtelier, describePress, describeRail } from "./world";
+import { WorkingLine } from "@/ui/Working";
 
 export default function MaisonInterior({ manifest, onExit }: InteriorProps) {
   const [ready, setReady] = useState(false);
@@ -160,12 +161,12 @@ export default function MaisonInterior({ manifest, onExit }: InteriorProps) {
   return (
     // Transparent and click-through by default: the room is drawn into the
     // city's own canvas underneath this layer. Interactive children opt back in.
-    <div className="pointer-events-none absolute inset-0 z-20 animate-fade-in">
+    <div className="theme-night pointer-events-none absolute inset-0 z-20 animate-fade-in text-text">
       <MaisonCanvas onReady={() => setReady(true)} />
 
       {!ready && (
         <div className="absolute inset-0 grid place-items-center bg-ink">
-          <p className="text-sm text-muted">The door is heavy…</p>
+          <WorkingLine>The door is heavy…</WorkingLine>
         </div>
       )}
 

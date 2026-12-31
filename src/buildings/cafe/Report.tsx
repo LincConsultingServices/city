@@ -18,7 +18,7 @@
 import { useEffect, useState } from "react";
 import { currentIdentity, useIdentity } from "@/framework/player/identity";
 import { cardBlob, careerFacts } from "./careerCard";
-import { Modal } from "@/ui/Modal";
+import { Modal, ModalHeader } from "@/ui/Modal";
 import { Evaluation } from "@/ui/Evaluation";
 import { monthName } from "./books";
 import { ROLE_LABEL, STAGES, stageById } from "./journey";
@@ -62,9 +62,9 @@ export function Report({ onClose }: { onClose: () => void }) {
   return (
     <div className="pointer-events-auto">
       <Modal onClose={onClose} width="md">
-        <h2 className="font-display text-xl font-semibold text-gold">The year at the corner</h2>
+        <ModalHeader icon="paper" title="The year at the corner" onClose={onClose} />
 
-        <p className="mt-3 text-sm leading-relaxed text-text">
+        <p className="text-sm leading-relaxed text-text">
           You walked in as a candidate and left as {article(ROLE_LABEL[role])}.
         </p>
 

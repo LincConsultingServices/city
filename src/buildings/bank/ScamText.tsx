@@ -14,6 +14,7 @@ import type { ScamAction } from "@/framework/api";
 import { hydrateSession } from "@/framework/session/sync";
 import { BANK_BUILDING_ID, loadBankProgress, useBankProgress } from "./chapters";
 import { DANIEL_REPLIED, FLAGGED_NOTE, SCAM_SENDER, SCAM_TEXT, scamWaiting } from "./scam";
+import { WorkButton } from "@/ui/Working";
 
 const primary =
   "rounded-full bg-gold px-5 py-2 text-sm font-semibold text-ink hover:brightness-110 disabled:opacity-60";
@@ -130,15 +131,30 @@ function Phone({
       <p className="mt-4 text-sm text-muted">What do you do?</p>
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
       <div className="mt-3 grid gap-2">
-        <button className={secondary} disabled={busy} onClick={() => void act("replied")}>
+        <WorkButton
+          working="Sending your reply…"
+          className={secondary}
+          disabled={busy}
+          onClick={() => act("replied")}
+        >
           Reply
-        </button>
-        <button className={secondary} disabled={busy} onClick={() => void act("ignored")}>
+        </WorkButton>
+        <WorkButton
+          working="Ignoring it…"
+          className={secondary}
+          disabled={busy}
+          onClick={() => act("ignored")}
+        >
           Ignore it
-        </button>
-        <button className={secondary} disabled={busy} onClick={() => void act("flagged")}>
+        </WorkButton>
+        <WorkButton
+          working="Reporting it…"
+          className={secondary}
+          disabled={busy}
+          onClick={() => act("flagged")}
+        >
           Report it to the bank
-        </button>
+        </WorkButton>
       </div>
       <p className="mt-3 text-center text-xs text-muted">
         Not now? Close this. The message stays on your phone.

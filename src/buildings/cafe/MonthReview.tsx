@@ -96,7 +96,7 @@ export function MonthReview({ data, onClose }: { data: MonthReviewData; onClose:
           <ul className="mt-2 space-y-1 text-sm leading-relaxed text-text">
             {lines.map((l) => (
               <li key={l} className="flex gap-2">
-                <span aria-hidden className="text-gold/70">
+                <span aria-hidden className="text-gold">
                   ·
                 </span>
                 {l}
@@ -107,7 +107,7 @@ export function MonthReview({ data, onClose }: { data: MonthReviewData; onClose:
       )}
 
       {/* Always in view: on a short screen the rest scrolls behind it. */}
-      <div className="sticky -bottom-5 -mx-6 rounded-b-2xl mt-4 border-t border-line/40 bg-[#151a24] px-6 pb-5 pt-3">
+      <div className="sticky -bottom-5 -mx-6 rounded-b-2xl mt-4 border-t border-line/40 bg-surface px-6 pb-5 pt-3">
         <button
           ref={done}
           onClick={onClose}

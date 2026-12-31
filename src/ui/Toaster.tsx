@@ -61,10 +61,10 @@ export function Toaster() {
   if (toasts.length === 0) return null;
 
   const styles: Record<ToastItem["kind"], string> = {
-    info: "border-line/70 bg-surface/90 text-text",
-    success: "border-success/50 bg-surface/90 text-success",
-    error: "border-danger/50 bg-surface/90 text-danger",
-    egg: "border-gold/70 bg-surface/95 text-gold shadow-[0_0_24px_rgba(226,190,120,0.25)]",
+    info: "border-line/70 bg-surface/95 text-text",
+    success: "border-success/50 bg-surface/95 text-success",
+    error: "border-danger/50 bg-surface/95 text-danger",
+    egg: "border-gold/70 bg-surface/95 text-gold shadow-gold/40",
   };
 
   return (
@@ -72,7 +72,7 @@ export function Toaster() {
       {toasts.map((t) => (
         <div
           key={t.id}
-          className={`animate-slide-up rounded-full border px-4 py-2 text-sm shadow-lg backdrop-blur ${styles[t.kind]}`}
+          className={`animate-slide-up rounded-full border px-4 py-2 text-sm font-medium shadow-lg backdrop-blur ${styles[t.kind]}`}
         >
           {t.kind === "egg" && <Icon name="diamond" className="mr-1.5 h-3.5 w-3.5" />}
           {t.message}

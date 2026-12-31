@@ -50,7 +50,7 @@ export function Gate() {
           {/* The band is a word, never a number and never a tier name; the
               per-question marks are never shown as a total out of a total. */}
           {hasFeedback && outcome!.band && (
-            <p className="mt-0.5 text-xs uppercase tracking-widest text-gold/80">{outcome!.band}</p>
+            <p className="mt-0.5 text-xs uppercase tracking-widest text-gold">{outcome!.band}</p>
           )}
         </>
       }

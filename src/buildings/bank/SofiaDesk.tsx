@@ -22,6 +22,7 @@ import {
 } from "@/framework/bank/bankStore";
 import { BANK_CAST } from "@/ui/characters";
 import { markTried } from "./nextStep";
+import { WorkButton } from "@/ui/Working";
 
 const primary =
   "rounded-full bg-gold px-5 py-2 text-sm font-semibold text-ink hover:brightness-110 disabled:opacity-60";
@@ -321,9 +322,14 @@ export function BorrowMoney({ onClose }: { onClose: () => void }) {
         <button className={secondary} onClick={onClose}>
           Not now
         </button>
-        <button className={primary} disabled={!q || !agreed || busy} onClick={apply}>
-          {busy ? "Arranging…" : `Borrow $${n || 0}`}
-        </button>
+        <WorkButton
+          working="Sofia is arranging your loan…"
+          className={primary}
+          disabled={!q || !agreed || busy}
+          onClick={apply}
+        >
+          {`Borrow $${n || 0}`}
+        </WorkButton>
       </div>
     </Modal>
   );
@@ -412,16 +418,22 @@ export function MyLoan({ onClose }: { onClose: () => void }) {
                 onChange={(e) => setExtra(e.target.value.replace(/\D/g, ""))}
               />
             </label>
-            <button
+            <WorkButton
+              working="Paying extra…"
               className={secondary}
               disabled={busy || !extra}
               onClick={() => pay(Number(extra))}
             >
               Pay extra
-            </button>
-            <button className={primary} disabled={busy} onClick={() => pay(0)}>
+            </WorkButton>
+            <WorkButton
+              working="Repaying your loan…"
+              className={primary}
+              disabled={busy}
+              onClick={() => pay(0)}
+            >
               Repay all ${l.outstanding}
-            </button>
+            </WorkButton>
           </div>
           <p className="mt-2 text-xs text-muted">
             Paying early is free, and it means less interest.

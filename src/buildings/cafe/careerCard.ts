@@ -52,12 +52,12 @@ export function careerFacts(input: {
   };
 }
 
-const GOLD = "#e3b55b";
-const INK = "#0f131b";
-const PANEL = "#151a24";
-const TEXT = "#f3ece0";
-const MUTED = "#9aa3b2";
-const LINE = "#2c3442";
+const GREEN = "#2f7356";
+const PAPER = "#fffbf2";
+const PANEL = "#f7eeda";
+const TEXT = "#2b2118";
+const MUTED = "#685846";
+const LINE = "#d7c8aa";
 
 /** Draw the card into `canvas`, sized to CARD_W × CARD_H. False where there is no 2D canvas. */
 export function drawCard(canvas: HTMLCanvasElement, f: CareerFacts): boolean {
@@ -71,23 +71,23 @@ export function drawCard(canvas: HTMLCanvasElement, f: CareerFacts): boolean {
   }
   if (!g) return false;
 
-  // The ground: deep ink, a warm glow from the top left, a gold frame.
-  g.fillStyle = INK;
+  // The ground: cream paper, a warm glow from the top left, a green frame.
+  g.fillStyle = PAPER;
   g.fillRect(0, 0, CARD_W, CARD_H);
   const glow = g.createRadialGradient(220, 120, 40, 220, 120, 700);
-  glow.addColorStop(0, "rgba(227,181,91,0.22)");
-  glow.addColorStop(1, "rgba(227,181,91,0)");
+  glow.addColorStop(0, "rgba(224,166,60,0.28)");
+  glow.addColorStop(1, "rgba(224,166,60,0)");
   g.fillStyle = glow;
   g.fillRect(0, 0, CARD_W, CARD_H);
   roundRect(g, 24, 24, CARD_W - 48, CARD_H - 48, 28);
-  g.strokeStyle = "rgba(227,181,91,0.65)";
+  g.strokeStyle = GREEN;
   g.lineWidth = 3;
   g.stroke();
 
   const x = 80;
   g.textBaseline = "alphabetic";
 
-  g.fillStyle = GOLD;
+  g.fillStyle = GREEN;
   g.font = "600 22px Outfit, system-ui, sans-serif";
   spaced(g, "CEO CITY  ·  THE CAFÉ", x, 104, 4);
 
@@ -99,15 +99,15 @@ export function drawCard(canvas: HTMLCanvasElement, f: CareerFacts): boolean {
   g.font = "400 28px Outfit, system-ui, sans-serif";
   g.fillText(`A year at the corner café — reached ${f.reached}.`, x, 236);
 
-  // The ladder: four rungs, the ones held in gold.
+  // The ladder: four rungs, the ones held in green.
   const top = 300;
   const rungW = (CARD_W - 2 * x - 3 * 24) / 4;
   f.ladder.forEach((r, i) => {
     const rx = x + i * (rungW + 24);
     roundRect(g, rx, top, rungW, 64, 14);
-    g.fillStyle = r.reached ? "rgba(227,181,91,0.16)" : PANEL;
+    g.fillStyle = r.reached ? "rgba(47,115,86,0.16)" : PANEL;
     g.fill();
-    g.strokeStyle = r.reached ? GOLD : LINE;
+    g.strokeStyle = r.reached ? GREEN : LINE;
     g.lineWidth = 2;
     g.stroke();
     g.fillStyle = r.reached ? TEXT : MUTED;

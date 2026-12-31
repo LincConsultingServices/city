@@ -8,7 +8,7 @@ export function TruckCloseUp() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-0 z-20 grid animate-fade-in place-items-start justify-center overflow-hidden bg-ink/55"
+      className="pointer-events-none absolute inset-0 z-20 grid animate-fade-in place-items-start justify-center overflow-hidden bg-scrim/50"
     >
       <svg viewBox="0 0 960 560" className="mt-[4vh] h-[72vh] w-auto max-w-none">
         <ellipse cx="480" cy="540" rx="430" ry="16" fill="#000" opacity="0.35" />

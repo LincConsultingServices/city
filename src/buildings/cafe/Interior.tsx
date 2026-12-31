@@ -78,6 +78,7 @@ import {
   useJourneyStore,
 } from "./journeyStore";
 import { BUILDING_ID } from "./journeySession";
+import { WorkingLine } from "@/ui/Working";
 
 /** Within a step of a station's cell. */
 function atStationOf(cell: { x: number; y: number }, stationId: string): boolean {
@@ -168,6 +169,7 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
   const journeyWorld = useJourneyStore((s) => s.world);
   const consequence = useJourneyStore((s) => s.consequence);
   const sceneBeat = useJourneyStore((s) => s.sceneBeat);
+  const thinking = useJourneyStore((s) => s.thinking);
   const closing = useJourneyStore((s) => s.closing);
   const [reportOpen, setReportOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -260,7 +262,7 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
    * have walked up to you — not before (counterShift.ts, walkInView.ts).
    */
   const dueAtTill =
-    !waitingForHost && consequence === null && sceneBeat === null
+    !waitingForHost && consequence === null && sceneBeat === null && !thinking
       ? walkInNow(currentStage(), currentUnit())
       : null;
   /** The interviews you give start once all three are standing at the table. */
@@ -289,10 +291,11 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
     !waitingForHost &&
     truckStepNow !== null &&
     consequence === null &&
-    sceneBeat === null;
+    sceneBeat === null &&
+    !thinking;
   /** Priya has the coffees, or something to say about the truck. */
   const priyaDue = away && stepWith(truckSaved) === "priya";
-  const readyToClose = seasonIn && stageIsDone() && consequence === null;
+  const readyToClose = seasonIn && stageIsDone() && consequence === null && !thinking;
   useEffect(() => {
     if (!readyToClose || stageKind === "gate") return;
     let live = true;
@@ -371,7 +374,11 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
         ? dispute.talk !== null
         : away
           ? truckTalk !== null
-          : consequence !== null || sceneBeat !== null || stageKind === "gate" || !stageIsDone()));
+          : thinking ||
+            consequence !== null ||
+            sceneBeat !== null ||
+            stageKind === "gate" ||
+            !stageIsDone()));
   useEffect(() => {
     useRoomStore.getState().setInputLocked(panelOpen);
   }, [panelOpen]);
@@ -619,7 +626,7 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
     // city's own canvas underneath this layer, so an opaque background would
     // hide it and a solid hit area would swallow every click meant for it.
     // Interactive children opt back in with `pointer-events-auto`.
-    <div className="pointer-events-none absolute inset-0 z-20 animate-fade-in">
+    <div className="theme-cafe pointer-events-none absolute inset-0 z-20 animate-fade-in text-text">
       {/* If the room cannot be built there is nothing to stand in, so we go back
           to the street rather than hold the door-opening line forever. The canvas
           has already given the city back by the time this fires. */}
@@ -680,15 +687,15 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
       )}
 
       {(!ready || !seasonIn) && (
-        <div className="absolute inset-0 grid place-items-center bg-ink">
-          <p className="text-sm text-muted">Pushing the door open…</p>
+        <div className="absolute inset-0 grid place-items-center bg-surface-2">
+          <WorkingLine>Pushing the door open…</WorkingLine>
         </div>
       )}
 
       {/* Where you are, in the room's own words, and what you are doing here.
-          On its own dark panel: the camera is close, so the lit floor runs
+          On its own panel: the camera is close, so the lit floor runs
           behind it. */}
-      <div className="pointer-events-none absolute left-3 top-3 z-10 max-w-[17.5rem] rounded-2xl bg-ink/80 px-3 py-2.5 backdrop-blur-sm">
+      <div className="pointer-events-none absolute left-3 top-3 z-10 max-w-[17.5rem] rounded-2xl border border-line/80 bg-surface/95 px-3.5 py-3 shadow-lg shadow-text/15">
         <p className="font-display text-lg font-semibold text-gold">{manifest.displayName}</p>
         <p className="text-xs uppercase tracking-widest text-muted">{zoneAt(charCell).label}</p>
         {ready && seasonIn && (
@@ -726,7 +733,7 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
           audio.play("ui_close");
           leaveNow();
         }}
-        className="pointer-events-auto absolute right-5 top-5 z-10 flex items-center gap-2 rounded-full border border-line/70 bg-surface/80 px-4 py-2 text-sm text-text backdrop-blur hover:brightness-110"
+        className="pointer-events-auto absolute right-5 top-5 z-10 flex items-center gap-2 rounded-full border border-line/70 bg-surface/95 shadow-md shadow-text/15 px-4 py-2 text-sm text-text backdrop-blur hover:brightness-110"
       >
         <Icon name="home" className="h-4 w-4" />
         Back to the street
@@ -745,7 +752,7 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
             audio.play("ui_open");
             setHistoryOpen(true);
           }}
-          className="pointer-events-auto absolute right-5 top-[4.25rem] z-10 flex items-center gap-2 rounded-full border border-line/70 bg-surface/80 px-4 py-1.5 text-xs text-muted backdrop-blur transition hover:border-gold/40 hover:text-text"
+          className="pointer-events-auto absolute right-5 top-[4.25rem] z-10 flex items-center gap-2 rounded-full border border-line/70 bg-surface/95 shadow-md shadow-text/15 px-4 py-1.5 text-xs text-muted backdrop-blur transition hover:border-gold/40 hover:text-text"
         >
           What I have answered
         </button>
@@ -755,10 +762,12 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
         <div className="pointer-events-none absolute bottom-24 left-1/2 z-10 -translate-x-1/2 animate-slide-up">
           <button
             onClick={act}
-            className="pointer-events-auto rounded-full border border-gold/60 bg-surface/90 px-5 py-2.5 text-sm text-text shadow-lg backdrop-blur"
+            className="pointer-events-auto rounded-full border border-gold bg-surface/95 px-5 py-2.5 text-sm text-text shadow-lg backdrop-blur"
           >
             <span className="font-semibold text-gold">{prompt}</span>
-            <span className="ml-2 rounded bg-line/50 px-1.5 py-0.5 text-xs text-muted">E</span>
+            <span className="ml-2 rounded-md bg-gold px-2 py-0.5 text-xs font-bold text-ink">
+              E
+            </span>
           </button>
         </div>
       )}
@@ -769,7 +778,7 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
         aria-label="Places in the café"
         className="pointer-events-none absolute bottom-4 left-5 right-5 z-10 flex flex-wrap items-center gap-1.5 md:right-64"
       >
-        <span className="rounded-full bg-ink/80 px-2.5 py-1 text-xs uppercase tracking-widest text-muted">
+        <span className="rounded-full bg-surface/95 px-2.5 py-1 text-xs uppercase tracking-widest text-muted">
           go to
         </span>
         {nav.map((s) => (
@@ -777,10 +786,10 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
             key={s.id}
             onClick={() => useRoomStore.getState().setWalkTo(s.cell)}
             aria-current={s.id === wantedAt ? "step" : undefined}
-            className={`pointer-events-auto rounded-full border px-2.5 py-1 text-xs backdrop-blur hover:border-gold/60 hover:text-text ${
+            className={`pointer-events-auto rounded-full border px-2.5 py-1 text-xs hover:border-gold ${
               s.id === wantedAt
-                ? "border-gold bg-surface/95 text-gold"
-                : "border-line/70 bg-surface/90 text-muted"
+                ? "border-gold bg-gold font-medium text-ink"
+                : "border-line/70 bg-surface/95 text-muted hover:text-text"
             }`}
           >
             {s.label}
@@ -788,7 +797,7 @@ export default function CafeInterior({ manifest, onExit }: InteriorProps) {
         ))}
       </nav>
 
-      <p className="pointer-events-none absolute bottom-4 right-5 z-10 hidden rounded-full bg-ink/80 px-2.5 py-1 text-xs text-muted md:block">
+      <p className="pointer-events-none absolute bottom-4 right-5 z-10 hidden rounded-full bg-surface/95 px-2.5 py-1 text-xs text-muted md:block">
         WASD or click to move · E to interact
       </p>
 
@@ -871,7 +880,7 @@ function ReadingSheet({ id, onClose }: { id: LookId; onClose: () => void }) {
             className="flex items-baseline gap-3 border-b border-dashed border-line/50 pb-1.5 text-sm"
           >
             <span className="flex-1 text-text">{l.text}</span>
-            {l.detail && <span className="tabular-nums text-gold/90">{l.detail}</span>}
+            {l.detail && <span className="tabular-nums text-gold">{l.detail}</span>}
           </li>
         ))}
       </ul>

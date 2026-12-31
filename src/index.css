@@ -4,8 +4,12 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
+  /* The first look of the city, dark navy and gold. Login and MAISON still wear
+     it: anything inside a lighter theme gets it back with .theme-night. */
+  :root,
+  .theme-night {
     /* Design tokens — "R G B" triples consumed by rgb(var(--token) / <alpha>). */
+    color-scheme: dark; /* scroll bars and native controls follow the panel */
     --c-ink: 15 18 26;
     --c-scrim: 15 18 26;
     --c-surface: 26 30 42;
@@ -18,11 +22,18 @@
     --c-accent: 90 150 230;
     --c-success: 90 200 140;
     --c-danger: 230 110 110;
+    /* A panel's title, and gold used as writing rather than as a button. The
+       same gold here; on white, gold is too pale to read, so each light theme
+       names its own. */
+    --c-title: 226 190 120;
+    --c-gold-text: 226 190 120;
+    --scrim-a: 0.7; /* how much of the scene a dialog covers */
   }
 
-  /* Daylight: the character creator, over the city at sunrise. The same tokens
+  /* Daylight: the city, its menus and the character creator. The same tokens
      with light values, so everything inside it is styled the usual way. */
   .theme-morning {
+    color-scheme: light;
     --c-ink: 42 30 7;
     --c-surface: 255 255 255;
     --c-surface-2: 246 249 253;
@@ -30,7 +41,35 @@
     --c-muted: 76 91 116;
     --c-text: 31 44 68;
     --c-gold: 224 166 60;
+    --c-coin: 150 96 8;
     --c-accent: 138 86 8;
+    --c-success: 24 116 66;
+    --c-danger: 180 44 58;
+    --c-scrim: 214 227 242;
+    --c-title: 31 44 68;
+    --c-gold-text: 138 86 8;
+    --scrim-a: 0.5;
+  }
+
+  /* The Café: cream paper, coffee ink and the awning's green, to match the room.
+     Here `gold` is that green, so every button and marker follows. */
+  .theme-cafe {
+    color-scheme: light;
+    --c-ink: 255 255 255; /* text on the green buttons */
+    --c-surface: 255 251 242;
+    --c-surface-2: 247 238 218;
+    --c-line: 215 200 170;
+    --c-muted: 104 88 70;
+    --c-text: 43 33 24;
+    --c-gold: 47 115 86;
+    --c-coin: 35 88 67;
+    --c-accent: 150 76 38;
+    --c-success: 35 104 62;
+    --c-danger: 172 48 44;
+    --c-scrim: 66 48 32;
+    --c-title: 35 88 67;
+    --c-gold-text: 35 88 67;
+    --scrim-a: 0.5;
   }
 
   html,
@@ -40,7 +79,9 @@
   }
 
   body {
-    @apply bg-ink text-text font-body antialiased;
+    @apply text-text font-body antialiased;
+    /* The morning sky, for the instant before the loading screen is up. */
+    background: #dcecf6;
   }
 
   /* Native form controls render as OS chrome (blue checkbox, system dropdown,
@@ -88,11 +129,11 @@
     @apply h-1.5 w-full cursor-pointer appearance-none rounded-full bg-line/70;
   }
   input[type="range"]::-webkit-slider-thumb {
-    @apply h-4 w-4 appearance-none rounded-full border-0 bg-gold;
+    @apply h-[18px] w-[18px] appearance-none rounded-full border-[3px] border-solid border-gold bg-white;
     box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
   }
   input[type="range"]::-moz-range-thumb {
-    @apply h-4 w-4 rounded-full border-0 bg-gold;
+    @apply h-3 w-3 rounded-full border-[3px] border-solid border-gold bg-white;
     box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
   }
 
@@ -138,6 +179,7 @@
    used to be gold. Only the tokens change, so every panel follows without a
    class of its own; nothing outside the bank is touched. */
 .theme-bank {
+  color-scheme: light;
   --c-ink: 255 255 255; /* text on the blue buttons */
   --c-scrim: 12 38 78; /* the navy haze behind a dialog */
   --c-surface: 255 255 255;
@@ -150,8 +192,18 @@
   --c-accent: 22 102 197;
   --c-success: 22 128 72;
   --c-danger: 188 36 48;
+  --c-title: 22 102 197;
+  --c-gold-text: 22 102 197;
+  --scrim-a: 0.7;
 }
 /* The tick follows the ink token, which is white here. */
-.theme-bank input[type="checkbox"]:checked {
+.theme-bank input[type="checkbox"]:checked,
+.theme-cafe input[type="checkbox"]:checked {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* While one button is working (ui/Working.tsx), the ones beside it wait. */
+:has(> button[aria-busy="true"]) > button:not([aria-busy="true"]) {
+  opacity: 0.45;
+  pointer-events: none;
 }

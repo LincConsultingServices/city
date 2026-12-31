@@ -146,10 +146,18 @@ export interface Saves {
   state: SaveState;
 }
 
+/**
+ * An unused slot comes with the server's zero date (the year 1), not without
+ * one. Read as a real date it is a save made 739,980 days ago.
+ */
+function emptyIsEmpty(s: SaveSlot): SaveSlot {
+  return s.savedAt && Date.parse(s.savedAt) > 0 ? s : { ...s, savedAt: undefined };
+}
+
 export function listSaves(): Promise<Saves> {
   return api.listSaves().then((r) => {
     autosaveOn = r.state.autosave;
-    return r;
+    return { ...r, slots: r.slots.map(emptyIsEmpty) };
   });
 }
 

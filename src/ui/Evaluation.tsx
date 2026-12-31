@@ -14,6 +14,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/framework/api";
 import type { CompetencyTrack, Judgement } from "@/framework/api/schemas";
+import { WorkingLine } from "@/ui/Working";
 
 export function Evaluation() {
   const q = useQuery({
@@ -23,7 +24,7 @@ export function Evaluation() {
   });
 
   if (q.isLoading) {
-    return <p className="text-sm text-muted">Reading back what you did…</p>;
+    return <WorkingLine>Reading back what you did…</WorkingLine>;
   }
   if (q.isError || !q.data) {
     return (

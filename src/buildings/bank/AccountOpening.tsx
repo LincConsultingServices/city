@@ -29,6 +29,7 @@ import {
   type FormField,
   type FormIssue,
 } from "./accountForm";
+import { WorkButton } from "@/ui/Working";
 
 const SIGNATURE_FONT = '"Segoe Script", "Brush Script MT", "Snell Roundhand", cursive';
 
@@ -258,13 +259,14 @@ function FormStep({ onDone }: { onDone: () => void }) {
         {error && <p className="text-sm text-danger">{error}</p>}
 
         <div className="flex justify-end">
-          <button
+          <WorkButton
+            working="Daniel is checking…"
             onClick={submit}
             disabled={busy}
             className="rounded-full bg-gold px-5 py-2 text-sm font-semibold text-ink hover:brightness-110 disabled:opacity-60"
           >
-            {busy ? "Daniel is checking…" : "Hand the form to Daniel"}
-          </button>
+            Hand the form to Daniel
+          </WorkButton>
         </div>
       </div>
     </div>
@@ -402,13 +404,14 @@ function PinStep({ onDone }: { onDone: () => void }) {
           <li>• Cover the keypad when you type it.</li>
         </ul>
         <div className="flex justify-end">
-          <button
+          <WorkButton
+            working="Setting your PIN…"
             onClick={submit}
             disabled={busy}
             className="rounded-full bg-gold px-5 py-2 text-sm font-semibold text-ink hover:brightness-110 disabled:opacity-60"
           >
-            {busy ? "Setting your PIN…" : "Set my PIN"}
-          </button>
+            Set my PIN
+          </WorkButton>
         </div>
       </div>
     </div>

@@ -20,6 +20,7 @@ import {
   useBankStore,
 } from "@/framework/bank/bankStore";
 import { BANK_CAST } from "@/ui/characters";
+import { WorkButton } from "@/ui/Working";
 
 const primary =
   "rounded-full bg-gold px-5 py-2 text-sm font-semibold text-ink hover:brightness-110 disabled:opacity-60";
@@ -119,9 +120,13 @@ export function TransferMoney({ onClose }: { onClose: () => void }) {
                 value={number}
                 onChange={(e) => setNumber(e.target.value)}
               />
-              <button className={primary} onClick={lookUp}>
+              <WorkButton
+                working="Checking the number…"
+                className={`${primary} shrink-0 whitespace-nowrap`}
+                onClick={lookUp}
+              >
                 Check
-              </button>
+              </WorkButton>
             </div>
           </label>
           {note && <p className="mt-2 text-xs leading-relaxed text-gold">✎ {note}</p>}
@@ -201,9 +206,14 @@ export function TransferMoney({ onClose }: { onClose: () => void }) {
             <button className={secondary} onClick={() => setStep("confirm")}>
               Back
             </button>
-            <button className={primary} disabled={busy} onClick={send}>
-              {busy ? "Sending…" : `Send $${Math.floor(Number(amount) || 0)}`}
-            </button>
+            <WorkButton
+              working={`Sending it to ${payee.name}…`}
+              className={primary}
+              disabled={busy}
+              onClick={send}
+            >
+              {`Send $${Math.floor(Number(amount) || 0)}`}
+            </WorkButton>
           </div>
         </>
       )}
@@ -244,7 +254,8 @@ export function SalarySetting({ onClose }: { onClose: () => void }) {
         <button className={secondary} onClick={onClose}>
           Leave it as it is
         </button>
-        <button
+        <WorkButton
+          working="Daniel is changing it…"
           className={primary}
           disabled={busy}
           onClick={async () => {
@@ -258,7 +269,7 @@ export function SalarySetting({ onClose }: { onClose: () => void }) {
           }}
         >
           {on ? "Pay my salary in cash" : "Pay my salary into my account"}
-        </button>
+        </WorkButton>
       </div>
     </Modal>
   );

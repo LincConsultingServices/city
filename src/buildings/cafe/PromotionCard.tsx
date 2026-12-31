@@ -28,12 +28,12 @@ export function PromotionCard({
   const colleague = speakerFor(promotion.from);
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-40 grid animate-fade-in place-items-center bg-ink/70 p-4 backdrop-blur-sm">
+    <div className="pointer-events-auto absolute inset-0 z-40 grid animate-fade-in place-items-center bg-scrim/50 p-4 backdrop-blur-sm">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="promo-title"
-        className="relative w-[min(30rem,100%)] animate-pop-in overflow-hidden rounded-2xl border-2 border-gold/60 bg-[#151a24] text-center shadow-[0_28px_60px_-24px_rgb(0_0_0/0.9)]"
+        className="relative w-[min(30rem,100%)] animate-pop-in overflow-hidden rounded-2xl border-2 border-gold bg-surface text-center text-text shadow-2xl"
       >
         {/* A warm glow behind you, and a few sparks over it. Decorative. */}
         <div
@@ -60,7 +60,7 @@ export function PromotionCard({
         </div>
 
         <div className="px-7 pb-7 pt-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-gold/80">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-gold">
             Promotion · {ROLE_LABEL[promotion.role]}
           </p>
           <h2 id="promo-title" className="mt-2 font-display text-3xl font-semibold text-gold">
